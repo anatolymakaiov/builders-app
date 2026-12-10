@@ -1,6 +1,7 @@
 "use strict";
 
 const {isDeepStrictEqual} = require("node:util");
+const {httpsSource} = require("./service_taxonomy");
 
 const ROLE = "service_provider";
 const PRIVATE = "service_provider_accounts";
@@ -53,10 +54,24 @@ function publicProviderProjection(providerId, identity, account) {
   const location = publicArea(account.location);
   const serviceIds = Array.isArray(account.serviceIds) ?
     [...new Set(account.serviceIds.filter((id) =>
-      typeof id === "string" && /^[a-z][a-z0-9_]{1,63}$/.test(id)))].slice(0, 30) : [];
+      typeof id === "string" && /^[a-z][a-z0-9_]{1,63}$/.test(id)))].slice(0, 1500) : [];
+  const contacts = {};
+  const phone = text(account.telephone, 35);
+  const email = text(account.businessEmail, 160);
+  const website = text(account.website, 250);
+  if (account.publishTelephone === true && /^[+() .\d-]{6,35}$/.test(phone) &&
+      (phone.match(/\d/g) || []).length >= 7) contacts.telephone = phone;
+  if (account.publishEmail === true && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    contacts.businessEmail = email;
+  }
+  if (account.publishWebsite === true && httpsSource(website)) contacts.website = website;
   return {providerId, providerType: account.providerType, displayName,
     bio: text(account.bio, 1200), publicationState: "published",
-    ...(location ? {location} : {}), serviceIds};
+    ...(location ? {location} : {}), serviceIds,
+    ...(Object.keys(contacts).length ? {contacts} : {}),
+    ...(account.online === true ? {online: true} : {}),
+    ...(account.inPerson === true ? {inPerson: true} : {}),
+    ...(account.spokenLanguages ? {spokenLanguages: text(account.spokenLanguages, 160)} : {})};
 }
 
 async function syncProviderProjection(db, providerId) {
@@ -74,5 +89,5 @@ async function syncProviderProjection(db, providerId) {
   });
 }
 
-module.exports = {ROLE, PRIVATE, PUBLIC, isServiceProvider, canUseEmploymentFeatures, eligibleProvider,
+module.exports = {ROLE, PRIVATE, PUBLIC, TYPES, isServiceProvider, canUseEmploymentFeatures, eligibleProvider,
   publicProviderProjection, syncProviderProjection};

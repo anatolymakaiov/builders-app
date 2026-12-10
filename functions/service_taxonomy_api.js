@@ -89,7 +89,7 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
   async function propose(request) {
     const user = uid(request);
     const input = request.data;
-    if (!only(input, ["name", "categoryId", "explanation", "sourceUrl"])) {
+    if (!only(input, ["name", "categoryId", "explanation", "sourceUrl", "qualificationCode"])) {
       throw error("invalid-argument", "Invalid proposal.");
     }
     const name = typeof input.name === "string" ? input.name.trim() : "";
@@ -97,7 +97,9 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
       typeof input.explanation === "string" ? input.explanation.trim() : null;
     if (!plain(name, 120) || normalize(name).length < 2 || !validId(input.categoryId) ||
         (explanation !== "" && !plain(explanation, 1000)) ||
-        (input.sourceUrl != null && !httpsSource(input.sourceUrl))) {
+        (input.sourceUrl != null && !httpsSource(input.sourceUrl)) ||
+        (input.qualificationCode != null && (!plain(input.qualificationCode, 35) ||
+          !/^[A-Za-z0-9][A-Za-z0-9 ./_-]*$/.test(input.qualificationCode)))) {
       throw error("invalid-argument", "Invalid proposal.");
     }
     const db = getDb();
@@ -124,6 +126,7 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
       tx.create(proposal, {providerId: user, name, categoryId: input.categoryId,
         rootId: category.get("rootId"), ...(explanation ? {explanation} : {}),
         ...(input.sourceUrl ? {sourceUrl: input.sourceUrl} : {}),
+        ...(input.qualificationCode ? {qualificationCode: input.qualificationCode} : {}),
         status: "pending", createdAt: timestamp(now)});
       tx.set(quota, {day: today, count: count + 1});
       return {id, status: "pending", catalogEntryId: null};

@@ -1,0 +1,779 @@
+import 'dart:typed_data';
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../l10n/generated/app_localizations.dart';
+import '../l10n/mobile_strings.dart';
+import '../services/service_provider_workspace.dart';
+import '../services/service_taxonomy_repository.dart';
+import '../theme/app_profile_widgets.dart';
+import 'mobile_language_menu.dart';
+import 'service_provider_picker.dart';
+
+class ServiceProviderWorkspaceView extends StatefulWidget {
+  const ServiceProviderWorkspaceView({
+    super.key,
+    required this.uid,
+    required this.onSignOut,
+    this.resumeCreation = false,
+    this.repository,
+    this.catalogue,
+  });
+
+  final String uid;
+  final Future<void> Function() onSignOut;
+  final bool resumeCreation;
+  final ServiceProviderWorkspaceRepository? repository;
+  final ServiceTaxonomyRepository? catalogue;
+
+  @override
+  State<ServiceProviderWorkspaceView> createState() => _WorkspaceState();
+}
+
+class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
+  static const _limits = {
+    'displayName': 100,
+    'bio': 1200,
+    'townCity': 80,
+    'address': 220,
+    'postcode': 12,
+    'telephone': 35,
+    'businessEmail': 160,
+    'website': 250,
+    'spokenLanguages': 160,
+    'professionalInfo': 600,
+    'companyNumber': 12,
+  };
+  static const _optionKeys = [
+    'online',
+    'inPerson',
+    'publishTelephone',
+    'publishEmail',
+    'publishWebsite'
+  ];
+  static const _sectionFields = <int, List<String>>{
+    0: ['providerType'],
+    2: [
+      'displayName',
+      'bio',
+      'spokenLanguages',
+      'professionalInfo',
+      'companyNumber',
+      'online',
+      'inPerson'
+    ],
+    3: ['townCity', 'address', 'postcode'],
+    4: [
+      'telephone',
+      'businessEmail',
+      'website',
+      'publishTelephone',
+      'publishEmail',
+      'publishWebsite'
+    ],
+  };
+  late final _repo = widget.repository ?? ServiceProviderWorkspaceRepository();
+  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
+  final _scroll = ScrollController();
+  final _text = {for (final key in _limits.keys) key: TextEditingController()};
+  final _options = <String, bool>{};
+  final _photos = <String, Future<Uint8List?>>{};
+  List<ProviderMediaItem> _media = [];
+  int _visiblePhotos = 8;
+  ProviderWorkspace? _workspace;
+  ProviderServiceBasket _basket = ProviderServiceBasket([]);
+  String _type = 'individual_specialist';
+  int? _edit;
+  int _tab = 0;
+  bool _busy = false,
+      _mediaBusy = false,
+      _mediaError = false,
+      _loadError = false;
+  bool _verify = false, _conflict = false;
+  List<String> _missing = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _text.values) {
+      controller.dispose();
+    }
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _loadError = false;
+    });
+    try {
+      if (widget.resumeCreation) {
+        await _repo.begin();
+        await ServiceProviderRegistrationIntent.clear();
+      }
+      final loaded = await _repo.get();
+      if (!mounted) return;
+      setState(() {
+        _workspace = loaded;
+        _basket = ProviderServiceBasket(loaded.selections);
+        _type = loaded.text('providerType');
+        for (final entry in _text.entries) {
+          entry.value.text = loaded.text(entry.key);
+        }
+        for (final key in _optionKeys) {
+          _options[key] = loaded.enabled(key);
+        }
+        _missing = [];
+        _conflict = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadError = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _note(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Map<String, dynamic> _fieldsFor(int section) => {
+        for (final name in _sectionFields[section] ?? const <String>[])
+          name: name == 'providerType'
+              ? _type
+              : _options[name] ?? _text[name]!.text,
+      };
+
+  Future<bool> _save(
+      {Map<String, dynamic> fields = const {},
+      int? step,
+      List<String>? ids,
+      String? action}) async {
+    if (_busy || _conflict || _workspace == null) return false;
+    final s = mobileStrings(context);
+    setState(() {
+      _busy = true;
+      _verify = false;
+      _missing = [];
+    });
+    try {
+      if (action == 'complete' || action == 'request_review') {
+        await _repo.refreshIdentity();
+      }
+      final updated = await _repo.save(_workspace!.revision,
+          fields: fields, step: step, serviceIds: ids, action: action);
+      if (!mounted) return false;
+      setState(() => _workspace = updated);
+      return true;
+    } on FirebaseFunctionsException catch (error) {
+      if (!mounted) return false;
+      final details = error.details;
+      final missing = details is Map && details['missing'] is List
+          ? (details['missing'] as List).whereType<String>().toList()
+          : <String>[];
+      setState(() {
+        _missing = missing;
+        _verify = missing.contains('verifiedEmail');
+        _conflict = error.code == 'aborted';
+      });
+      _note(_verify
+          ? s.servicesVerify
+          : _conflict
+              ? s.servicesDraftConflict
+              : missing.isNotEmpty
+                  ? s.servicesRequired
+                  : s.servicesCouldNotSave);
+      return false;
+    } catch (_) {
+      if (mounted) _note(s.servicesCouldNotSave);
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _top() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Future<void> _move(int from, int to) async {
+    if (await _save(fields: _fieldsFor(from), step: to) && mounted) _top();
+  }
+
+  Future<void> _sendVerification() async {
+    final s = mobileStrings(context);
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await FirebaseAuth.instance.currentUser!.sendEmailVerification();
+      if (mounted) _note(s.servicesVerificationSent);
+    } catch (_) {
+      if (mounted) _note(s.servicesCouldNotSave);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openCompanyRegister(AppLocalizations s) async {
+    final url = Uri.https('find-and-update.company-information.service.gov.uk');
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // The register is optional; a browser failure must not block the draft.
+    }
+    if (mounted) _note('${s.servicesCompanyLookup}: $url');
+  }
+
+  Future<void> _loadMedia() async {
+    try {
+      final media = await _repo.media();
+      if (!mounted) return;
+      _photos.removeWhere((id, _) => !media.any((item) => item.id == id));
+      setState(() {
+        _media = media;
+        _mediaError = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _mediaError = true);
+    }
+  }
+
+  Future<void> _changeImage(String kind, {String? remove}) async {
+    if (_mediaBusy) return;
+    final s = mobileStrings(context);
+    setState(() => _mediaBusy = true);
+    try {
+      if (remove == null) {
+        if (!await _repo.pickAndUpload(kind)) return;
+      } else {
+        await _repo.removeImage(remove);
+      }
+      await _loadMedia();
+    } catch (_) {
+      if (mounted) _note(s.servicesPhotoFailed);
+    } finally {
+      if (mounted) setState(() => _mediaBusy = false);
+    }
+  }
+
+  Future<Uint8List?>? _image(String kind) {
+    final item = _media.where((item) => item.kind == kind).firstOrNull;
+    return item == null ? null : _bytes(item.id);
+  }
+
+  Future<Uint8List?> _bytes(String id) =>
+      _photos.putIfAbsent(id, () => _repo.imageBytes(id));
+
+  Map<String, String> _types(AppLocalizations s) => {
+        'individual_specialist': s.servicesIndividual,
+        'independent_adviser': s.servicesAdviser,
+        'administrative_assistant': s.servicesAssistant,
+        'self_employed': s.servicesSelfEmployed,
+        'sole_trader': s.servicesSoleTrader,
+        'limited_company': s.servicesCompany,
+        'training_organisation': s.servicesTraining,
+        'other': s.servicesOther,
+      };
+
+  Map<String, String> _labels(AppLocalizations s) => {
+        'providerType': s.servicesProviderType,
+        'serviceIds': s.servicesSelect,
+        'displayName': s.servicesPublicName,
+        'bio': s.description,
+        'townCity': s.townCity,
+        'address': s.servicesPrivateAddress,
+        'postcode': s.servicesPrivatePostcode,
+        'telephone': s.servicesTelephone,
+        'businessEmail': s.servicesBusinessEmail,
+        'website': s.servicesWebsite,
+        'spokenLanguages': s.servicesLanguages,
+        'professionalInfo': s.servicesProfessional,
+        'companyNumber': s.servicesCompanyNumber,
+        'delivery': s.servicesDelivery,
+        'contact': s.servicesEditContacts,
+        'contactFormat': s.servicesEditContacts,
+      };
+
+  Widget _field(String name, String label, {int lines = 1}) => TextField(
+        controller: _text[name],
+        enabled: !_busy,
+        maxLength: _limits[name],
+        maxLines: lines,
+        keyboardType: switch (name) {
+          'businessEmail' => TextInputType.emailAddress,
+          'telephone' => TextInputType.phone,
+          'website' => TextInputType.url,
+          _ => lines > 1 ? TextInputType.multiline : TextInputType.text,
+        },
+        decoration: InputDecoration(labelText: label, counterText: ''),
+      );
+
+  Widget _option(String name, String label) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: _options[name] ?? false,
+        onChanged:
+            _busy ? null : (value) => setState(() => _options[name] = value),
+      );
+
+  Widget _section(int step, AppLocalizations s) {
+    final labels = _labels(s);
+    return switch (step) {
+      0 => DropdownButtonFormField<String>(
+          initialValue: _types(s).containsKey(_type) ? _type : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.servicesProviderType),
+          items: [
+            for (final type in _types(s).entries)
+              DropdownMenuItem(value: type.key, child: Text(type.value))
+          ],
+          onChanged: _busy
+              ? null
+              : (value) {
+                  if (value != null) setState(() => _type = value);
+                },
+        ),
+      1 => ServiceProviderPicker(
+          catalogue: _catalogue,
+          basket: _basket,
+          save: () => _save(ids: _basket.ids),
+        ),
+      2 => _column([
+          _field('displayName', labels['displayName']!),
+          _field('bio', s.description, lines: 4),
+          _field('spokenLanguages', s.servicesLanguages),
+          _option('online', s.servicesOnline),
+          _option('inPerson', s.servicesInPerson),
+          _field('professionalInfo', s.servicesProfessional, lines: 3),
+          if (['limited_company', 'training_organisation'].contains(_type) ||
+              _text['companyNumber']!.text.isNotEmpty) ...[
+            _field('companyNumber', s.servicesCompanyNumber),
+            _actions([
+              _action(s.servicesCompanyLookup,
+                  _busy ? null : () => _openCompanyRegister(s),
+                  icon: Icons.open_in_new)
+            ]),
+          ],
+        ]),
+      3 => _column([
+          _field('townCity', s.townCity),
+          _field('address', s.servicesPrivateAddress),
+          _field('postcode', s.servicesPrivatePostcode),
+        ]),
+      4 => _column([
+          _field('telephone', s.servicesTelephone),
+          _option('publishTelephone', s.servicesShowTelephone),
+          _field('businessEmail', s.servicesBusinessEmail),
+          _option('publishEmail', s.servicesShowEmail),
+          _field('website', s.servicesWebsite),
+          _option('publishWebsite', s.servicesShowWebsite),
+        ]),
+      5 => _preview(s, _workspace!.preview),
+      _ => Text(s.servicesNoPayment),
+    };
+  }
+
+  Widget _preview(AppLocalizations s, Map<String, dynamic> data) {
+    final location = data['location'];
+    final contacts = data['contacts'];
+    final ids = (data['serviceIds'] as List? ?? const []).toSet();
+    return _column([
+      if (data.isEmpty) Text(s.servicesHidden),
+      if (data['displayName'] case final String value) _heading(value),
+      if (_types(s)[data['providerType']] case final String type) Text(type),
+      if (data['bio'] case final String bio when bio.isNotEmpty) Text(bio),
+      if (location is Map && location['townCity'] is String)
+        Text(location['townCity'] as String),
+      if (data['spokenLanguages'] case final String languages) Text(languages),
+      if (data['online'] == true) Text(s.servicesOnline),
+      if (data['inPerson'] == true) Text(s.servicesInPerson),
+      if (contacts is Map)
+        for (final name in ['telephone', 'businessEmail', 'website'])
+          if (contacts[name] case final String value) SelectableText(value),
+      if (ids.isNotEmpty) ...[
+        Text(s.servicesSelect),
+        for (final item
+            in _basket.values.where((item) => ids.contains(item.id)))
+          Text(item.code == null ? item.name : '${item.name} · ${item.code}'),
+      ],
+    ]);
+  }
+
+  Widget _column(List<Widget> children) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: children,
+      );
+
+  Widget _heading(String title) =>
+      Text(title, style: Theme.of(context).textTheme.titleLarge);
+
+  Widget _action(String label, VoidCallback? action, {IconData? icon}) =>
+      icon == null
+          ? OutlinedButton(
+              onPressed: action,
+              child: Text(label, textAlign: TextAlign.center))
+          : OutlinedButton.icon(
+              onPressed: action,
+              icon: Icon(icon),
+              label: Text(label, textAlign: TextAlign.center));
+
+  Widget _actions(List<Widget> actions) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: actions,
+      );
+
+  String _sectionTitle(int step, AppLocalizations s) => [
+        s.servicesProviderType,
+        s.servicesSelect,
+        s.profile,
+        s.servicesEditLocation,
+        s.servicesEditContacts,
+        s.servicesReview,
+        s.servicesSubscription,
+      ][step];
+
+  Widget _notices(AppLocalizations s) {
+    final labels = _labels(s);
+    return _column([
+      if (_verify) ...[
+        Text(s.servicesVerify),
+        _actions([
+          _action(s.servicesSendVerification, _busy ? null : _sendVerification,
+              icon: Icons.mail_outline)
+        ]),
+      ],
+      if (_missing.isNotEmpty && !_verify)
+        Text(_missing.map((name) => labels[name]).nonNulls.toSet().join(', ')),
+      if (_conflict) ...[
+        Text(s.servicesDraftConflict),
+        _actions([_action(s.retry, _busy ? null : _load)]),
+      ],
+    ]);
+  }
+
+  Widget _onboarding(AppLocalizations s, int step) => _column([
+        LinearProgressIndicator(value: (step + 1) / 7),
+        _heading(_sectionTitle(step, s)),
+        _section(step, s),
+        _notices(s),
+        _actions([
+          if (step > 0)
+            _action(s.back, _busy ? null : () => _move(step, step - 1),
+                icon: Icons.arrow_back),
+          if (_sectionFields.containsKey(step))
+            _action(
+                s.save,
+                _busy
+                    ? null
+                    : () async {
+                        if (await _save(fields: _fieldsFor(step)) && mounted) {
+                          _note(s.servicesDraftSaved);
+                        }
+                      }),
+          _action(
+              step == 6 ? s.completeRegistration : s.continueAction,
+              _busy || _conflict
+                  ? null
+                  : () async {
+                      if (step == 6) {
+                        if (await _save(action: 'complete') && mounted) _top();
+                      } else {
+                        await _move(step, step + 1);
+                      }
+                    },
+              icon: Icons.arrow_forward),
+        ]),
+      ]);
+
+  void _openProfile() {
+    setState(() {
+      _tab = 3;
+      _edit = null;
+    });
+    _loadMedia();
+    _top();
+  }
+
+  Future<void> _viewPublic(AppLocalizations s) async {
+    final workspace = _workspace!;
+    var public = false;
+    var data = workspace.preview;
+    try {
+      if (workspace.visibility == 'published') {
+        final live = await _repo.publicProfile(widget.uid);
+        if (live != null) {
+          data = live;
+          public = true;
+        }
+      }
+    } catch (_) {
+      if (mounted) _note(s.profileUnavailable);
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: Text(public ? s.servicesViewPublic : s.servicesReview),
+              content: SizedBox(
+                  width: 460,
+                  child: SingleChildScrollView(
+                      child: _column([
+                    if (!public) Text(s.servicesHidden),
+                    _preview(s, data),
+                  ]))),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(s.close))
+              ],
+            ));
+  }
+
+  Widget _profile(AppLocalizations s, ProviderWorkspace workspace) {
+    final edit = _edit;
+    if (edit != null) {
+      return _column([
+        _heading(_sectionTitle(edit, s)),
+        _section(edit, s),
+        _notices(s),
+        _actions([
+          _action(
+              s.back,
+              _busy
+                  ? null
+                  : () {
+                      for (final key
+                          in _sectionFields[edit] ?? const <String>[]) {
+                        if (_text.containsKey(key)) {
+                          _text[key]!.text = workspace.text(key);
+                        }
+                        if (_options.containsKey(key)) {
+                          _options[key] = workspace.enabled(key);
+                        }
+                        if (key == 'providerType') _type = workspace.text(key);
+                      }
+                      setState(() => _edit = null);
+                      _top();
+                    }),
+          if (edit != 1)
+            _action(
+                s.save,
+                _busy || _conflict
+                    ? null
+                    : () async {
+                        if (await _save(fields: _fieldsFor(edit)) && mounted) {
+                          setState(() => _edit = null);
+                          _note(s.profileSaved);
+                          _top();
+                        }
+                      },
+                icon: Icons.save_outlined),
+        ]),
+      ]);
+    }
+    return _column([
+      FutureBuilder<Uint8List?>(
+        future: _image('logo'),
+        builder: (_, logo) => FutureBuilder<Uint8List?>(
+          future: _image('cover'),
+          builder: (_, cover) => StroykaProfileHeader(
+            margin: EdgeInsets.zero,
+            title: workspace.text('displayName'),
+            subtitle: _types(s)[workspace.text('providerType')],
+            privateAvatar: logo.data == null ? null : MemoryImage(logo.data!),
+            privateCover: cover.data == null ? null : MemoryImage(cover.data!),
+            fallbackIcon: Icons.business_outlined,
+            leadingHeaderAction: const MobileLanguageMenu(),
+          ),
+        ),
+      ),
+      _actions([
+        for (final section in {
+          0: s.servicesProviderType,
+          2: s.editProfile,
+          1: s.servicesManageServices,
+          3: s.servicesEditLocation,
+          4: s.servicesEditContacts
+        }.entries)
+          _action(
+              section.value,
+              _busy
+                  ? null
+                  : () {
+                      setState(() => _edit = section.key);
+                      _top();
+                    }),
+      ]),
+      const Divider(),
+      _heading(s.servicesVisibility),
+      Text(switch (workspace.visibility) {
+        'published' => s.servicesPublished,
+        'pending' => s.pending,
+        _ => s.servicesHidden,
+      }),
+      _notices(s),
+      _actions([
+        _action(s.servicesViewPublic, () => _viewPublic(s),
+            icon: Icons.visibility_outlined),
+        if (workspace.visibility == 'draft')
+          _action(s.servicesRequestReview,
+              _busy ? null : () => _save(action: 'request_review')),
+        if (['published', 'pending'].contains(workspace.visibility))
+          _action(s.servicesHide, _busy ? null : () => _save(action: 'hide')),
+      ]),
+      const Divider(),
+      _heading(s.servicesGallery),
+      Text(s.servicesPrivatePhotos),
+      _actions([
+        _action(s.servicesLogo, _mediaBusy ? null : () => _changeImage('logo')),
+        _action(
+            s.servicesCover, _mediaBusy ? null : () => _changeImage('cover')),
+        _action(s.servicesAddPhoto,
+            _mediaBusy ? null : () => _changeImage('gallery'),
+            icon: Icons.add_photo_alternate_outlined),
+        if (_mediaError) _action(s.retry, _mediaBusy ? null : _loadMedia),
+      ]),
+      if (_mediaBusy) const LinearProgressIndicator(),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        for (final item in _media.take(_visiblePhotos))
+          SizedBox(
+              width: 120,
+              child: Column(children: [
+                AspectRatio(
+                    aspectRatio: 1,
+                    child: FutureBuilder<Uint8List?>(
+                      future: _bytes(item.id),
+                      builder: (_, snap) => snap.data == null
+                          ? const Icon(Icons.image_outlined)
+                          : Image.memory(snap.data!, fit: BoxFit.cover),
+                    )),
+                IconButton(
+                    tooltip: s.removePhoto,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _mediaBusy
+                        ? null
+                        : () => _changeImage(item.kind, remove: item.id)),
+              ])),
+      ]),
+      if (_media.length > _visiblePhotos)
+        _actions([
+          _action(s.servicesMore, () => setState(() => _visiblePhotos += 8))
+        ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = mobileStrings(context);
+    final workspace = _workspace;
+    final complete = workspace?.completed == true;
+    final labels = [s.servicesHome, s.servicesReviews, s.billing, s.profile];
+    final destinations = [
+      Icons.dashboard_outlined,
+      Icons.star_outline,
+      Icons.receipt_long_outlined,
+      Icons.person_outline,
+    ];
+    void select(int index) {
+      if (_busy || _tab == index) return;
+      if (index == 3) {
+        _openProfile();
+        return;
+      }
+      if (_edit != null) return;
+      setState(() => _tab = index);
+      _top();
+    }
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 760;
+      final content = _loadError
+          ? _column([
+              Text(s.servicesCouldNotSave),
+              _actions([_action(s.retry, _busy ? null : _load)])
+            ])
+          : workspace == null
+              ? const Center(child: CircularProgressIndicator())
+              : !complete
+                  ? _onboarding(s, workspace.step)
+                  : switch (_tab) {
+                      1 => _column([
+                          _heading(s.servicesReviews),
+                          Text(s.servicesReviewsEmpty)
+                        ]),
+                      2 => _column(
+                          [_heading(s.billing), Text(s.servicesNoPayment)]),
+                      3 => _profile(s, workspace),
+                      _ => _column([
+                          _heading(workspace.text('displayName')),
+                          _actions([
+                            _action(s.editProfile, _openProfile,
+                                icon: Icons.edit_outlined)
+                          ]),
+                        ]),
+                    };
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
+          actions: [
+            if (!complete) const MobileLanguageMenu(),
+            IconButton(
+                onPressed: _busy || _mediaBusy ? null : widget.onSignOut,
+                tooltip: s.servicesSignOut,
+                icon: const Icon(Icons.logout)),
+          ],
+        ),
+        bottomNavigationBar: !complete || wide
+            ? null
+            : NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: select,
+                destinations: [
+                  for (var i = 0; i < labels.length; i++)
+                    NavigationDestination(
+                        icon: Icon(destinations[i]), label: labels[i])
+                ],
+              ),
+        body: SafeArea(
+            child: Row(children: [
+          if (complete && wide)
+            NavigationRail(
+              selectedIndex: _tab,
+              onDestinationSelected: select,
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (var i = 0; i < labels.length; i++)
+                  NavigationRailDestination(
+                      icon: Icon(destinations[i]), label: Text(labels[i]))
+              ],
+            ),
+          Expanded(
+              child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(16),
+                    children: [content])),
+          )),
+        ])),
+      );
+    });
+  }
+}

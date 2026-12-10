@@ -9,6 +9,228 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesCompanyLookup => 'Search Companies House';
+
+  @override
+  String get servicesHome => 'Home';
+
+  @override
+  String get servicesReviews => 'Reviews';
+
+  @override
+  String get servicesSignOut => 'Sign out';
+
+  @override
+  String get servicesDelivery => 'Service delivery';
+
+  @override
+  String get servicesViewPublic => 'View public profile';
+
+  @override
+  String get servicesRemove => 'Remove service';
+
+  @override
+  String get servicesClear => 'Clear search';
+
+  @override
+  String get servicesCredentials =>
+      'Enter a valid email and a password of at least six characters.';
+
+  @override
+  String get servicesSeparateAccount => 'Use a separate account for Services.';
+
+  @override
+  String get servicesCouldNotSave => 'Could not save. Try again.';
+
+  @override
+  String get servicesProviderType => 'Provider type';
+
+  @override
+  String get servicesIndividual => 'Individual specialist';
+
+  @override
+  String get servicesAdviser => 'Independent adviser';
+
+  @override
+  String get servicesAssistant => 'Administrative assistant';
+
+  @override
+  String get servicesSelfEmployed => 'Self-employed';
+
+  @override
+  String get servicesSoleTrader => 'Sole trader';
+
+  @override
+  String get servicesCompany => 'Limited company';
+
+  @override
+  String get servicesTraining => 'Training organisation';
+
+  @override
+  String get servicesOther => 'Other structure';
+
+  @override
+  String get servicesSelect => 'Select services';
+
+  @override
+  String get servicesSearch => 'Search services, aliases or codes';
+
+  @override
+  String get servicesSelected => 'View selected services';
+
+  @override
+  String get servicesKeepSelecting => 'Continue selecting';
+
+  @override
+  String get servicesMissing => 'Can\'t find your service?';
+
+  @override
+  String get servicesCode => 'Qualification code (optional)';
+
+  @override
+  String get servicesSource => 'Official source URL (optional)';
+
+  @override
+  String get servicesExplanation => 'Explanation (optional)';
+
+  @override
+  String get servicesServiceName => 'Service name';
+
+  @override
+  String get servicesSuggestCategory => 'Suggested category';
+
+  @override
+  String get servicesPublicName => 'Individual or business name';
+
+  @override
+  String get servicesProfessional => 'Professional information (optional)';
+
+  @override
+  String get servicesCompanyNumber => 'Companies House number (optional)';
+
+  @override
+  String get servicesLanguages => 'Spoken languages';
+
+  @override
+  String get servicesOnline => 'Online services';
+
+  @override
+  String get servicesInPerson => 'In-person services';
+
+  @override
+  String get servicesPrivateAddress => 'Private street address (optional)';
+
+  @override
+  String get servicesPrivatePostcode => 'Private postcode (optional)';
+
+  @override
+  String get servicesBusinessEmail => 'Business email';
+
+  @override
+  String get servicesWebsite => 'Website';
+
+  @override
+  String get servicesTelephone => 'Telephone';
+
+  @override
+  String get servicesShowTelephone => 'Show telephone publicly';
+
+  @override
+  String get servicesShowEmail => 'Show business email publicly';
+
+  @override
+  String get servicesShowWebsite => 'Show website publicly';
+
+  @override
+  String get servicesReview => 'Review public profile';
+
+  @override
+  String get servicesSubscription => 'Subscription preview';
+
+  @override
+  String get servicesNoPayment =>
+      'Billing setup is pending. No payment is taken and no subscription is activated.';
+
+  @override
+  String get servicesDashboard => 'Provider dashboard';
+
+  @override
+  String get servicesReviewsEmpty => 'No service reviews yet.';
+
+  @override
+  String get servicesManageServices => 'Manage services';
+
+  @override
+  String get servicesEditContacts => 'Edit contacts';
+
+  @override
+  String get servicesEditLocation => 'Edit location';
+
+  @override
+  String get servicesVisibility => 'Profile visibility';
+
+  @override
+  String get servicesRequestReview => 'Request publication review';
+
+  @override
+  String get servicesHide => 'Hide profile';
+
+  @override
+  String get servicesHidden => 'Not public';
+
+  @override
+  String get servicesPublished => 'Published';
+
+  @override
+  String get servicesGallery => 'Service photos';
+
+  @override
+  String get servicesLogo => 'Add or replace logo';
+
+  @override
+  String get servicesCover => 'Add or replace cover';
+
+  @override
+  String get servicesAddPhoto => 'Add photo';
+
+  @override
+  String get servicesPhotoFailed => 'Could not save this photo.';
+
+  @override
+  String get servicesNoMatches => 'No matching services.';
+
+  @override
+  String get servicesMore => 'Load more';
+
+  @override
+  String get servicesRequired =>
+      'Complete the required profile fields and choose a public contact method.';
+
+  @override
+  String get servicesVerify =>
+      'Verify your sign-in email before finishing registration.';
+
+  @override
+  String get servicesSendVerification => 'Send verification email';
+
+  @override
+  String get servicesVerificationSent => 'Verification email sent.';
+
+  @override
+  String get servicesDraftSaved => 'Draft saved';
+
+  @override
+  String get servicesDraftConflict =>
+      'This profile changed elsewhere. Reload before saving again.';
+
+  @override
+  String get servicesContinueAccount => 'Continue Services registration';
+
+  @override
+  String get servicesPrivatePhotos =>
+      'Photos are private until public media review is available.';
+
+  @override
   String get serviceCatalogue => 'Service catalogue';
 
   @override

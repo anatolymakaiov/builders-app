@@ -190,6 +190,7 @@ test("Storage drafts are owner-only and do not inherit legacy media access", {
   const other = env.authenticatedContext("provider-b").storage(bucket);
   const anonymous = env.unauthenticatedContext().storage(bucket);
   const logo = "service_provider_drafts/" + providerId + "/logo/logo";
+  const privateItem = "service_provider_private_media/" + providerId + "/media-id";
   const bytes = Uint8Array.of(137, 80, 78, 71);
   const image = {contentType: "image/png"};
   const server = (action) => env.withSecurityRulesDisabled((ctx) => action(ctx.firestore()));
@@ -216,10 +217,23 @@ test("Storage drafts are owner-only and do not inherit legacy media access", {
     await assertSucceeds(uploadBytes(ref(worker, legacy), bytes, image));
     await assertSucceeds(getMetadata(ref(worker, legacy)));
     await assertFails(getMetadata(ref(owner, legacy)));
+    await assertFails(uploadBytes(ref(owner, privateItem), bytes, image));
+    await env.withSecurityRulesDisabled((ctx) =>
+      uploadBytes(ref(ctx.storage(bucket), privateItem), bytes, image));
+    await assertFails(getMetadata(ref(owner, privateItem)));
+    const item = "service_provider_media/" + providerId + "/items/media-id";
+    await server((db) => db.doc(item).set({kind: "cover"}));
+    await assertSucceeds(getMetadata(ref(owner, privateItem)));
+    await assertFails(getMetadata(ref(other, privateItem)));
+    await assertFails(getMetadata(ref(anonymous, privateItem)));
+    await assertFails(listAll(ref(owner, "service_provider_private_media/" + providerId)));
+    await assertFails(deleteObject(ref(owner, privateItem)));
     await server((db) => db.doc("service_provider_accounts/" + providerId)
       .update({publicationState: "published"}));
     await assertFails(deleteObject(ref(owner, logo)));
     await assertFails(getMetadata(ref(owner, logo)));
+    await server((db) => db.doc("users/" + providerId).update({moderationHold: true}));
+    await assertFails(getMetadata(ref(owner, privateItem)));
   } finally {
     await env.clearStorage();
     await env.clearFirestore();

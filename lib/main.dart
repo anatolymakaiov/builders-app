@@ -23,6 +23,7 @@ import 'theme/stroyka_background.dart';
 import 'widgets/legal_documents.dart';
 import 'widgets/auth_session_gate.dart';
 import 'widgets/service_provider_unavailable.dart';
+import 'widgets/service_provider_workspace_view.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -202,6 +203,10 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         final onboarding =
             resolution.destination == AuthSessionDestination.registration ||
                 resolution.destination == AuthSessionDestination.legal ||
+                resolution.destination ==
+                    AuthSessionDestination.serviceProviderStart ||
+                resolution.destination ==
+                    AuthSessionDestination.serviceProviderWorkspace ||
                 resolution.destination == AuthSessionDestination.profile;
         if (legacyChoice is String || onboarding) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -215,6 +220,16 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           });
         }
         switch (resolution.destination) {
+          case AuthSessionDestination.serviceProviderStart:
+          case AuthSessionDestination.serviceProviderWorkspace:
+            _lastReadyUid = null;
+            return ServiceProviderWorkspaceView(
+              key: ValueKey('services:${user.uid}'),
+              uid: user.uid,
+              resumeCreation: resolution.destination ==
+                  AuthSessionDestination.serviceProviderStart,
+              onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
+            );
           case AuthSessionDestination.serviceProviderUnavailable:
             _lastReadyUid = null;
             return ServiceProviderUnavailable(

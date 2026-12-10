@@ -85,18 +85,21 @@ class ServiceTaxonomyProposal {
     required this.categoryId,
     this.explanation,
     this.sourceUrl,
+    this.qualificationCode,
   });
 
   final String name;
   final String categoryId;
   final String? explanation;
   final String? sourceUrl;
+  final String? qualificationCode;
 
   Map<String, dynamic> toJson() => {
         'name': name,
         'categoryId': categoryId,
         if (explanation != null) 'explanation': explanation,
         if (sourceUrl != null) 'sourceUrl': sourceUrl,
+        if (qualificationCode != null) 'qualificationCode': qualificationCode,
       };
 }
 

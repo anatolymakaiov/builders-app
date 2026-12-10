@@ -9,6 +9,230 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesCompanyLookup => 'Пошук у реєстрі Companies House';
+
+  @override
+  String get servicesHome => 'Головна';
+
+  @override
+  String get servicesReviews => 'Відгуки';
+
+  @override
+  String get servicesSignOut => 'Вийти';
+
+  @override
+  String get servicesDelivery => 'Формат надання послуг';
+
+  @override
+  String get servicesViewPublic => 'Відкрити публічний профіль';
+
+  @override
+  String get servicesRemove => 'Видалити послугу';
+
+  @override
+  String get servicesClear => 'Очистити пошук';
+
+  @override
+  String get servicesCredentials =>
+      'Введіть дійсну електронну адресу й пароль від шести символів.';
+
+  @override
+  String get servicesSeparateAccount =>
+      'Для послуг потрібен окремий обліковий запис.';
+
+  @override
+  String get servicesCouldNotSave => 'Не вдалося зберегти. Спробуйте ще раз.';
+
+  @override
+  String get servicesProviderType => 'Тип надавача';
+
+  @override
+  String get servicesIndividual => 'Приватний фахівець';
+
+  @override
+  String get servicesAdviser => 'Незалежний консультант';
+
+  @override
+  String get servicesAssistant => 'Адміністративний помічник';
+
+  @override
+  String get servicesSelfEmployed => 'Самозайнята особа';
+
+  @override
+  String get servicesSoleTrader => 'Фізична особа-підприємець';
+
+  @override
+  String get servicesCompany => 'Компанія з обмеженою відповідальністю';
+
+  @override
+  String get servicesTraining => 'Навчальна організація';
+
+  @override
+  String get servicesOther => 'Інша форма';
+
+  @override
+  String get servicesSelect => 'Виберіть послуги';
+
+  @override
+  String get servicesSearch => 'Пошук послуг, назв або кодів';
+
+  @override
+  String get servicesSelected => 'Вибрані послуги';
+
+  @override
+  String get servicesKeepSelecting => 'Продовжити вибір';
+
+  @override
+  String get servicesMissing => 'Не знайшли потрібну послугу?';
+
+  @override
+  String get servicesCode => 'Код кваліфікації (необов’язково)';
+
+  @override
+  String get servicesSource => 'Посилання на офіційне джерело (необов’язково)';
+
+  @override
+  String get servicesExplanation => 'Пояснення (необов’язково)';
+
+  @override
+  String get servicesServiceName => 'Назва послуги';
+
+  @override
+  String get servicesSuggestCategory => 'Запропонована категорія';
+
+  @override
+  String get servicesPublicName => 'Ім’я або назва компанії';
+
+  @override
+  String get servicesProfessional => 'Професійна інформація (необов’язково)';
+
+  @override
+  String get servicesCompanyNumber => 'Номер Companies House (необов’язково)';
+
+  @override
+  String get servicesLanguages => 'Мови спілкування';
+
+  @override
+  String get servicesOnline => 'Послуги онлайн';
+
+  @override
+  String get servicesInPerson => 'Послуги наживо';
+
+  @override
+  String get servicesPrivateAddress => 'Приватна адреса (необов’язково)';
+
+  @override
+  String get servicesPrivatePostcode =>
+      'Приватний поштовий індекс (необов’язково)';
+
+  @override
+  String get servicesBusinessEmail => 'Робоча електронна адреса';
+
+  @override
+  String get servicesWebsite => 'Сайт';
+
+  @override
+  String get servicesTelephone => 'Телефон';
+
+  @override
+  String get servicesShowTelephone => 'Показувати телефон публічно';
+
+  @override
+  String get servicesShowEmail => 'Показувати робочу адресу публічно';
+
+  @override
+  String get servicesShowWebsite => 'Показувати сайт публічно';
+
+  @override
+  String get servicesReview => 'Перевірте публічний профіль';
+
+  @override
+  String get servicesSubscription => 'Перегляд підписки';
+
+  @override
+  String get servicesNoPayment =>
+      'Налаштування оплати ще недоступне. Платіж не списується, підписка не активується.';
+
+  @override
+  String get servicesDashboard => 'Кабінет надавача';
+
+  @override
+  String get servicesReviewsEmpty => 'Поки немає відгуків про послуги.';
+
+  @override
+  String get servicesManageServices => 'Керування послугами';
+
+  @override
+  String get servicesEditContacts => 'Редагувати контакти';
+
+  @override
+  String get servicesEditLocation => 'Редагувати місцезнаходження';
+
+  @override
+  String get servicesVisibility => 'Видимість профілю';
+
+  @override
+  String get servicesRequestReview => 'Подати на перевірку перед публікацією';
+
+  @override
+  String get servicesHide => 'Приховати профіль';
+
+  @override
+  String get servicesHidden => 'Не опубліковано';
+
+  @override
+  String get servicesPublished => 'Опубліковано';
+
+  @override
+  String get servicesGallery => 'Фотографії послуг';
+
+  @override
+  String get servicesLogo => 'Додати або замінити логотип';
+
+  @override
+  String get servicesCover => 'Додати або замінити обкладинку';
+
+  @override
+  String get servicesAddPhoto => 'Додати фото';
+
+  @override
+  String get servicesPhotoFailed => 'Не вдалося зберегти фото.';
+
+  @override
+  String get servicesNoMatches => 'Відповідних послуг немає.';
+
+  @override
+  String get servicesMore => 'Завантажити ще';
+
+  @override
+  String get servicesRequired =>
+      'Заповніть обов’язкові поля й виберіть публічний спосіб зв’язку.';
+
+  @override
+  String get servicesVerify =>
+      'Підтвердьте адресу для входу перед завершенням реєстрації.';
+
+  @override
+  String get servicesSendVerification => 'Надіслати лист для підтвердження';
+
+  @override
+  String get servicesVerificationSent => 'Лист для підтвердження надіслано.';
+
+  @override
+  String get servicesDraftSaved => 'Чернетку збережено';
+
+  @override
+  String get servicesDraftConflict =>
+      'Профіль змінено в іншому місці. Оновіть дані перед збереженням.';
+
+  @override
+  String get servicesContinueAccount => 'Продовжити реєстрацію послуг';
+
+  @override
+  String get servicesPrivatePhotos =>
+      'Фотографії залишаються приватними до запуску перевірки публічних фото.';
+
+  @override
   String get serviceCatalogue => 'Каталог послуг';
 
   @override

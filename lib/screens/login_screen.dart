@@ -16,6 +16,8 @@ import '../services/registration_lifecycle.dart';
 import '../services/job_taxonomy_service.dart';
 import '../services/social_auth_service.dart';
 import '../services/registration_wizard_steps.dart';
+import '../services/service_provider_workspace.dart';
+import '../models/service_provider.dart';
 import '../widgets/legal_documents.dart';
 import '../widgets/mobile_social_auth_buttons.dart';
 import '../widgets/uk_postal_address_form.dart';
@@ -89,11 +91,22 @@ class _LoginScreenState extends State<LoginScreen> {
   Timer? draftSaveTimer;
   Future<void> draftWrites = Future<void>.value();
   bool restoringDraft = false;
+  bool servicesAvailable = false;
+
+  Future<void> readServicesAvailability() async {
+    try {
+      final enabled = await ServiceProviderWorkspaceRepository().available();
+      if (mounted && enabled) setState(() => servicesAvailable = true);
+    } catch (_) {
+      // Older backends and an unavailable flag leave registration unchanged.
+    }
+  }
 
   void onRegistrationFieldChanged() {
     identityRevision.changed();
     if (restoringDraft ||
         isLogin ||
+        role == serviceProviderRole ||
         FirebaseAuth.instance.currentUser == null) {
       return;
     }
@@ -107,7 +120,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> persistRegistrationDraft() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null || isLogin || loading || !mounted || restoringDraft) {
+    if (user == null ||
+        isLogin ||
+        role == serviceProviderRole ||
+        loading ||
+        !mounted ||
+        restoringDraft) {
       return;
     }
     final details = registrationDetails();
@@ -246,6 +264,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> nextRegistrationStep() async {
     if (loading) return;
+    if (role == serviceProviderRole) {
+      if (registrationStep == 0) {
+        setState(() => registrationStep = 1);
+      } else {
+        await submitProvider();
+      }
+      return;
+    }
     final step = RegistrationWizardStep.values[registrationStep];
     final error = registrationProvider != null &&
             step == RegistrationWizardStep.credentials
@@ -267,6 +293,51 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } else {
       submit();
+    }
+  }
+
+  Future<void> submitProvider() async {
+    final strings = mobileStrings(context);
+    final auth = FirebaseAuth.instance;
+    final address = (auth.currentUser?.email ?? emailController.text).trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address) ||
+        (auth.currentUser == null && passwordController.text.length < 6)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.servicesCredentials)));
+      return;
+    }
+    setState(() => loading = true);
+    var authCreated = false;
+    try {
+      await ServiceProviderRegistrationIntent.start(address);
+      if (auth.currentUser == null) {
+        await auth.createUserWithEmailAndPassword(
+            email: address, password: passwordController.text);
+        authCreated = true;
+      }
+      await ServiceProviderWorkspaceRepository().begin();
+      await ServiceProviderRegistrationIntent.clear();
+      if (!mounted) return;
+      final home = widget.postRegistrationHomeBuilder;
+      if (home != null) {
+        Navigator.of(context)
+            .pushAndRemoveUntil(MaterialPageRoute(builder: home), (_) => false);
+      }
+    } catch (error) {
+      if (!authCreated && auth.currentUser == null) {
+        await ServiceProviderRegistrationIntent.clear();
+      }
+      if (mounted) {
+        final duplicate = error is FirebaseAuthException &&
+            error.code == 'email-already-in-use';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(duplicate
+                ? strings.servicesSeparateAccount
+                : strings.servicesCouldNotSave)));
+      }
+    } finally {
+      ServiceProviderRegistrationIntent.release();
+      if (mounted) setState(() => loading = false);
     }
   }
 
@@ -312,6 +383,7 @@ class _LoginScreenState extends State<LoginScreen> {
       emailController.text = user.email ?? "";
     }
     if (widget.initialRegistration) {
+      unawaited(readServicesAvailability());
       isLogin = false;
       selectedAction = 'register';
       registrationMethodSelected = widget.resumeRegistration;
@@ -1163,6 +1235,27 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
   Widget buildRegistrationWizardFields() {
+    if (role == serviceProviderRole && registrationStep == 1) {
+      final s = mobileStrings(context);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(s.serviceProviderRole,
+            style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        if (FirebaseAuth.instance.currentUser == null) ...[
+          StroykaInputField(
+              controller: emailController,
+              hintText: s.email,
+              prefixIcon: Icons.mail_outline),
+          const SizedBox(height: 12),
+          StroykaInputField(
+              controller: passwordController,
+              hintText: s.password,
+              prefixIcon: Icons.lock_outline,
+              isPassword: true),
+        ] else
+          Text(FirebaseAuth.instance.currentUser?.email ?? ''),
+      ]);
+    }
     final step = RegistrationWizardStep.values[registrationStep];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1184,6 +1277,7 @@ class _LoginScreenState extends State<LoginScreen> {
         switch (step) {
           RegistrationWizardStep.accountType => DropdownButtonFormField<String>(
               initialValue: role,
+              isExpanded: true,
               decoration: InputDecoration(
                   labelText: mobileStrings(context).accountType),
               items: [
@@ -1193,9 +1287,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 DropdownMenuItem(
                     value: 'employer',
                     child: Text(mobileStrings(context).employer)),
+                if (servicesAvailable)
+                  DropdownMenuItem(
+                      value: serviceProviderRole,
+                      child: Text(mobileStrings(context).serviceProviderRole)),
               ],
               onChanged: (value) {
-                if (value != null) setState(() => role = value);
+                if (value != null) {
+                  if (value == serviceProviderRole) draftSaveTimer?.cancel();
+                  setState(() => role = value);
+                }
               },
             ),
           RegistrationWizardStep.identity => Column(children: [
@@ -1303,6 +1404,7 @@ class _LoginScreenState extends State<LoginScreen> {
         actionButton(
           label: mobileStrings(context).registration,
           onPressed: () {
+            unawaited(readServicesAvailability());
             setState(() {
               selectedAction = "register";
               isLogin = false;
@@ -1455,10 +1557,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             : mobileStrings(context).enter)
                         : isLogin
                             ? mobileStrings(context).signInVariant
-                            : registrationStep <
-                                    RegistrationWizardSteps.count - 1
-                                ? mobileStrings(context).next
-                                : mobileStrings(context).createAccount),
+                            : role == serviceProviderRole &&
+                                    registrationStep == 1
+                                ? mobileStrings(context).createAccount
+                                : registrationStep <
+                                        RegistrationWizardSteps.count - 1
+                                    ? mobileStrings(context).next
+                                    : mobileStrings(context).createAccount),
               ),
             ),
             const SizedBox(height: 8),

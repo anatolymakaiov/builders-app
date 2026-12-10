@@ -102,6 +102,438 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @servicesCompanyLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Companies House'**
+  String get servicesCompanyLookup;
+
+  /// No description provided for @servicesHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get servicesHome;
+
+  /// No description provided for @servicesReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get servicesReviews;
+
+  /// No description provided for @servicesSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get servicesSignOut;
+
+  /// No description provided for @servicesDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Service delivery'**
+  String get servicesDelivery;
+
+  /// No description provided for @servicesViewPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'View public profile'**
+  String get servicesViewPublic;
+
+  /// No description provided for @servicesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove service'**
+  String get servicesRemove;
+
+  /// No description provided for @servicesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get servicesClear;
+
+  /// No description provided for @servicesCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email and a password of at least six characters.'**
+  String get servicesCredentials;
+
+  /// No description provided for @servicesSeparateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a separate account for Services.'**
+  String get servicesSeparateAccount;
+
+  /// No description provided for @servicesCouldNotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get servicesCouldNotSave;
+
+  /// No description provided for @servicesProviderType.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider type'**
+  String get servicesProviderType;
+
+  /// No description provided for @servicesIndividual.
+  ///
+  /// In en, this message translates to:
+  /// **'Individual specialist'**
+  String get servicesIndividual;
+
+  /// No description provided for @servicesAdviser.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent adviser'**
+  String get servicesAdviser;
+
+  /// No description provided for @servicesAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative assistant'**
+  String get servicesAssistant;
+
+  /// No description provided for @servicesSelfEmployed.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-employed'**
+  String get servicesSelfEmployed;
+
+  /// No description provided for @servicesSoleTrader.
+  ///
+  /// In en, this message translates to:
+  /// **'Sole trader'**
+  String get servicesSoleTrader;
+
+  /// No description provided for @servicesCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited company'**
+  String get servicesCompany;
+
+  /// No description provided for @servicesTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training organisation'**
+  String get servicesTraining;
+
+  /// No description provided for @servicesOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other structure'**
+  String get servicesOther;
+
+  /// No description provided for @servicesSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select services'**
+  String get servicesSelect;
+
+  /// No description provided for @servicesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services, aliases or codes'**
+  String get servicesSearch;
+
+  /// No description provided for @servicesSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'View selected services'**
+  String get servicesSelected;
+
+  /// No description provided for @servicesKeepSelecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue selecting'**
+  String get servicesKeepSelecting;
+
+  /// No description provided for @servicesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t find your service?'**
+  String get servicesMissing;
+
+  /// No description provided for @servicesCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification code (optional)'**
+  String get servicesCode;
+
+  /// No description provided for @servicesSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Official source URL (optional)'**
+  String get servicesSource;
+
+  /// No description provided for @servicesExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Explanation (optional)'**
+  String get servicesExplanation;
+
+  /// No description provided for @servicesServiceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Service name'**
+  String get servicesServiceName;
+
+  /// No description provided for @servicesSuggestCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested category'**
+  String get servicesSuggestCategory;
+
+  /// No description provided for @servicesPublicName.
+  ///
+  /// In en, this message translates to:
+  /// **'Individual or business name'**
+  String get servicesPublicName;
+
+  /// No description provided for @servicesProfessional.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional information (optional)'**
+  String get servicesProfessional;
+
+  /// No description provided for @servicesCompanyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Companies House number (optional)'**
+  String get servicesCompanyNumber;
+
+  /// No description provided for @servicesLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken languages'**
+  String get servicesLanguages;
+
+  /// No description provided for @servicesOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online services'**
+  String get servicesOnline;
+
+  /// No description provided for @servicesInPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'In-person services'**
+  String get servicesInPerson;
+
+  /// No description provided for @servicesPrivateAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Private street address (optional)'**
+  String get servicesPrivateAddress;
+
+  /// No description provided for @servicesPrivatePostcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Private postcode (optional)'**
+  String get servicesPrivatePostcode;
+
+  /// No description provided for @servicesBusinessEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Business email'**
+  String get servicesBusinessEmail;
+
+  /// No description provided for @servicesWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get servicesWebsite;
+
+  /// No description provided for @servicesTelephone.
+  ///
+  /// In en, this message translates to:
+  /// **'Telephone'**
+  String get servicesTelephone;
+
+  /// No description provided for @servicesShowTelephone.
+  ///
+  /// In en, this message translates to:
+  /// **'Show telephone publicly'**
+  String get servicesShowTelephone;
+
+  /// No description provided for @servicesShowEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Show business email publicly'**
+  String get servicesShowEmail;
+
+  /// No description provided for @servicesShowWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Show website publicly'**
+  String get servicesShowWebsite;
+
+  /// No description provided for @servicesReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review public profile'**
+  String get servicesReview;
+
+  /// No description provided for @servicesSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription preview'**
+  String get servicesSubscription;
+
+  /// No description provided for @servicesNoPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing setup is pending. No payment is taken and no subscription is activated.'**
+  String get servicesNoPayment;
+
+  /// No description provided for @servicesDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider dashboard'**
+  String get servicesDashboard;
+
+  /// No description provided for @servicesReviewsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No service reviews yet.'**
+  String get servicesReviewsEmpty;
+
+  /// No description provided for @servicesManageServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage services'**
+  String get servicesManageServices;
+
+  /// No description provided for @servicesEditContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit contacts'**
+  String get servicesEditContacts;
+
+  /// No description provided for @servicesEditLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit location'**
+  String get servicesEditLocation;
+
+  /// No description provided for @servicesVisibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile visibility'**
+  String get servicesVisibility;
+
+  /// No description provided for @servicesRequestReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Request publication review'**
+  String get servicesRequestReview;
+
+  /// No description provided for @servicesHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide profile'**
+  String get servicesHide;
+
+  /// No description provided for @servicesHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Not public'**
+  String get servicesHidden;
+
+  /// No description provided for @servicesPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Published'**
+  String get servicesPublished;
+
+  /// No description provided for @servicesGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Service photos'**
+  String get servicesGallery;
+
+  /// No description provided for @servicesLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or replace logo'**
+  String get servicesLogo;
+
+  /// No description provided for @servicesCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or replace cover'**
+  String get servicesCover;
+
+  /// No description provided for @servicesAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get servicesAddPhoto;
+
+  /// No description provided for @servicesPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this photo.'**
+  String get servicesPhotoFailed;
+
+  /// No description provided for @servicesNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching services.'**
+  String get servicesNoMatches;
+
+  /// No description provided for @servicesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get servicesMore;
+
+  /// No description provided for @servicesRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required profile fields and choose a public contact method.'**
+  String get servicesRequired;
+
+  /// No description provided for @servicesVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your sign-in email before finishing registration.'**
+  String get servicesVerify;
+
+  /// No description provided for @servicesSendVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Send verification email'**
+  String get servicesSendVerification;
+
+  /// No description provided for @servicesVerificationSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification email sent.'**
+  String get servicesVerificationSent;
+
+  /// No description provided for @servicesDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved'**
+  String get servicesDraftSaved;
+
+  /// No description provided for @servicesDraftConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile changed elsewhere. Reload before saving again.'**
+  String get servicesDraftConflict;
+
+  /// No description provided for @servicesContinueAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Services registration'**
+  String get servicesContinueAccount;
+
+  /// No description provided for @servicesPrivatePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos are private until public media review is available.'**
+  String get servicesPrivatePhotos;
+
   /// No description provided for @serviceCatalogue.
   ///
   /// In en, this message translates to:

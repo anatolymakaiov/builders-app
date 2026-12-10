@@ -1,5 +1,30 @@
 # STROYKA Services architecture
 
+## Phase 03: provider workspace
+
+- `providerOnboardingEnabled` and `catalogueEnabled` in
+  `feature_flags/stroyka_services` must both be true to enter the workspace.
+  They default to off. Proposals retain the separate
+  `catalogueProposalsEnabled` flag. Do not enable in production in this phase.
+- A server transaction provisions a distinct provider identity from Firebase
+  Auth. It never converts a Worker/Employer profile or finalized employment
+  registration. The seven onboarding steps use a versioned private workspace;
+  category browsing, global search and individual removal all use the same
+  deduplicated service-ID basket. Neither service selection nor photo custody
+  depends on a subscription. Technical caps protect Firestore and image storage.
+- A verified sign-in email is required to complete onboarding. Public business
+  contacts are opt-in; at least one usable method is required. Professional
+  details and Companies House number are optional and do not confer a badge.
+  The public projection excludes street address, full postcode and private notes.
+- Visibility can be hidden or submitted for review. A provider cannot
+  self-publish. Subscription preview, reviews and billing placeholders make
+  no charges or entitlement changes.
+- Photos use a server-owned namespace `service_provider_private_media`.
+  The server validates and normalizes JPEGs, drops metadata and returns bytes
+  to the owner without a shareable token. Metadata and object reads are scoped
+  to the same Firebase UID. Public photo renditions and gallery entitlement
+  policy belong to later phases, not to the private draft storage.
+
 ## Phase 01: identity and trust boundaries
 
 Services introduces the distinct Firebase account role `service_provider`.

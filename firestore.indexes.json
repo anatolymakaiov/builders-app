@@ -361,6 +361,16 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "service_provider_accounts",
+      "fieldPath": "serviceIds",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "service_provider_accounts",
+      "fieldPath": "selections",
+      "indexes": []
+    },
+    {
       "collectionGroup": "service_taxonomy",
       "fieldPath": "lookup",
       "indexes": []

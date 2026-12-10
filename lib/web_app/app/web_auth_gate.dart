@@ -9,6 +9,7 @@ import '../../services/auth_session_resolver.dart';
 import '../../widgets/auth_session_gate.dart';
 import '../../widgets/legal_documents.dart';
 import '../../widgets/service_provider_unavailable.dart';
+import '../../widgets/service_provider_workspace_view.dart';
 import '../../widgets/worker_availability_editor.dart';
 import '../services/web_password_sign_in.dart';
 import '../shell/web_shell.dart';
@@ -75,6 +76,16 @@ class _WebAuthGateState extends State<WebAuthGate> {
       },
       resolved: (context, user, resolution, refresh) {
         switch (resolution.destination) {
+          case AuthSessionDestination.serviceProviderStart:
+          case AuthSessionDestination.serviceProviderWorkspace:
+            _lastReadyUid = null;
+            return ServiceProviderWorkspaceView(
+              key: ValueKey('web-services:${user.uid}'),
+              uid: user.uid,
+              resumeCreation: resolution.destination ==
+                  AuthSessionDestination.serviceProviderStart,
+              onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
+            );
           case AuthSessionDestination.serviceProviderUnavailable:
             _lastReadyUid = null;
             return ServiceProviderUnavailable(

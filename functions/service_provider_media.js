@@ -1,0 +1,115 @@
+"use strict";
+
+const {randomBytes} = require("node:crypto");
+const jpeg = require("jpeg-js");
+const {PRIVATE, eligibleProvider} = require("./service_provider_profiles");
+
+const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_GALLERY = 80;
+const KINDS = ["logo", "cover", "gallery"];
+const mediaId = /^[a-f0-9]{32}$/;
+
+function sanitizedImage(value) {
+  if (typeof value !== "string" || value.length > Math.ceil(MAX_BYTES / 3) * 4 ||
+      value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null;
+  const bytes = Buffer.from(value, "base64");
+  if (bytes.length < 128 || bytes.length > MAX_BYTES ||
+      bytes[0] !== 255 || bytes[1] !== 216) return null;
+  try {
+    const decoded = jpeg.decode(bytes, {useTArray: true, maxResolutionInMP: 4,
+      maxMemoryUsageInMB: 48, tolerantDecoding: false});
+    if (decoded.width > 2000 || decoded.height > 2000) return null;
+    // Do not carry EXIF/GPS, arbitrary app markers or user control of MIME forward.
+    return Buffer.from(jpeg.encode({data: decoded.data, width: decoded.width,
+      height: decoded.height}, 82).data);
+  } catch (_) {
+    return null;
+  }
+}
+
+function createProviderMedia(getDb, getBucket, error, serverTime) {
+  async function owner(request) {
+    const uid = request.auth?.uid;
+    if (!uid) throw error("unauthenticated", "Sign in required.");
+    const db = getDb();
+    const [user, account, flag] = await db.getAll(db.doc("users/" + uid),
+      db.collection(PRIVATE).doc(uid), db.doc("feature_flags/stroyka_services"));
+    if (flag.get("providerOnboardingEnabled") !== true || flag.get("catalogueEnabled") !== true ||
+        !eligibleProvider(user.data()) || account.get("providerId") !== uid ||
+        account.get("publicationState") === "suspended") {
+      throw error("permission-denied", "Services account required.");
+    }
+    return {uid, db, account: account.ref, items: db.collection("service_provider_media").doc(uid)
+      .collection("items")};
+  }
+  const storagePath = (uid, id) => "service_provider_private_media/" + uid + "/" + id;
+  async function list(request) {
+    const {items} = await owner(request);
+    const docs = (await items.orderBy("createdAt").limit(MAX_GALLERY + 2).get()).docs;
+    return {items: docs.map((doc) => ({id: doc.id, kind: doc.get("kind")}))};
+  }
+  async function read(request) {
+    const {uid, items} = await owner(request);
+    const id = request.data?.id;
+    if (typeof id !== "string" || !mediaId.test(id)) throw error("invalid-argument", "Invalid image.");
+    if (!(await items.doc(id).get()).exists) throw error("not-found", "Image unavailable.");
+    const [bytes] = await getBucket().file(storagePath(uid, id)).download();
+    if (bytes.length > MAX_BYTES * 2) throw error("data-loss", "Image unavailable.");
+    return {jpegBase64: bytes.toString("base64")};
+  }
+  async function add(request) {
+    const scope = await owner(request);
+    const kind = request.data?.kind;
+    if (!KINDS.includes(kind)) throw error("invalid-argument", "Invalid image kind.");
+    const bytes = sanitizedImage(request.data?.jpegBase64);
+    if (!bytes) throw error("invalid-argument", "Unsupported image.");
+    const {uid, db, items, account} = scope;
+    const id = randomBytes(16).toString("hex");
+    const bucket = getBucket();
+    const object = bucket.file(storagePath(uid, id));
+    await object.save(bytes, {resumable: false, metadata: {
+      contentType: "image/jpeg", cacheControl: "private, no-store",
+    }});
+    let old = [];
+    try {
+      old = await db.runTransaction(async (tx) => {
+        const [identity, profile, flag, existing] = await Promise.all([
+          tx.get(db.doc("users/" + uid)), tx.get(account),
+          tx.get(db.doc("feature_flags/stroyka_services")),
+          tx.get(items.where("kind", "==", kind).limit(MAX_GALLERY)),
+        ]);
+        if (!eligibleProvider(identity.data()) || profile.get("providerId") !== uid ||
+            profile.get("publicationState") === "suspended" ||
+            flag.get("providerOnboardingEnabled") !== true || flag.get("catalogueEnabled") !== true) {
+          throw error("permission-denied", "Services account required.");
+        }
+        if (kind === "gallery" && existing.size >= MAX_GALLERY) {
+          throw error("resource-exhausted", "Gallery safety limit reached.");
+        }
+        const replaced = kind === "gallery" ? [] : existing.docs;
+        for (const doc of replaced) tx.delete(doc.ref);
+        tx.create(items.doc(id), {kind, createdAt: serverTime()});
+        // Serialize uploads and edits even when the query result was empty.
+        tx.update(account, {mediaUpdatedAt: serverTime()});
+        return replaced.map((doc) => doc.id);
+      });
+    } catch (failure) {
+      await object.delete({ignoreNotFound: true}).catch(() => {});
+      throw failure;
+    }
+    await Promise.all(old.map((oldId) =>
+      bucket.file(storagePath(uid, oldId)).delete({ignoreNotFound: true}).catch(() => {})));
+    return {id, kind};
+  }
+  async function remove(request) {
+    const {uid, items} = await owner(request);
+    const id = request.data?.id;
+    if (typeof id !== "string" || !mediaId.test(id)) throw error("invalid-argument", "Invalid image.");
+    await items.doc(id).delete();
+    await getBucket().file(storagePath(uid, id)).delete({ignoreNotFound: true});
+    return {removed: true};
+  }
+  return {list, read, add, remove};
+}
+
+module.exports = {createProviderMedia, sanitizedImage};

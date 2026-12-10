@@ -9,6 +9,228 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesCompanyLookup => 'Szukaj w rejestrze Companies House';
+
+  @override
+  String get servicesHome => 'Start';
+
+  @override
+  String get servicesReviews => 'Opinie';
+
+  @override
+  String get servicesSignOut => 'Wyloguj się';
+
+  @override
+  String get servicesDelivery => 'Sposób świadczenia usług';
+
+  @override
+  String get servicesViewPublic => 'Wyświetl profil publiczny';
+
+  @override
+  String get servicesRemove => 'Usuń usługę';
+
+  @override
+  String get servicesClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get servicesCredentials =>
+      'Podaj poprawny e-mail i hasło o długości co najmniej sześciu znaków.';
+
+  @override
+  String get servicesSeparateAccount => 'Użyj osobnego konta dla usług.';
+
+  @override
+  String get servicesCouldNotSave => 'Nie udało się zapisać. Spróbuj ponownie.';
+
+  @override
+  String get servicesProviderType => 'Typ usługodawcy';
+
+  @override
+  String get servicesIndividual => 'Specjalista indywidualny';
+
+  @override
+  String get servicesAdviser => 'Niezależny doradca';
+
+  @override
+  String get servicesAssistant => 'Asystent administracyjny';
+
+  @override
+  String get servicesSelfEmployed => 'Osoba samozatrudniona';
+
+  @override
+  String get servicesSoleTrader => 'Jednoosobowa działalność';
+
+  @override
+  String get servicesCompany => 'Spółka z ograniczoną odpowiedzialnością';
+
+  @override
+  String get servicesTraining => 'Organizacja szkoleniowa';
+
+  @override
+  String get servicesOther => 'Inna forma';
+
+  @override
+  String get servicesSelect => 'Wybierz usługi';
+
+  @override
+  String get servicesSearch => 'Szukaj usług, nazw lub kodów';
+
+  @override
+  String get servicesSelected => 'Zobacz wybrane usługi';
+
+  @override
+  String get servicesKeepSelecting => 'Wybieraj dalej';
+
+  @override
+  String get servicesMissing => 'Nie możesz znaleźć usługi?';
+
+  @override
+  String get servicesCode => 'Kod kwalifikacji (opcjonalnie)';
+
+  @override
+  String get servicesSource => 'Oficjalny adres URL (opcjonalnie)';
+
+  @override
+  String get servicesExplanation => 'Wyjaśnienie (opcjonalnie)';
+
+  @override
+  String get servicesServiceName => 'Nazwa usługi';
+
+  @override
+  String get servicesSuggestCategory => 'Sugerowana kategoria';
+
+  @override
+  String get servicesPublicName => 'Imię lub nazwa firmy';
+
+  @override
+  String get servicesProfessional => 'Informacje zawodowe (opcjonalnie)';
+
+  @override
+  String get servicesCompanyNumber => 'Numer Companies House (opcjonalnie)';
+
+  @override
+  String get servicesLanguages => 'Języki komunikacji';
+
+  @override
+  String get servicesOnline => 'Usługi online';
+
+  @override
+  String get servicesInPerson => 'Usługi stacjonarne';
+
+  @override
+  String get servicesPrivateAddress => 'Prywatny adres (opcjonalnie)';
+
+  @override
+  String get servicesPrivatePostcode => 'Prywatny kod pocztowy (opcjonalnie)';
+
+  @override
+  String get servicesBusinessEmail => 'E-mail firmowy';
+
+  @override
+  String get servicesWebsite => 'Strona internetowa';
+
+  @override
+  String get servicesTelephone => 'Telefon';
+
+  @override
+  String get servicesShowTelephone => 'Pokaż numer telefonu publicznie';
+
+  @override
+  String get servicesShowEmail => 'Pokaż e-mail firmowy publicznie';
+
+  @override
+  String get servicesShowWebsite => 'Pokaż stronę publicznie';
+
+  @override
+  String get servicesReview => 'Sprawdź profil publiczny';
+
+  @override
+  String get servicesSubscription => 'Podgląd subskrypcji';
+
+  @override
+  String get servicesNoPayment =>
+      'Płatności nie są jeszcze skonfigurowane. Nie pobieramy opłaty ani nie aktywujemy subskrypcji.';
+
+  @override
+  String get servicesDashboard => 'Panel usługodawcy';
+
+  @override
+  String get servicesReviewsEmpty => 'Brak opinii o usługach.';
+
+  @override
+  String get servicesManageServices => 'Zarządzaj usługami';
+
+  @override
+  String get servicesEditContacts => 'Edytuj dane kontaktowe';
+
+  @override
+  String get servicesEditLocation => 'Edytuj lokalizację';
+
+  @override
+  String get servicesVisibility => 'Widoczność profilu';
+
+  @override
+  String get servicesRequestReview => 'Poproś o weryfikację publikacji';
+
+  @override
+  String get servicesHide => 'Ukryj profil';
+
+  @override
+  String get servicesHidden => 'Niepubliczny';
+
+  @override
+  String get servicesPublished => 'Opublikowany';
+
+  @override
+  String get servicesGallery => 'Zdjęcia usług';
+
+  @override
+  String get servicesLogo => 'Dodaj lub zmień logo';
+
+  @override
+  String get servicesCover => 'Dodaj lub zmień zdjęcie w tle';
+
+  @override
+  String get servicesAddPhoto => 'Dodaj zdjęcie';
+
+  @override
+  String get servicesPhotoFailed => 'Nie udało się zapisać zdjęcia.';
+
+  @override
+  String get servicesNoMatches => 'Brak pasujących usług.';
+
+  @override
+  String get servicesMore => 'Wczytaj więcej';
+
+  @override
+  String get servicesRequired =>
+      'Uzupełnij wymagane pola i wybierz publiczną metodę kontaktu.';
+
+  @override
+  String get servicesVerify =>
+      'Przed zakończeniem rejestracji potwierdź adres do logowania.';
+
+  @override
+  String get servicesSendVerification => 'Wyślij wiadomość weryfikacyjną';
+
+  @override
+  String get servicesVerificationSent => 'Wysłano wiadomość weryfikacyjną.';
+
+  @override
+  String get servicesDraftSaved => 'Zapisano wersję roboczą';
+
+  @override
+  String get servicesDraftConflict =>
+      'Profil zmieniono w innym miejscu. Odśwież go przed zapisem.';
+
+  @override
+  String get servicesContinueAccount => 'Kontynuuj rejestrację usług';
+
+  @override
+  String get servicesPrivatePhotos =>
+      'Zdjęcia są prywatne do czasu uruchomienia weryfikacji publicznych zdjęć.';
+
+  @override
   String get serviceCatalogue => 'Katalog usług';
 
   @override

@@ -26,6 +26,8 @@ const {normalized: adminDirectoryNormalized, filterDirectoryRecord,
 const {adminSubscriptionSummary} = require("./admin_subscription_summary");
 const {publicProfile} = require("./profile_projections");
 const {createTaxonomyHandlers} = require("./service_taxonomy_api");
+const {createProviderWorkspace} = require("./service_provider_workspace");
+const {createProviderMedia} = require("./service_provider_media");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -49,6 +51,22 @@ const {validateVoiceRequest, transcribeWithOpenAI, voiceRoleAllowed} =
   require("./ask_stroyka_voice");
 
 admin.initializeApp();
+
+const providerWorkspace = createProviderWorkspace(() => admin.firestore(),
+  (code, message, details) => new HttpsError(code, message, details),
+  () => admin.firestore.FieldValue.serverTimestamp());
+exports.serviceProviderRegistrationAvailable = onCall(providerWorkspace.availability);
+exports.beginServiceProviderRegistration = onCall(providerWorkspace.begin);
+exports.getServiceProviderWorkspace = onCall(providerWorkspace.get);
+exports.saveServiceProviderWorkspace = onCall(providerWorkspace.save);
+const providerMedia = createProviderMedia(() => admin.firestore(), () => admin.storage().bucket(),
+  (code, message) => new HttpsError(code, message), () => admin.firestore.FieldValue.serverTimestamp());
+exports.listServiceProviderMedia = onCall(providerMedia.list);
+exports.readServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxInstances: 6},
+  providerMedia.read);
+exports.addServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxInstances: 6},
+  providerMedia.add);
+exports.removeServiceProviderMedia = onCall(providerMedia.remove);
 
 const serviceTaxonomy = createTaxonomyHandlers(() => admin.firestore(),
   (code, message) => new HttpsError(code, message),

@@ -38,6 +38,8 @@ class StroykaProfileHeader extends StatelessWidget {
   final String? subtitle;
   final String? avatarUrl;
   final String? headerImageUrl;
+  final ImageProvider? privateAvatar;
+  final ImageProvider? privateCover;
   final IconData fallbackIcon;
   final Widget? headerControls;
   final Widget? leadingHeaderAction;
@@ -52,6 +54,8 @@ class StroykaProfileHeader extends StatelessWidget {
     this.subtitle,
     this.avatarUrl,
     this.headerImageUrl,
+    this.privateAvatar,
+    this.privateCover,
     required this.fallbackIcon,
     this.headerControls,
     this.leadingHeaderAction,
@@ -79,7 +83,9 @@ class StroykaProfileHeader extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (hasHeaderImage)
+              if (privateCover != null)
+                Image(image: privateCover!, fit: BoxFit.cover)
+              else if (hasHeaderImage)
                 if (kIsWeb)
                   AppCachedImage(
                     imageUrl: headerImage,
@@ -140,11 +146,17 @@ class StroykaProfileHeader extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              StroykaAvatar(
-                                imageUrl: avatarUrl,
-                                fallbackIcon: fallbackIcon,
-                                size: avatarSize,
-                              ),
+                              if (privateAvatar != null)
+                                CircleAvatar(
+                                  radius: avatarSize / 2,
+                                  backgroundImage: privateAvatar,
+                                )
+                              else
+                                StroykaAvatar(
+                                  imageUrl: avatarUrl,
+                                  fallbackIcon: fallbackIcon,
+                                  size: avatarSize,
+                                ),
                               const SizedBox(height: 8),
                               Text(
                                 title,

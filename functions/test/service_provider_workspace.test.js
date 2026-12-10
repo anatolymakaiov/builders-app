@@ -1,0 +1,133 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const test = require("node:test");
+const jpeg = require("jpeg-js");
+const admin = require("firebase-admin");
+const firebase = require("firebase/compat/app");
+require("firebase/compat/firestore");
+const {initializeTestEnvironment, assertFails} = require("@firebase/rules-unit-testing");
+const {createProviderWorkspace} = require("../service_provider_workspace");
+const {createProviderMedia, sanitizedImage} = require("../service_provider_media");
+const {createTaxonomyHandlers} = require("../service_taxonomy_api");
+
+const error = (code, message, details) => Object.assign(new Error(message), {code, details});
+const time = admin.firestore.FieldValue.serverTimestamp;
+const jpegBase64 = jpeg.encode({data: Buffer.alloc(4 * 8 * 8), width: 8, height: 8})
+  .data.toString("base64");
+
+test("provider images must be decodable JPEG and are normalized", () => {
+  assert.equal(sanitizedImage("data:image/jpeg;base64," + jpegBase64), null);
+  assert.equal(sanitizedImage(Buffer.alloc(250, 255).toString("base64")), null);
+  const reencoded = sanitizedImage(jpegBase64);
+  assert.ok(reencoded);
+  assert.equal(jpeg.decode(reencoded).width, 8);
+});
+
+test("provider registration, cumulative drafts, safe contacts and media ownership", {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST,
+}, async () => {
+  const projectId = "demo-stroyka-services";
+  const app = admin.initializeApp({projectId}, "services-workspace");
+  const db = app.firestore();
+  const env = await initializeTestEnvironment({projectId,
+    firestore: {rules: fs.readFileSync("firestore.rules", "utf8")}});
+  const workspace = createProviderWorkspace(() => db, error, time);
+  const catalogue = createTaxonomyHandlers(() => db, error, admin.firestore.Timestamp.fromDate);
+  const objects = new Map();
+  const bucket = {file: (path) => ({
+    save: async (data, options) => objects.set(path, {data, options}),
+    download: async () => [objects.get(path).data],
+    delete: async () => objects.delete(path),
+  })};
+  const media = createProviderMedia(() => db, () => bucket, error, time);
+  const request = (uid, data = {}, verified = true) =>
+    ({auth: {uid, token: {email: "login@example.test", email_verified: verified}}, data});
+  const owner = "provider-workspace";
+  const outsider = "provider-workspace-other";
+  const flag = db.doc("feature_flags/stroyka_services");
+  const leaves = Array.from({length: 32}, (_, i) => "tax_service_" + i);
+  const ids = [...leaves, "qual_ipaf_3a", "qual_ipaf_3b"];
+  const leaf = (id, rootId, parentId) => db.doc("service_taxonomy/" + id).set(
+    {active: true, type: "service", name: id, parentId, rootId});
+  try {
+    await flag.delete();
+    assert.deepEqual(await workspace.availability(), {enabled: false});
+    await assert.rejects(workspace.begin(request(owner)), {code: "permission-denied"});
+    await flag.set({providerOnboardingEnabled: true, catalogueEnabled: true, catalogueProposalsEnabled: true});
+    await db.doc("users/old-workspace-employer").set({role: "employer", profileComplete: true});
+    await db.doc("pending_registrations/old-workspace-worker").set({role: "worker", registrationFormComplete: true});
+    await assert.rejects(workspace.begin(request("old-workspace-employer")), {code: "already-exists"});
+    await assert.rejects(workspace.begin(request("old-workspace-worker")), {code: "already-exists"});
+    await assert.rejects(workspace.begin({auth: {uid: owner, token: {}}, data: {}}),
+      {code: "failed-precondition"});
+    await db.doc("pending_registrations/" + owner).set({role: "worker", registrationFormComplete: false});
+    assert.deepEqual(await workspace.begin(request(owner)), {created: true});
+    assert.deepEqual(await workspace.begin(request(owner)), {created: false});
+    assert.equal((await db.doc("pending_registrations/" + owner).get()).exists, false);
+    assert.equal((await db.doc("users/" + owner).get()).get("role"), "service_provider");
+    await workspace.begin(request(outsider));
+    const direct = env.authenticatedContext(owner).firestore().doc("service_provider_accounts/" + owner);
+    await assertFails(direct.update({displayName: "Bypass revision",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()}));
+    await assertFails(env.authenticatedContext(outsider).firestore().doc(direct.path).get());
+
+    await Promise.all([
+      ...leaves.map((id) => leaf(id, "tax", "accounts")),
+      leaf("qual_ipaf_3a", "training", "ipaf"),
+      leaf("qual_ipaf_3b", "training", "ipaf"),
+      db.doc("service_taxonomy/tax").set({active: true, type: "category", rootId: "tax"}),
+    ]);
+    const draft = await workspace.save(request(owner, {revision: 0, step: 1,
+      fields: {providerType: "sole_trader"}, serviceIds: [...ids, ids[0]]}));
+    assert.deepEqual(draft.selections.map((item) => item.id), ids);
+    assert.equal(draft.step, 1);
+    assert.deepEqual(await workspace.get(request(owner)), draft);
+    assert.equal((await workspace.get(request(outsider))).selections.length, 0);
+    await assert.rejects(workspace.save(request(owner, {revision: 0, step: 2})), {code: "aborted"});
+    await assert.rejects(workspace.save(request(owner, {revision: 1, serviceIds: ["tax"]})),
+      {code: "invalid-argument"});
+    await assert.rejects(workspace.save(request(owner, {revision: 1, fields: {rating: 5}})),
+      {code: "invalid-argument"});
+
+    const proposal = await catalogue.propose(request(owner, {
+      name: "New qualification", categoryId: "tax", qualificationCode: "Q/2026-1",
+    }));
+    assert.equal(proposal.status, "pending");
+    assert.deepEqual((await workspace.get(request(owner))).selections, draft.selections);
+    const edited = await workspace.save(request(owner, {revision: 1, step: 6, serviceIds: ids.slice(1),
+      fields: {displayName: "Sole trader", bio: "Test provider", online: true, townCity: "Manchester",
+        postcode: "M1 1AA", address: "42 Private Street", telephone: "0161 123 4567",
+        publishTelephone: true, businessEmail: "private@example.test", professionalInfo: "Private note"}}));
+    assert.deepEqual(edited.preview.serviceIds, ids.slice(1));
+    assert.deepEqual(edited.preview.location, {countryCode: "GB", townCity: "Manchester"});
+    assert.deepEqual(edited.preview.contacts, {telephone: "0161 123 4567"});
+    assert.equal(edited.preview.address, undefined);
+    assert.equal(edited.preview.professionalInfo, undefined);
+    await assert.rejects(workspace.save(request(owner, {revision: 2, action: "complete"}, false)),
+      {code: "failed-precondition", details: {missing: ["verifiedEmail"]}});
+    const complete = await workspace.save(request(owner, {revision: 2, action: "complete"}));
+    assert.equal(complete.completed, true);
+    assert.equal(complete.publicationState, "draft");
+    const review = await workspace.save(request(owner, {revision: 3, action: "request_review"}));
+    assert.equal(review.publicationState, "pending");
+    assert.equal((await workspace.save(request(owner, {revision: 4, action: "hide"}))).publicationState, "draft");
+
+    const logo = await media.add(request(owner, {kind: "logo", jpegBase64}));
+    assert.equal((await media.list(request(owner))).items[0].id, logo.id);
+    assert.equal((await media.list(request(outsider))).items.length, 0);
+    await assert.rejects(media.read(request(outsider, {id: logo.id})), {code: "not-found"});
+    assert.ok((await media.read(request(owner, {id: logo.id}))).jpegBase64);
+    await media.remove(request(outsider, {id: logo.id}));
+    assert.equal((await media.list(request(owner))).items.length, 1);
+    const replacement = await media.add(request(owner, {kind: "logo", jpegBase64}));
+    assert.equal(objects.size, 1);
+    assert.equal([...objects.values()][0].options.metadata.firebaseStorageDownloadTokens, undefined);
+    await media.remove(request(owner, {id: replacement.id}));
+    assert.equal(objects.size, 0);
+  } finally {
+    await env.cleanup();
+    await app.delete();
+  }
+});

@@ -727,6 +727,7 @@ service cloud.firestore {
       allow get: if isSelf(providerId) && isServiceProvider();
       allow list, create, delete: if false;
       allow update: if isSelf(providerId) && isServiceProvider()
+        && !("revision" in resource.data)
         && resource.data.publicationState == "draft"
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["displayName", "bio", "updatedAt"])
@@ -736,6 +737,11 @@ service cloud.firestore {
         && request.resource.data.bio is string
         && request.resource.data.bio.size() <= 1200
         && request.resource.data.updatedAt == request.time;
+    }
+
+    match /service_provider_media/{providerId}/items/{mediaId} {
+      allow get, list: if isSelf(providerId) && isServiceProvider();
+      allow write: if false;
     }
 
     match /service_provider_public_profiles/{providerId} {

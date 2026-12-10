@@ -1,0 +1,185 @@
+"use strict";
+
+const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
+  require("./service_provider_profiles");
+const {COLLECTION, ID, httpsSource} = require("./service_taxonomy");
+const FLAG = "feature_flags/stroyka_services";
+const LIMITS = {displayName: 100, bio: 1200, townCity: 80, address: 220, postcode: 12,
+  telephone: 35, businessEmail: 160, website: 250, spokenLanguages: 160,
+  professionalInfo: 600, companyNumber: 12};
+const BOOLS = ["online", "inPerson", "publishTelephone", "publishEmail", "publishWebsite"];
+const allowed = new Set([...Object.keys(LIMITS), ...BOOLS, "providerType"]);
+const validId = (id) => typeof id === "string" && ID.test(id);
+const email = (value) => typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value);
+const telephone = (value) => typeof value === "string" && /^[+() .\d-]{6,35}$/u.test(value) &&
+  (value.match(/\d/g) || []).length >= 7;
+const postcode = (value) => /^(?:GIR\s?0AA|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})$/i.test(value);
+
+function completion(profile) {
+  const missing = [];
+  if (!TYPES.has(profile.providerType)) missing.push("providerType");
+  if (!profile.serviceIds?.length) missing.push("serviceIds");
+  if (!profile.displayName) missing.push("displayName");
+  if (!profile.bio) missing.push("bio");
+  if (!profile.online && !profile.inPerson) missing.push("delivery");
+  if (profile.inPerson && !profile.townCity) missing.push("townCity");
+  if (profile.townCity && !/^[\p{L}\p{M} .’'-]+$/u.test(profile.townCity)) missing.push("townCity");
+  if ((!profile.publishEmail || !email(profile.businessEmail)) &&
+      (!profile.publishTelephone || !telephone(profile.telephone)) &&
+      (!profile.publishWebsite || !httpsSource(profile.website))) missing.push("contact");
+  if ((profile.businessEmail && !email(profile.businessEmail)) ||
+      (profile.telephone && !telephone(profile.telephone)) ||
+      (profile.website && !httpsSource(profile.website))) missing.push("contactFormat");
+  if (profile.postcode && !postcode(profile.postcode)) missing.push("postcode");
+  if (profile.companyNumber && !/^[A-Z0-9]{6,12}$/i.test(profile.companyNumber)) missing.push("companyNumber");
+  return missing;
+}
+
+function sanitizeFields(input, invalid) {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      Object.keys(input).some((key) => !allowed.has(key))) invalid();
+  const output = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "providerType") {
+      if (!TYPES.has(value)) invalid();
+    } else if (BOOLS.includes(key)) {
+      if (typeof value !== "boolean") invalid();
+    } else if (typeof value !== "string" || value.length > LIMITS[key] ||
+        /[\u0000-\u0008\u000b-\u001f\u007f]/u.test(value)) invalid();
+    output[key] = typeof value === "string" ? value.trim() : value;
+  }
+  if (output.townCity !== undefined) {
+    output.location = {countryCode: "GB", townCity: output.townCity};
+  }
+  return output;
+}
+
+function snapshot(data, identity, owner) {
+  return {...Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key))),
+    step: data.step ?? 0, revision: data.revision ?? 0, completed: data.onboardingComplete === true,
+    publicationState: data.publicationState, selections: data.selections || [],
+    preview: publicProviderProjection(owner, identity, {...data, publicationState: "published"})};
+}
+
+function createProviderWorkspace(getDb, error, serverTime) {
+  function uid(request) {
+    if (!request.auth?.uid) throw error("unauthenticated", "Sign in required.");
+    return request.auth.uid;
+  }
+  const invalid = () => { throw error("invalid-argument", "Invalid workspace input."); };
+  const enabled = (flag) => flag.get("providerOnboardingEnabled") === true &&
+    flag.get("catalogueEnabled") === true;
+  const unavailable = () => { throw error("permission-denied", "Services onboarding is disabled."); };
+  const ensureOwner = (identity, profile, owner) => {
+    if (!eligibleProvider(identity) || profile?.providerId !== owner ||
+        profile.publicationState === "suspended") {
+      throw error("permission-denied", "Services account required.");
+    }
+  };
+  async function availability() {
+    return {enabled: enabled(await getDb().doc(FLAG).get())};
+  }
+  async function begin(request) {
+    const owner = uid(request);
+    if (!request.auth.token?.email || request.auth.token.firebase?.sign_in_provider === "anonymous") {
+      throw error("failed-precondition", "An email identity is required.");
+    }
+    const db = getDb();
+    const identity = db.doc("users/" + owner);
+    const pending = db.doc("pending_registrations/" + owner);
+    const account = db.collection(PRIVATE).doc(owner);
+    return db.runTransaction(async (tx) => {
+      const [user, draft, existing, flag] = await tx.getAll(identity, pending, account, db.doc(FLAG));
+      if (!enabled(flag)) unavailable();
+      if (eligibleProvider(user.data()) && existing.get("providerId") === owner) return {created: false};
+      if (user.exists || existing.exists || draft.get("registrationFormComplete") === true) {
+        throw error("already-exists", "Use a separate account for Services.");
+      }
+      tx.create(identity, {uid: owner, role: ROLE, active: true, createdAt: serverTime()});
+      tx.create(account, {providerId: owner, providerType: "individual_specialist",
+        publicationState: "draft", displayName: "", bio: "", serviceIds: [],
+        selections: [], step: 0, revision: 0, updatedAt: serverTime()});
+      if (draft.exists) tx.delete(pending);
+      return {created: true};
+    });
+  }
+  async function get(request) {
+    const owner = uid(request);
+    const db = getDb();
+    const [user, account, flag] = await db.getAll(db.doc("users/" + owner),
+      db.collection(PRIVATE).doc(owner), db.doc(FLAG));
+    if (!enabled(flag)) unavailable();
+    ensureOwner(user.data(), account.data(), owner);
+    return snapshot(account.data(), user.data(), owner);
+  }
+  async function save(request) {
+    const owner = uid(request);
+    const input = request.data;
+    if (!input || typeof input !== "object" || Array.isArray(input) ||
+        Object.keys(input).some((key) => !["fields", "serviceIds", "step", "revision", "action"].includes(key)) ||
+        !Number.isSafeInteger(input.revision) || input.revision < 0 ||
+        (input.step != null && (!Number.isInteger(input.step) || input.step < 0 || input.step > 6)) ||
+        (input.action != null && !["complete", "request_review", "hide"].includes(input.action))) invalid();
+    const patch = sanitizeFields(input.fields ?? {}, invalid);
+    const requested = input.serviceIds;
+    // A Firestore document/transaction size guard, independent of plan or category.
+    if (requested != null && (!Array.isArray(requested) || requested.length > 1500 ||
+        !requested.every(validId))) invalid();
+    const db = getDb();
+    return db.runTransaction(async (tx) => {
+      const [user, document, flag] = await tx.getAll(db.doc("users/" + owner),
+        db.collection(PRIVATE).doc(owner), db.doc(FLAG));
+      if (!enabled(flag)) unavailable();
+      const identity = user.data();
+      const before = document.data();
+      ensureOwner(identity, before, owner);
+      if (input.revision !== (before.revision ?? 0)) {
+        throw error("aborted", "This profile changed. Reload it before saving.");
+      }
+      const next = {...before, ...patch, revision: input.revision + 1,
+        ...(input.step != null ? {step: input.step} : {})};
+      if (requested != null) {
+        const ids = [...new Set(requested)];
+        const saved = new Map((before.selections || []).map((selection) => [selection.id, selection]));
+        const additions = ids.filter((id) => !saved.has(id));
+        for (let start = 0; start < additions.length; start += 100) {
+          const docs = await tx.getAll(...additions.slice(start, start + 100)
+            .map((id) => db.collection(COLLECTION).doc(id)));
+          for (const doc of docs) {
+            const item = doc.data();
+            if (!item?.active || ["category", "subcategory"].includes(item.type)) {
+              throw error("invalid-argument", "A selected catalogue service is unavailable.", {serviceId: doc.id});
+            }
+            saved.set(doc.id, {id: doc.id, name: item.name, rootId: item.rootId, parentId: item.parentId,
+              ...(item.officialCode ? {code: item.officialCode} : {})});
+          }
+        }
+        next.serviceIds = ids;
+        next.selections = ids.map((id) => saved.get(id));
+      }
+      if (input.action === "complete" || input.action === "request_review") {
+        if (request.auth.token?.email_verified !== true) {
+          throw error("failed-precondition", "Verify your sign-in email.", {missing: ["verifiedEmail"]});
+        }
+        const missing = completion(next);
+        if (missing.length) throw error("failed-precondition", "Complete the profile first.", {missing});
+        if (input.action === "request_review" && next.onboardingComplete !== true) {
+          throw error("failed-precondition", "Complete onboarding first.");
+        }
+      }
+      if (input.action === "complete") next.onboardingComplete = true;
+      if (input.action === "hide") next.publicationState = "draft";
+      if (input.action === "request_review" && next.publicationState !== "published") next.publicationState = "pending";
+      if (input.action !== "hide" && before.publicationState === "published" &&
+          (Object.keys(patch).some((key) => key !== "location" && patch[key] !== before[key]) ||
+            (requested != null && JSON.stringify(next.serviceIds) !== JSON.stringify(before.serviceIds)))) {
+        next.publicationState = "pending";
+      }
+      next.updatedAt = serverTime();
+      tx.set(document.ref, next);
+      return snapshot(next, identity, owner);
+    });
+  }
+  return {availability, begin, get, save};
+}
+module.exports = {createProviderWorkspace, completion, email, telephone};

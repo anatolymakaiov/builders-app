@@ -15,10 +15,8 @@ service firebase.storage {
         || firestore.get(userPath()).data.get("role", "") != "service_provider");
     }
 
-    function canEditProviderDraft(providerId) {
-      let accountPath = /databases/(default)/documents/service_provider_accounts/$(providerId);
+    function eligibleServiceProvider() {
       let identity = firestore.get(userPath()).data;
-      let account = firestore.get(accountPath).data;
       return identity.get("role", "") == "service_provider"
         && identity.get("active", true) != false
         && identity.get("accountDeleted", false) != true
@@ -28,8 +26,13 @@ service firebase.storage {
         && identity.get("profileSuspended", false) != true
         && identity.get("profileHold", false) != true
         && identity.get("accountOnHold", false) != true
-        && !(identity.get("status", "") in ["suspended", "on_hold"])
-        && account.get("publicationState", "") == "draft";
+        && !(identity.get("status", "") in ["suspended", "on_hold"]);
+    }
+
+    function canEditProviderDraft(providerId) {
+      return eligibleServiceProvider()
+        && firestore.get(/databases/(default)/documents/service_provider_accounts/$(providerId))
+          .data.get("publicationState", "") == "draft";
     }
 
     match /service_provider_drafts/{providerId}/logo/{fileName} {
@@ -39,6 +42,13 @@ service firebase.storage {
         && canEditProviderDraft(providerId) && fileName == "logo"
         && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType in ["image/png", "image/jpeg", "image/webp"];
+    }
+
+    match /service_provider_private_media/{providerId}/{mediaId} {
+      allow get: if signedIn() && request.auth.uid == providerId
+        && firestore.exists(/databases/(default)/documents/service_provider_media/$(providerId)/items/$(mediaId))
+        && eligibleServiceProvider();
+      allow list, write: if false;
     }
 
     match /profile_photos/{fileName} {
@@ -122,6 +132,7 @@ service firebase.storage {
     match /{root}/{remaining=**} {
       // The legacy catch-all must never override Services' private namespace.
       allow read: if root != "service_provider_drafts"
+        && root != "service_provider_private_media"
         && root != "service_provider_public_media"
         && employmentSession();
       allow write: if false;

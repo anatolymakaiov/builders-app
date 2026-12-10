@@ -7,6 +7,7 @@ import 'moderation_hold_service.dart';
 import 'registration_validation_service.dart';
 import 'registration_lifecycle.dart';
 import 'social_auth_service.dart';
+import 'service_provider_workspace.dart';
 
 enum AuthSessionDestination {
   registration,
@@ -14,7 +15,9 @@ enum AuthSessionDestination {
   profile,
   home,
   deleted,
-  serviceProviderUnavailable
+  serviceProviderUnavailable,
+  serviceProviderWorkspace,
+  serviceProviderStart,
 }
 
 class AuthSessionResolution {
@@ -121,12 +124,35 @@ class AuthSessionResolver {
   }
 
   Future<AuthSessionResolution> resolve(User user) async {
+    final pendingProvider =
+        await ServiceProviderRegistrationIntent.matches(user.email);
+    if (pendingProvider) {
+      await ServiceProviderRegistrationIntent.waitForAttempt();
+    }
     final profileSnapshot =
         await _firestore.collection('users').doc(user.uid).get();
     if (profileSnapshot.exists) {
       final profile = profileSnapshot.data()!;
-      if (profile['role'] == serviceProviderRole ||
-          RegistrationLifecycle.isComplete(profile)) {
+      if (profile['role'] == serviceProviderRole) {
+        if (pendingProvider) await ServiceProviderRegistrationIntent.clear();
+        final route = classify(profile: profile);
+        if (route.destination == AuthSessionDestination.deleted) return route;
+        var enabled = false;
+        try {
+          enabled = await ServiceProviderWorkspaceRepository().available();
+        } catch (_) {
+          // A server outage must never fall back to employment.
+        }
+        return enabled &&
+                !ModerationHoldService.isProfileHeld(profile) &&
+                profile['active'] != false
+            ? AuthSessionResolution(
+                destination: AuthSessionDestination.serviceProviderWorkspace,
+                role: serviceProviderRole,
+                profile: profile)
+            : route;
+      }
+      if (RegistrationLifecycle.isComplete(profile)) {
         return classify(profile: profile);
       }
       final draft = await _firestore
@@ -134,6 +160,13 @@ class AuthSessionResolver {
           .doc(user.uid)
           .get();
       return classify(profile: profile, draft: draft.data());
+    }
+
+    if (pendingProvider) {
+      return const AuthSessionResolution(
+          destination: AuthSessionDestination.serviceProviderStart,
+          role: serviceProviderRole,
+          profile: {});
     }
 
     final draftRef =
