@@ -1,5 +1,7 @@
 {
   "@@locale": "uk",
+  "serviceProviderRole": "Надавач послуг",
+  "serviceProviderUnavailable": "Розділ послуг поки недоступний для цього облікового запису.",
   "vacancyAiFill": "Заповнити з ШІ",
   "vacancyAiAdd": "Уточнити з ШІ",
   "vacancyAiPrompt": "Опишіть вакансію своїми словами.",

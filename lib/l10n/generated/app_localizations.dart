@@ -102,6 +102,18 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @serviceProviderRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Provider'**
+  String get serviceProviderRole;
+
+  /// No description provided for @serviceProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Services is not available for this account yet.'**
+  String get serviceProviderUnavailable;
+
   /// No description provided for @vacancyAiFill.
   ///
   /// In en, this message translates to:

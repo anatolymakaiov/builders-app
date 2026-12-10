@@ -1,5 +1,7 @@
 {
   "@@locale": "pl",
+  "serviceProviderRole": "Usługodawca",
+  "serviceProviderUnavailable": "Sekcja usług nie jest jeszcze dostępna dla tego konta.",
   "vacancyAiFill": "Wypełnij z AI",
   "vacancyAiAdd": "Uzupełnij z AI",
   "vacancyAiPrompt": "Opisz ofertę własnymi słowami.",

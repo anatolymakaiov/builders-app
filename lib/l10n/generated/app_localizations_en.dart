@@ -9,6 +9,13 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get serviceProviderRole => 'Service Provider';
+
+  @override
+  String get serviceProviderUnavailable =>
+      'Services is not available for this account yet.';
+
+  @override
   String get vacancyAiFill => 'Fill with AI';
 
   @override

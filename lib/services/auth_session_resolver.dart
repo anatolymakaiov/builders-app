@@ -1,13 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/service_provider.dart';
 import '../widgets/legal_documents.dart';
 import 'moderation_hold_service.dart';
 import 'registration_validation_service.dart';
 import 'registration_lifecycle.dart';
 import 'social_auth_service.dart';
 
-enum AuthSessionDestination { registration, legal, profile, home, deleted }
+enum AuthSessionDestination {
+  registration,
+  legal,
+  profile,
+  home,
+  deleted,
+  serviceProviderUnavailable
+}
 
 class AuthSessionResolution {
   const AuthSessionResolution({
@@ -34,12 +42,17 @@ class AuthSessionResolver {
     Map<String, dynamic>? draft,
     bool Function(Map<String, dynamic>, String)? hasAcceptedLegal,
   }) {
-    final data = profile != null &&
-            draft != null &&
-            !RegistrationLifecycle.isComplete(profile)
-        ? <String, dynamic>{...profile, ...draft}
-        : profile ?? draft ?? <String, dynamic>{};
+    final isServiceProvider = profile?['role'] == serviceProviderRole ||
+        (profile == null && draft?['role'] == serviceProviderRole);
+    final data = isServiceProvider
+        ? profile ?? draft!
+        : profile != null &&
+                draft != null &&
+                !RegistrationLifecycle.isComplete(profile)
+            ? <String, dynamic>{...profile, ...draft}
+            : profile ?? draft ?? <String, dynamic>{};
     final role = switch (data['role']?.toString()) {
+      _ when isServiceProvider => serviceProviderRole,
       'admin' => 'admin',
       'employer' => 'employer',
       _ => 'worker',
@@ -53,6 +66,13 @@ class AuthSessionResolver {
       return AuthSessionResolution(
         destination: AuthSessionDestination.deleted,
         role: role,
+        profile: data,
+      );
+    }
+    if (isServiceProvider) {
+      return AuthSessionResolution(
+        destination: AuthSessionDestination.serviceProviderUnavailable,
+        role: serviceProviderRole,
         profile: data,
       );
     }
@@ -105,7 +125,8 @@ class AuthSessionResolver {
         await _firestore.collection('users').doc(user.uid).get();
     if (profileSnapshot.exists) {
       final profile = profileSnapshot.data()!;
-      if (RegistrationLifecycle.isComplete(profile)) {
+      if (profile['role'] == serviceProviderRole ||
+          RegistrationLifecycle.isComplete(profile)) {
         return classify(profile: profile);
       }
       final draft = await _firestore

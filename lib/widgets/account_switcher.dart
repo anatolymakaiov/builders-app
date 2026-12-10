@@ -258,13 +258,17 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       account.uid,
                     );
                     return ListTile(
-                      enabled: !busy,
-                      onTap: current ? null : () => _switch(account.uid),
+                      enabled: !busy && !account.isServiceProvider,
+                      onTap: current || account.isServiceProvider
+                          ? null
+                          : () => _switch(account.uid),
                       leading: AppCachedCircleAvatar(
                         imageUrl: account.avatarUrl,
-                        fallbackIcon: account.isEmployer
-                            ? Icons.business_outlined
-                            : Icons.person_outline,
+                        fallbackIcon: account.isServiceProvider
+                            ? Icons.handyman_outlined
+                            : account.isEmployer
+                                ? Icons.business_outlined
+                                : Icons.person_outline,
                         radius: 24,
                       ),
                       title: Text(
@@ -275,7 +279,10 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       ),
                       subtitle: Text([
                         if (account.username.isNotEmpty) '@${account.username}',
-                        account.isEmployer ? 'Employer' : 'Worker',
+                        if (account.isServiceProvider)
+                          mobileStrings(context).serviceProviderRole
+                        else
+                          account.isEmployer ? 'Employer' : 'Worker',
                       ].join(' · ')),
                       trailing: current
                           ? const Icon(Icons.check_circle, color: Colors.blue)

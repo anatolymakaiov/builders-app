@@ -1,6 +1,7 @@
 "use strict";
 
 const {day} = require("./effective_worker_availability");
+const {isServiceProvider} = require("./service_provider_profiles");
 
 const ACCEPTED = new Set(["offer_accepted", "accepted", "hired"]);
 
@@ -31,8 +32,8 @@ function assignmentId(applicationId, workerId) {
 async function createAcceptedAssignments(db, applicationId, before, after,
   fieldValue) {
   if (!eligibleForAssignment(before, after)) return 0;
-  const workers = assignmentWorkers(after);
-  if (!workers.length) return 0;
+  const requestedWorkers = assignmentWorkers(after);
+  if (!requestedWorkers.length) return 0;
   const job = await db.collection("jobs").doc(after.jobId).get();
   if (!job.exists) return 0;
   const vacancy = job.data() || {};
@@ -40,6 +41,17 @@ async function createAcceptedAssignments(db, applicationId, before, after,
   if (employer !== after.employerId ||
       !Array.isArray(vacancy.slotDecrementApplicationIds) ||
       !vacancy.slotDecrementApplicationIds.includes(applicationId)) return 0;
+  const participantIds = [...new Set(
+    [employer, after.acceptedByWorkerId, ...requestedWorkers],
+  )];
+  const identities = await db.getAll(
+    ...participantIds.map((uid) => db.collection("users").doc(uid)),
+  );
+  const providers = new Set(identities.filter((doc) => isServiceProvider(doc.data()))
+    .map((doc) => doc.id));
+  if (providers.has(employer) || providers.has(after.acceptedByWorkerId)) return 0;
+  const workers = requestedWorkers.filter((uid) => !providers.has(uid));
+  if (!workers.length) return 0;
   const site = vacancy.siteId
     ? await db.collection("sites").doc(vacancy.siteId).get() : null;
   const siteData = site?.exists && site.data()?.employerContextId === employer

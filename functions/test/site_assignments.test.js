@@ -72,6 +72,15 @@ test("accepted assignment is idempotent and copies safe site context", {
     assert.equal((await db.collection("assignments").get()).size, 3);
     assert.equal((await db.collection("assignments")
       .doc("teamApp_workerB").get()).data().workerDisplayName, "Sam B.");
+    await db.doc("users/provider").set({role: "service_provider"});
+    await db.doc("jobs/jobTeam").update({slotDecrementApplicationIds: ["mixedApp"]});
+    const mixed = {...team, offer: {selectedWorkerIds: ["workerA", "provider"]}};
+    assert.equal(await createAcceptedAssignments(db, "mixedApp", null,
+      mixed, admin.firestore.FieldValue), 1);
+    assert.equal((await db.doc("assignments/mixedApp_provider").get()).exists, false);
+    await db.doc("jobs/jobTeam").update({slotDecrementApplicationIds: ["providerAccepted"]});
+    assert.equal(await createAcceptedAssignments(db, "providerAccepted", null,
+      {...mixed, acceptedByWorkerId: "provider"}, admin.firestore.FieldValue), 0);
   } finally {
     await app.delete();
   }

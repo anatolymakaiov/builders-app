@@ -8,6 +8,7 @@ import '../../services/multi_account_service.dart';
 import '../../services/auth_session_resolver.dart';
 import '../../widgets/auth_session_gate.dart';
 import '../../widgets/legal_documents.dart';
+import '../../widgets/service_provider_unavailable.dart';
 import '../../widgets/worker_availability_editor.dart';
 import '../services/web_password_sign_in.dart';
 import '../shell/web_shell.dart';
@@ -41,7 +42,11 @@ Widget _frameAuthPage(Widget page) {
 }
 
 class WebAuthGate extends StatefulWidget {
-  const WebAuthGate({super.key});
+  const WebAuthGate({super.key, this.authChanges, this.resolve, this.signOut});
+
+  final Stream<User?>? authChanges;
+  final Future<AuthSessionResolution> Function(User)? resolve;
+  final Future<void> Function()? signOut;
 
   @override
   State<WebAuthGate> createState() => _WebAuthGateState();
@@ -53,6 +58,8 @@ class _WebAuthGateState extends State<WebAuthGate> {
   @override
   Widget build(BuildContext context) {
     return AuthSessionGate(
+      authChanges: widget.authChanges,
+      resolve: widget.resolve,
       loading: WebPresentationDispatcher(
         desktop: const _WebAuthLoading(),
         portrait: portraitWebAuthPage(const _WebAuthLoading()),
@@ -68,6 +75,11 @@ class _WebAuthGateState extends State<WebAuthGate> {
       },
       resolved: (context, user, resolution, refresh) {
         switch (resolution.destination) {
+          case AuthSessionDestination.serviceProviderUnavailable:
+            _lastReadyUid = null;
+            return ServiceProviderUnavailable(
+              onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
+            );
           case AuthSessionDestination.registration:
             return WebPresentationDispatcher(
               desktop: _frameAuthPage(LoginScreen(

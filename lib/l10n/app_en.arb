@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "serviceProviderRole": "Service Provider",
+  "serviceProviderUnavailable": "Services is not available for this account yet.",
   "vacancyAiFill": "Fill with AI",
   "vacancyAiAdd": "Add details with AI",
   "vacancyAiPrompt": "Describe your vacancy in your own words.",

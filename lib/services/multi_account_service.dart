@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../models/service_provider.dart';
 
 class LinkedAccountIdentity {
   const LinkedAccountIdentity({
@@ -22,6 +23,7 @@ class LinkedAccountIdentity {
   final String username;
 
   bool get isEmployer => role == 'employer' || role == 'company';
+  bool get isServiceProvider => role == serviceProviderRole;
 
   factory LinkedAccountIdentity.fromMap(Map<String, dynamic> data) {
     return LinkedAccountIdentity(

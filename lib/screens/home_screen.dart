@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/service_provider.dart';
 import 'worker_profile_screen.dart';
 import 'job_list_screen.dart';
 import 'map_screen.dart';
@@ -27,6 +28,7 @@ import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/legal_documents.dart';
 import '../widgets/profile_hamburger_menu.dart';
+import '../widgets/service_provider_unavailable.dart';
 import '../widgets/worker_availability_editor.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -142,7 +144,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     userId = user.uid;
-    unawaited(NotificationService().saveToken(user.uid));
 
     try {
       final doc = await FirebaseFirestore.instance
@@ -160,6 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
       } else {
         final data = doc.data();
         final rawRole = data?["role"]?.toString();
+        if (rawRole == serviceProviderRole) {
+          if (mounted) {
+            setState(() {
+              role = serviceProviderRole;
+              loading = false;
+            });
+          }
+          return;
+        }
         role =
             rawRole == "admin" || rawRole == "employer" ? rawRole! : "worker";
         _showOnboardingTour = role != "admin" &&
@@ -188,10 +198,17 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (e) {
       debugPrint("INIT USER ERROR: $e");
-      role = "worker";
+      if (mounted) {
+        setState(() {
+          role = '';
+          loading = false;
+        });
+      }
+      return;
     }
 
     if (!mounted) return;
+    unawaited(NotificationService().saveToken(user.uid));
 
     handleShellNavigationCommand();
     if (_showOnboardingTour) {
@@ -1061,6 +1078,22 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    if (role == serviceProviderRole) {
+      return ServiceProviderUnavailable(
+          onSignOut: FirebaseAuth.instance.signOut);
+    }
+    if (role == '') {
+      return Scaffold(
+          body: Center(
+              child: TextButton.icon(
+        onPressed: () {
+          setState(() => loading = true);
+          initUser();
+        },
+        icon: const Icon(Icons.refresh),
+        label: Text(mobileStrings(context).accountLoadError),
+      )));
+    }
     if (role == "admin") {
       return Scaffold(
         body: StroykaBackground(

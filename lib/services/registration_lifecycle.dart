@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../models/service_provider.dart';
 
 import 'registration_validation_service.dart';
 import 'registration_wizard_steps.dart';
@@ -45,7 +46,8 @@ class RegistrationLifecycle {
       emailVerified && (role != 'employer' || phoneVerified);
 
   static bool canDiscard(Map<String, dynamic>? profile) =>
-      profile == null || !isComplete(profile);
+      profile == null ||
+      (profile['role'] != serviceProviderRole && !isComplete(profile));
 
   static bool requiresEmailChangeVerification({
     required bool creatingProfile,

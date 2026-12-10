@@ -135,6 +135,13 @@ class _ResolvedSessionState extends State<_ResolvedSession> {
           );
         }
         final resolution = snapshot.data!;
+        if (resolution.destination ==
+                AuthSessionDestination.serviceProviderUnavailable &&
+            MultiAccountState.pendingSwitchTargetUid == widget.user.uid) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) MultiAccountState.markShellRefreshed(widget.user.uid);
+          });
+        }
         if (resolution.destination == AuthSessionDestination.deleted) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) signOutDeleted();

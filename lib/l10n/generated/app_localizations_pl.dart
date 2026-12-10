@@ -9,6 +9,13 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get serviceProviderRole => 'Usługodawca';
+
+  @override
+  String get serviceProviderUnavailable =>
+      'Sekcja usług nie jest jeszcze dostępna dla tego konta.';
+
+  @override
   String get vacancyAiFill => 'Wypełnij z AI';
 
   @override

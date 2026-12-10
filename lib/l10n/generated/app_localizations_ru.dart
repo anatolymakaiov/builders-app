@@ -9,6 +9,13 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceProviderRole => 'Поставщик услуг';
+
+  @override
+  String get serviceProviderUnavailable =>
+      'Раздел услуг пока недоступен для этой учётной записи.';
+
+  @override
   String get vacancyAiFill => 'Заполнить с ИИ';
 
   @override

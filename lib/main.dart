@@ -22,6 +22,7 @@ import 'theme/app_theme.dart';
 import 'theme/stroyka_background.dart';
 import 'widgets/legal_documents.dart';
 import 'widgets/auth_session_gate.dart';
+import 'widgets/service_provider_unavailable.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -129,14 +130,18 @@ class KeyboardDismissNavigatorObserver extends NavigatorObserver {
 }
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+  const AuthGate({super.key, this.authChanges, this.resolve, this.signOut});
+
+  final Stream<User?>? authChanges;
+  final Future<AuthSessionResolution> Function(User)? resolve;
+  final Future<void> Function()? signOut;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
-  final postRegistrationRefresh = PostRegistrationRefreshService();
+  late final postRegistrationRefresh = PostRegistrationRefreshService();
   String? _lastReadyUid;
 
   @override
@@ -154,7 +159,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   /// 🔥 ONLINE / OFFLINE
   Future<void> updateStatus(bool isOnline) async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null || _lastReadyUid != user.uid) return;
 
     try {
       await FirebaseFirestore.instance
@@ -182,6 +187,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return AuthSessionGate(
+      authChanges: widget.authChanges,
+      resolve: widget.resolve,
       signedOut: (_) {
         _lastReadyUid = null;
         return LoginScreen(
@@ -208,6 +215,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           });
         }
         switch (resolution.destination) {
+          case AuthSessionDestination.serviceProviderUnavailable:
+            _lastReadyUid = null;
+            return ServiceProviderUnavailable(
+              onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
+            );
           case AuthSessionDestination.registration:
             return LoginScreen(
               key: ValueKey('registration:${user.uid}'),

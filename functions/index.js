@@ -25,6 +25,9 @@ const {normalized: adminDirectoryNormalized, filterDirectoryRecord,
   require("./admin_directory");
 const {adminSubscriptionSummary} = require("./admin_subscription_summary");
 const {publicProfile} = require("./profile_projections");
+const {PRIVATE: serviceProviderAccounts, isServiceProvider,
+  canUseEmploymentFeatures, syncProviderProjection} =
+  require("./service_provider_profiles");
 const {identityInUse} = require("./registration_identity_lookup");
 const {inviteWorkers, respondToInvitation, closeInvitations,
   markApplicationInvitations} = require("./vacancy_invitations");
@@ -407,6 +410,17 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
   await recomputeWorkerAvailability(db, uid);
 });
 
+exports.syncPublicServiceProviderProfile = onDocumentWritten(
+  `${serviceProviderAccounts}/{providerId}`,
+  (event) => syncProviderProjection(admin.firestore(), event.params.providerId),
+);
+
+exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event) => {
+  if (!isServiceProvider(event.data?.before.data()) &&
+      !isServiceProvider(event.data?.after.data())) return;
+  return syncProviderProjection(admin.firestore(), event.params.userId);
+});
+
 exports.resolveTeamWorker = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
   const teamId = cleanText(request.data && request.data.teamId).slice(0, 150);
@@ -415,9 +429,13 @@ exports.resolveTeamWorker = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Enter a worker identifier.");
   }
   const db = admin.firestore();
-  const team = await db.collection("teams").doc(teamId).get();
+  const [team, user] = await Promise.all([
+    db.collection("teams").doc(teamId).get(),
+    db.collection("users").doc(request.auth.uid).get(),
+  ]);
   const teamData = team.data() || {};
-  if (!team.exists || ![teamData.ownerId, teamData.createdBy, teamData.leaderId]
+  if (!canUseEmploymentFeatures(user.data()) || !team.exists ||
+      ![teamData.ownerId, teamData.createdBy, teamData.leaderId]
     .includes(request.auth.uid)) {
     throw new HttpsError("permission-denied", "Team owner access required.");
   }
@@ -764,7 +782,8 @@ function accountIdentity(uid, data) {
   return {
     uid,
     role,
-    displayName: displayName || (employer ? "Company" : "Worker"),
+    displayName: displayName || (employer ? "Company" :
+      isServiceProvider(data) ? "STROYKA" : "Worker"),
     avatarUrl,
     username: cleanText(data.username || data.userName || data.handle),
   };
@@ -784,16 +803,23 @@ function assertLinkableUser(snapshot) {
       "Administrator accounts cannot be linked.",
     );
   }
+  if (isServiceProvider(data)) {
+    throw new HttpsError("failed-precondition", "Services account linking is not available yet.");
+  }
 }
 
-async function linkAccountUids(transaction, sourceUid, targetUid) {
+async function linkAccountUids(transaction, sourceUid, targetUid, {allowPending = false} = {}) {
   const db = admin.firestore();
   const sourceMemberRef = db.collection("account_link_members").doc(sourceUid);
   const targetMemberRef = db.collection("account_link_members").doc(targetUid);
-  const [sourceMember, targetMember] = await Promise.all([
+  const [sourceMember, targetMember, sourceUser, targetUser] = await Promise.all([
     transaction.get(sourceMemberRef),
     transaction.get(targetMemberRef),
+    transaction.get(db.collection("users").doc(sourceUid)),
+    transaction.get(db.collection("users").doc(targetUid)),
   ]);
+  if (!allowPending || sourceUser.exists) assertLinkableUser(sourceUser);
+  if (!allowPending || targetUser.exists) assertLinkableUser(targetUser);
   const sourceGroupId = cleanText(sourceMember.data()?.groupId);
   const targetGroupId = cleanText(targetMember.data()?.groupId);
   const groupIds = [...new Set([sourceGroupId, targetGroupId].filter(Boolean))];
@@ -925,11 +951,15 @@ exports.createLinkedAccountSwitchToken = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Choose another linked account.");
   }
   const db = admin.firestore();
-  const [sourceMember, targetMember, targetUser] = await Promise.all([
+  const [sourceMember, targetMember, targetUser, sourceUser] = await Promise.all([
     db.collection("account_link_members").doc(sourceUid).get(),
     db.collection("account_link_members").doc(targetUid).get(),
     db.collection("users").doc(targetUid).get(),
+    db.collection("users").doc(sourceUid).get(),
   ]);
+  if (isServiceProvider(sourceUser.data())) {
+    throw new HttpsError("failed-precondition", "Services account switching is not available yet.");
+  }
   assertLinkableUser(targetUser);
   const sourceGroupId = cleanText(sourceMember.data()?.groupId);
   const targetGroupId = cleanText(targetMember.data()?.groupId);
@@ -1097,7 +1127,7 @@ exports.redeemAccountLinkSession = onCall(async (request) => {
     if (!sourceUid || sourceUid === targetUid) {
       throw new HttpsError("invalid-argument", "A different account is required.");
     }
-    await linkAccountUids(transaction, sourceUid, targetUid);
+    await linkAccountUids(transaction, sourceUid, targetUid, {allowPending: true});
     transaction.update(sessionRef, {
       consumed: true,
       consumedBy: targetUid,
@@ -1364,10 +1394,14 @@ exports.getEmployerReviewRequest = onCall(async (request) => {
   if (!requestId) {
     throw new HttpsError("invalid-argument", "Review request is required.");
   }
-  const snapshot = await admin.firestore()
-    .collection("worker_review_requests")
-    .doc(requestId)
-    .get();
+  const db = admin.firestore();
+  const [snapshot, user] = await Promise.all([
+    db.collection("worker_review_requests").doc(requestId).get(),
+    db.collection("users").doc(request.auth.uid).get(),
+  ]);
+  if (!canUseEmploymentFeatures(user.data())) {
+    throw new HttpsError("permission-denied", "Employment reviews are not available.");
+  }
   if (!snapshot.exists) {
     throw new HttpsError("not-found", "Review request was not found.");
   }
@@ -1901,6 +1935,10 @@ exports.getWebCompatibleImage = onCall(
         "permission-denied",
         "This image cannot be converted for web display.",
       );
+    }
+    const user = await admin.firestore().collection("users").doc(request.auth.uid).get();
+    if (!canUseEmploymentFeatures(user.data())) {
+      throw new HttpsError("permission-denied", "Employment media is not available.");
     }
 
     const bucket = admin.storage().bucket();
@@ -3675,7 +3713,11 @@ exports.submitVacancyEditReview = onCall(
     const jobRef = firestore.collection("jobs").doc(jobId);
     const reviewRef = firestore.collection("vacancy_edit_reviews").doc();
     await firestore.runTransaction(async (transaction) => {
-      const jobSnap = await transaction.get(jobRef);
+      const [jobSnap, user] = await transaction.getAll(jobRef,
+        firestore.collection("users").doc(uid));
+      if (!canUseEmploymentFeatures(user.data())) {
+        throw new HttpsError("permission-denied", "Employment vacancies are not available.");
+      }
       if (!jobSnap.exists) {
         throw new HttpsError("not-found", "Vacancy is no longer available.");
       }

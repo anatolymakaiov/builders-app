@@ -1,5 +1,7 @@
 {
   "@@locale": "ru",
+  "serviceProviderRole": "Поставщик услуг",
+  "serviceProviderUnavailable": "Раздел услуг пока недоступен для этой учётной записи.",
   "vacancyAiFill": "Заполнить с ИИ",
   "vacancyAiAdd": "Уточнить с ИИ",
   "vacancyAiPrompt": "Опишите вакансию своими словами.",

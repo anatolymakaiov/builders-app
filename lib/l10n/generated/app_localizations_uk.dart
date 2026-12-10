@@ -9,6 +9,13 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get serviceProviderRole => 'Надавач послуг';
+
+  @override
+  String get serviceProviderUnavailable =>
+      'Розділ послуг поки недоступний для цього облікового запису.';
+
+  @override
   String get vacancyAiFill => 'Заповнити з ШІ';
 
   @override

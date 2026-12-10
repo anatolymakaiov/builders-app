@@ -6,64 +6,99 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    function userPath() {
+      return /databases/(default)/documents/users/$(request.auth.uid);
+    }
+
+    function employmentSession() {
+      return signedIn() && (!firestore.exists(userPath())
+        || firestore.get(userPath()).data.get("role", "") != "service_provider");
+    }
+
+    function canEditProviderDraft(providerId) {
+      let accountPath = /databases/(default)/documents/service_provider_accounts/$(providerId);
+      let identity = firestore.get(userPath()).data;
+      let account = firestore.get(accountPath).data;
+      return identity.get("role", "") == "service_provider"
+        && identity.get("active", true) != false
+        && identity.get("accountDeleted", false) != true
+        && identity.get("deleted", false) != true
+        && identity.get("anonymised", false) != true
+        && identity.get("moderationHold", false) != true
+        && identity.get("profileSuspended", false) != true
+        && identity.get("profileHold", false) != true
+        && identity.get("accountOnHold", false) != true
+        && !(identity.get("status", "") in ["suspended", "on_hold"])
+        && account.get("publicationState", "") == "draft";
+    }
+
+    match /service_provider_drafts/{providerId}/logo/{fileName} {
+      allow get, delete: if signedIn() && request.auth.uid == providerId
+        && canEditProviderDraft(providerId) && fileName == "logo";
+      allow create, update: if signedIn() && request.auth.uid == providerId
+        && canEditProviderDraft(providerId) && fileName == "logo"
+        && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ["image/png", "image/jpeg", "image/webp"];
+    }
+
     match /profile_photos/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /profile_headers/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /company_photos/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /job_photos/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /portfolio/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /team_avatars/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /team_portfolio/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /chat_media/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /chat_audio/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /chat_video/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /chat_voice/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /chat_attachments/{chatId}/{messageId}/{senderId}/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn()
+      allow read: if employmentSession();
+      allow write: if employmentSession()
         && request.auth.uid == senderId;
     }
 
@@ -75,17 +110,20 @@ service firebase.storage {
     }
 
     match /admin_mail/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
     match /billing_invoices/{allPaths=**} {
-      allow read: if signedIn();
-      allow write: if signedIn();
+      allow read: if employmentSession();
+      allow write: if employmentSession();
     }
 
-    match /{allPaths=**} {
-      allow read: if signedIn();
+    match /{root}/{remaining=**} {
+      // The legacy catch-all must never override Services' private namespace.
+      allow read: if root != "service_provider_drafts"
+        && root != "service_provider_public_media"
+        && employmentSession();
       allow write: if false;
     }
   }
