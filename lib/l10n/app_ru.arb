@@ -1,5 +1,11 @@
 {
   "@@locale": "ru",
+  "serviceCatalogue": "Каталог услуг",
+  "serviceCatalogueProposal": "Предложить услугу",
+  "serviceCataloguePending": "На рассмотрении",
+  "serviceCatalogueApproved": "Одобрено",
+  "serviceCatalogueMerged": "Объединено",
+  "serviceCatalogueRejected": "Отклонено",
   "serviceProviderRole": "Поставщик услуг",
   "serviceProviderUnavailable": "Раздел услуг пока недоступен для этой учётной записи.",
   "vacancyAiFill": "Заполнить с ИИ",

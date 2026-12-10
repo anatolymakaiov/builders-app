@@ -1,5 +1,11 @@
 {
   "@@locale": "pl",
+  "serviceCatalogue": "Katalog usług",
+  "serviceCatalogueProposal": "Zaproponuj usługę",
+  "serviceCataloguePending": "Oczekuje na rozpatrzenie",
+  "serviceCatalogueApproved": "Zatwierdzono",
+  "serviceCatalogueMerged": "Połączono",
+  "serviceCatalogueRejected": "Odrzucono",
   "serviceProviderRole": "Usługodawca",
   "serviceProviderUnavailable": "Sekcja usług nie jest jeszcze dostępna dla tego konta.",
   "vacancyAiFill": "Wypełnij z AI",

@@ -25,6 +25,7 @@ const {normalized: adminDirectoryNormalized, filterDirectoryRecord,
   require("./admin_directory");
 const {adminSubscriptionSummary} = require("./admin_subscription_summary");
 const {publicProfile} = require("./profile_projections");
+const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -48,6 +49,15 @@ const {validateVoiceRequest, transcribeWithOpenAI, voiceRoleAllowed} =
   require("./ask_stroyka_voice");
 
 admin.initializeApp();
+
+const serviceTaxonomy = createTaxonomyHandlers(() => admin.firestore(),
+  (code, message) => new HttpsError(code, message),
+  (date) => admin.firestore.Timestamp.fromDate(date));
+exports.browseServiceTaxonomy = onCall(serviceTaxonomy.browse);
+exports.getServiceTaxonomyEntry = onCall(serviceTaxonomy.get);
+exports.proposeServiceTaxonomyEntry = onCall(serviceTaxonomy.propose);
+exports.reviewServiceTaxonomyProposal = onCall(serviceTaxonomy.review);
+exports.putServiceTaxonomyEntry = onCall(serviceTaxonomy.put);
 
 const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
 

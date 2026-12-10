@@ -9,6 +9,24 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get serviceCatalogue => 'Katalog usług';
+
+  @override
+  String get serviceCatalogueProposal => 'Zaproponuj usługę';
+
+  @override
+  String get serviceCataloguePending => 'Oczekuje na rozpatrzenie';
+
+  @override
+  String get serviceCatalogueApproved => 'Zatwierdzono';
+
+  @override
+  String get serviceCatalogueMerged => 'Połączono';
+
+  @override
+  String get serviceCatalogueRejected => 'Odrzucono';
+
+  @override
   String get serviceProviderRole => 'Usługodawca';
 
   @override

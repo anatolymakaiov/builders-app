@@ -1,5 +1,11 @@
 {
   "@@locale": "uk",
+  "serviceCatalogue": "Каталог послуг",
+  "serviceCatalogueProposal": "Запропонувати послугу",
+  "serviceCataloguePending": "На розгляді",
+  "serviceCatalogueApproved": "Схвалено",
+  "serviceCatalogueMerged": "Об’єднано",
+  "serviceCatalogueRejected": "Відхилено",
   "serviceProviderRole": "Надавач послуг",
   "serviceProviderUnavailable": "Розділ послуг поки недоступний для цього облікового запису.",
   "vacancyAiFill": "Заповнити з ШІ",

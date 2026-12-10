@@ -752,6 +752,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Catalogue queries and mutations use bounded, role-checked callables.
+    match /service_taxonomy/{id} {
+      allow read, write: if false;
+    }
+    match /service_taxonomy_keys/{id} {
+      allow read, write: if false;
+    }
+    match /service_taxonomy_request_limits/{id} {
+      allow read, write: if false;
+    }
+    match /service_taxonomy_requests/{id} {
+      allow get: if isAdmin() || (isServiceProvider() && resource.data.providerId == uid());
+      allow list: if (isAdmin() || (isServiceProvider() && resource.data.providerId == uid()))
+        && request.query.limit != null && request.query.limit <= 30;
+      allow write: if false;
+    }
+
     match /service_provider_review_summaries/{providerId} {
       allow read, write: if false;
     }

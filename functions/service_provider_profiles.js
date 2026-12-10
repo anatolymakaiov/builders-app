@@ -74,5 +74,5 @@ async function syncProviderProjection(db, providerId) {
   });
 }
 
-module.exports = {ROLE, PRIVATE, PUBLIC, isServiceProvider, canUseEmploymentFeatures,
+module.exports = {ROLE, PRIVATE, PUBLIC, isServiceProvider, canUseEmploymentFeatures, eligibleProvider,
   publicProviderProjection, syncProviderProjection};

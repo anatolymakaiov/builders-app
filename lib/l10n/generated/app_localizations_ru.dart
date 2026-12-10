@@ -9,6 +9,24 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceCatalogue => 'Каталог услуг';
+
+  @override
+  String get serviceCatalogueProposal => 'Предложить услугу';
+
+  @override
+  String get serviceCataloguePending => 'На рассмотрении';
+
+  @override
+  String get serviceCatalogueApproved => 'Одобрено';
+
+  @override
+  String get serviceCatalogueMerged => 'Объединено';
+
+  @override
+  String get serviceCatalogueRejected => 'Отклонено';
+
+  @override
   String get serviceProviderRole => 'Поставщик услуг';
 
   @override

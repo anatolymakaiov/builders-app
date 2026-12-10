@@ -102,6 +102,42 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @serviceCatalogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Service catalogue'**
+  String get serviceCatalogue;
+
+  /// No description provided for @serviceCatalogueProposal.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a service'**
+  String get serviceCatalogueProposal;
+
+  /// No description provided for @serviceCataloguePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get serviceCataloguePending;
+
+  /// No description provided for @serviceCatalogueApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get serviceCatalogueApproved;
+
+  /// No description provided for @serviceCatalogueMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged'**
+  String get serviceCatalogueMerged;
+
+  /// No description provided for @serviceCatalogueRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get serviceCatalogueRejected;
+
   /// No description provided for @serviceProviderRole.
   ///
   /// In en, this message translates to:

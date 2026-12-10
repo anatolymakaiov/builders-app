@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "serviceCatalogue": "Service catalogue",
+  "serviceCatalogueProposal": "Suggest a service",
+  "serviceCataloguePending": "Pending",
+  "serviceCatalogueApproved": "Approved",
+  "serviceCatalogueMerged": "Merged",
+  "serviceCatalogueRejected": "Rejected",
   "serviceProviderRole": "Service Provider",
   "serviceProviderUnavailable": "Services is not available for this account yet.",
   "vacancyAiFill": "Fill with AI",

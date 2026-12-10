@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "service_taxonomy",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "lookup", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "rank", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "event_reminders",
       "queryScope": "COLLECTION",
       "fields": [
@@ -351,5 +359,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "service_taxonomy",
+      "fieldPath": "lookup",
+      "indexes": []
+    }
+  ]
 }

@@ -9,6 +9,24 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get serviceCatalogue => 'Каталог послуг';
+
+  @override
+  String get serviceCatalogueProposal => 'Запропонувати послугу';
+
+  @override
+  String get serviceCataloguePending => 'На розгляді';
+
+  @override
+  String get serviceCatalogueApproved => 'Схвалено';
+
+  @override
+  String get serviceCatalogueMerged => 'Об’єднано';
+
+  @override
+  String get serviceCatalogueRejected => 'Відхилено';
+
+  @override
   String get serviceProviderRole => 'Надавач послуг';
 
   @override

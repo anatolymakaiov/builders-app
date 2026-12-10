@@ -9,6 +9,24 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get serviceCatalogue => 'Service catalogue';
+
+  @override
+  String get serviceCatalogueProposal => 'Suggest a service';
+
+  @override
+  String get serviceCataloguePending => 'Pending';
+
+  @override
+  String get serviceCatalogueApproved => 'Approved';
+
+  @override
+  String get serviceCatalogueMerged => 'Merged';
+
+  @override
+  String get serviceCatalogueRejected => 'Rejected';
+
+  @override
   String get serviceProviderRole => 'Service Provider';
 
   @override
