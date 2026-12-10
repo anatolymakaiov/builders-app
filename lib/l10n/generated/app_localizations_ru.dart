@@ -9,6 +9,130 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get vacancyAiFill => 'Заполнить с ИИ';
+
+  @override
+  String get vacancyAiAdd => 'Уточнить с ИИ';
+
+  @override
+  String get vacancyAiPrompt => 'Опишите вакансию своими словами.';
+
+  @override
+  String get vacancyAiStart => 'Начать запись';
+
+  @override
+  String get vacancyAiStop => 'Остановить запись';
+
+  @override
+  String get vacancyAiCancel => 'Отмена';
+
+  @override
+  String get vacancyAiRetry => 'Повторить заполнение';
+
+  @override
+  String get vacancyAiRecording => 'Идёт запись…';
+
+  @override
+  String vacancyAiRecordingLimit(String time) {
+    return 'Максимальная длительность записи: $time';
+  }
+
+  @override
+  String get vacancyAiTranscribing => 'Распознаём речь…';
+
+  @override
+  String get vacancyAiProcessing => 'Обрабатываем вакансию…';
+
+  @override
+  String get vacancyAiMicDenied =>
+      'Разрешите доступ к микрофону в настройках устройства.';
+
+  @override
+  String get vacancyAiTooShort =>
+      'Запись слишком короткая. Попробуйте ещё раз.';
+
+  @override
+  String get vacancyAiInvalidRecording =>
+      'Не удалось прочитать запись. Запишите ещё раз.';
+
+  @override
+  String get vacancyAiNoSpeech => 'Речь не распознана. Запишите ещё раз.';
+
+  @override
+  String get vacancyAiConnection =>
+      'Не удалось подключиться. Проверьте интернет и попробуйте снова.';
+
+  @override
+  String get vacancyAiLimit =>
+      'Лимит использования ИИ исчерпан. Форму можно заполнить вручную.';
+
+  @override
+  String get vacancyAiUnavailable =>
+      'Сейчас заполнение с ИИ недоступно для этой учётной записи.';
+
+  @override
+  String get vacancyAiTranscriptionFailed =>
+      'Не удалось распознать речь. Попробуйте записать ещё раз.';
+
+  @override
+  String get vacancyAiExtractionFailed =>
+      'Не удалось заполнить форму по записи. Введённые данные сохранены.';
+
+  @override
+  String get vacancyAiReview => 'Проверьте изменения';
+
+  @override
+  String get vacancyAiApply => 'Применить изменения';
+
+  @override
+  String vacancyAiCheck(String fields) {
+    return 'Проверьте: $fields';
+  }
+
+  @override
+  String vacancyAiMissing(String fields) {
+    return 'Не заполнено или требует уточнения: $fields';
+  }
+
+  @override
+  String vacancyAiBefore(String value) {
+    return 'Было: $value';
+  }
+
+  @override
+  String get vacancyAiEmptyValue => 'Не указано';
+
+  @override
+  String get vacancyAiNoChanges => 'Нет изменений для применения.';
+
+  @override
+  String get vacancyAiChooseSite => 'Выберите нужный объект';
+
+  @override
+  String vacancyAiLinkedSite(String name) {
+    return 'Привязать к объекту: $name';
+  }
+
+  @override
+  String get vacancyAiUnlinkedSite =>
+      'Вакансия больше не будет привязана к прежнему объекту.';
+
+  @override
+  String get vacancyAiAddressLine2 => 'Строка адреса 2';
+
+  @override
+  String get vacancyAiAddressLine3 => 'Строка адреса 3';
+
+  @override
+  String get vacancyAiCounty => 'Графство';
+
+  @override
+  String get vacancyAiSchedule => 'График работы';
+
+  @override
+  String get vacancyAiDetails => 'Данные вакансии';
+
+  @override
   String get chooseLanguage => 'Язык приложения';
 
   @override

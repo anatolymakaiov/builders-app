@@ -9,6 +9,130 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get vacancyAiFill => 'Fill with AI';
+
+  @override
+  String get vacancyAiAdd => 'Add details with AI';
+
+  @override
+  String get vacancyAiPrompt => 'Describe your vacancy in your own words.';
+
+  @override
+  String get vacancyAiStart => 'Start recording';
+
+  @override
+  String get vacancyAiStop => 'Stop recording';
+
+  @override
+  String get vacancyAiCancel => 'Cancel';
+
+  @override
+  String get vacancyAiRetry => 'Retry form filling';
+
+  @override
+  String get vacancyAiRecording => 'Recording…';
+
+  @override
+  String vacancyAiRecordingLimit(String time) {
+    return 'Recording limit: $time';
+  }
+
+  @override
+  String get vacancyAiTranscribing => 'Transcribing recording…';
+
+  @override
+  String get vacancyAiProcessing => 'Processing vacancy…';
+
+  @override
+  String get vacancyAiMicDenied =>
+      'Allow microphone access in your device settings to record.';
+
+  @override
+  String get vacancyAiTooShort =>
+      'The recording was too short. Please try again.';
+
+  @override
+  String get vacancyAiInvalidRecording =>
+      'Could not read this recording. Record again.';
+
+  @override
+  String get vacancyAiNoSpeech => 'No speech was detected. Record again.';
+
+  @override
+  String get vacancyAiConnection =>
+      'Could not connect. Check your connection and try again.';
+
+  @override
+  String get vacancyAiLimit =>
+      'The AI usage limit was reached. You can still fill in the form manually.';
+
+  @override
+  String get vacancyAiUnavailable =>
+      'AI form filling is unavailable for this account right now.';
+
+  @override
+  String get vacancyAiTranscriptionFailed =>
+      'Could not transcribe the recording. Try recording again.';
+
+  @override
+  String get vacancyAiExtractionFailed =>
+      'Could not fill the form from this recording. Your existing details are unchanged.';
+
+  @override
+  String get vacancyAiReview => 'Review changes';
+
+  @override
+  String get vacancyAiApply => 'Apply changes';
+
+  @override
+  String vacancyAiCheck(String fields) {
+    return 'Please check: $fields';
+  }
+
+  @override
+  String vacancyAiMissing(String fields) {
+    return 'Missing or incomplete: $fields';
+  }
+
+  @override
+  String vacancyAiBefore(String value) {
+    return 'Previous: $value';
+  }
+
+  @override
+  String get vacancyAiEmptyValue => 'Not set';
+
+  @override
+  String get vacancyAiNoChanges => 'No changes to apply.';
+
+  @override
+  String get vacancyAiChooseSite => 'Choose the correct Site';
+
+  @override
+  String vacancyAiLinkedSite(String name) {
+    return 'Link to Site: $name';
+  }
+
+  @override
+  String get vacancyAiUnlinkedSite =>
+      'The vacancy will no longer be linked to its previous Site.';
+
+  @override
+  String get vacancyAiAddressLine2 => 'Address line 2';
+
+  @override
+  String get vacancyAiAddressLine3 => 'Address line 3';
+
+  @override
+  String get vacancyAiCounty => 'County';
+
+  @override
+  String get vacancyAiSchedule => 'Work schedule';
+
+  @override
+  String get vacancyAiDetails => 'Vacancy details';
+
+  @override
   String get chooseLanguage => 'App language';
 
   @override

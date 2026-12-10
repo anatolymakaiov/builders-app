@@ -1,4 +1,5 @@
 import '../l10n/mobile_strings.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -11,6 +12,7 @@ import 'dart:io';
 import '../models/job.dart';
 import '../services/address_lookup_service.dart';
 import '../services/billing_service.dart';
+import '../services/employer_vacancy_voice.dart';
 import '../services/job_taxonomy_service.dart';
 import '../services/job_start_date.dart';
 import '../services/moderation_hold_service.dart';
@@ -20,6 +22,7 @@ import '../theme/stroyka_background.dart';
 import '../widgets/smart_job_search.dart';
 import '../widgets/uk_postal_address_form.dart';
 import '../widgets/employer_field_dictation_sheet.dart';
+import '../widgets/employer_vacancy_voice_sheet.dart';
 import 'employer_profile_screen.dart';
 import 'vacancy_import_preview_screen.dart';
 
@@ -31,6 +34,8 @@ class PostJobScreen extends StatefulWidget {
   final Future<void> Function()? postingAccessCheck;
   final Future<String?> Function(BuildContext, String)? dictationLauncher;
   final AddressLookupService? addressLookupService;
+  final Future<VacancyVoicePatch?> Function(
+      BuildContext, String, bool, String?)? vacancyVoiceLauncher;
 
   const PostJobScreen({
     super.key,
@@ -39,6 +44,7 @@ class PostJobScreen extends StatefulWidget {
     this.postingAccessCheck,
     this.dictationLauncher,
     this.addressLookupService,
+    this.vacancyVoiceLauncher,
   });
 
   @override
@@ -77,11 +83,335 @@ class _PostJobScreenState extends State<PostJobScreen> {
   String jobType = "hourly";
   String selectedTrade = '';
   bool tradeWasSelected = false;
+  String? _vacancyVoiceDraftId;
+  bool _usingVacancyVoice = false;
+  bool _appliedVacancyVoice = false;
+  int _voiceTradeRevision = 0;
+  int _voicePayRevision = 0;
+  VacancyVoiceSite? _voiceSite;
+  bool _unlinkVoiceSite = false;
+  List<String> _voiceMissing = const [];
+  bool _voiceChangedAddress = false;
+  ({String format, String rate})? _unresolvedVoicePay;
 
   List<File> jobPhotos = [];
   List<String> existingPhotos = [];
 
   final picker = ImagePicker();
+
+  Map<String, TextEditingController> get _voiceControllers => {
+        'site': siteController,
+        'positions': positionsController,
+        'duration': durationController,
+        'weeklyHours': weeklyHoursController,
+        'street': streetController,
+        'addressLine2': addressLine2Controller,
+        'addressLine3': addressLine3Controller,
+        'city': cityController,
+        'county': countyController,
+        'postcode': postcodeController,
+        'country': countryController,
+        'rate': rateController,
+        'description': descriptionController,
+        'responsibilities': responsibilitiesController,
+        'requirements': candidateRequirementsController,
+        'documents': requiredDocumentsController,
+        'additionalInformation': additionalInformationController,
+      };
+
+  Map<String, String> _voiceSnapshot() => {
+        for (final entry in _voiceControllers.entries)
+          entry.key: entry.value.text,
+        'trade': selectedTrade,
+        'jobType': jobType,
+        'startDate':
+            selectedStartDate?.toIso8601String().split('T').first ?? '',
+      };
+
+  List<String> _missingVacancyVoiceFields() => [
+        if (!tradeWasSelected) 'trade',
+        if ((int.tryParse(positionsController.text.trim()) ?? 0) <= 0)
+          'positions',
+        if (streetController.text.trim().isEmpty) 'street',
+        if (cityController.text.trim().isEmpty) 'city',
+        if (!addressLookupService.isValidPostcode(
+            addressLookupService.normalizePostcode(postcodeController.text)))
+          'postcode',
+        if (countryController.text.trim().isEmpty) 'country',
+        if (widget.existingJob == null && selectedStartDate == null)
+          'startDate',
+        if ((jobType != 'negotiable' && !_hasVoicePay) ||
+            _unresolvedVoicePay ==
+                (format: jobType, rate: rateController.text.trim()))
+          'rate',
+      ];
+
+  bool get _hasVoicePay {
+    final value = double.tryParse(rateController.text.trim());
+    return value != null && value.isFinite && value > 0;
+  }
+
+  String _reviewedVoiceSiteId() {
+    final site = _voiceSite;
+    if (site == null ||
+        vacancySiteKey(site.name) != vacancySiteKey(siteController.text)) {
+      return '';
+    }
+    final fields = _voiceControllers;
+    final matches = site.matchesAddress([
+      for (final key in vacancyVoiceAddressFields)
+        if (key != 'country' || site.address[key]?.isNotEmpty == true)
+          VacancyVoiceChange(key, VacancyVoiceOperation.set, fields[key]!.text),
+    ]);
+    return matches ? site.id : '';
+  }
+
+  String _voiceLabel(String field) {
+    final s = mobileStrings(context);
+    return switch (field) {
+      'trade' => s.tradeRole,
+      'site' => s.site,
+      'positions' => s.workersNeeded,
+      'duration' => s.durationField,
+      'weeklyHours' => s.hoursPerWeek,
+      'street' => s.addressLine1,
+      'addressLine2' => s.vacancyAiAddressLine2,
+      'addressLine3' => s.vacancyAiAddressLine3,
+      'city' => s.townCity,
+      'county' => s.vacancyAiCounty,
+      'postcode' => s.postcode,
+      'country' => s.country,
+      'startDate' => s.expectedStartDate,
+      'jobType' => s.workFormat,
+      'rate' || 'pay' => s.rateGbp,
+      'description' => s.description,
+      'responsibilities' => s.responsibilities,
+      'requirements' => s.candidateRequirements,
+      'documents' => s.requiredDocuments,
+      'schedule' => s.workSchedule,
+      'details' => s.vacancyAiDetails,
+      _ => s.additionalInformation,
+    };
+  }
+
+  Future<({VacancyVoiceSite? site, bool unresolved, bool cancelled})>
+      _resolveVoiceSite(String? uid, VacancyVoicePatch patch) async {
+    final spoken = patch.changes
+        .where((change) =>
+            change.field == 'site' &&
+            change.operation == VacancyVoiceOperation.set)
+        .firstOrNull;
+    if (spoken == null) {
+      return (site: null, unresolved: false, cancelled: false);
+    }
+    if (uid == null) return (site: null, unresolved: true, cancelled: false);
+    try {
+      final result = await FirebaseFirestore.instance
+          .collection('sites')
+          .where('employerContextId', isEqualTo: uid)
+          .get();
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) {
+        return (site: null, unresolved: true, cancelled: true);
+      }
+      final matches = result.docs
+          .where((doc) => (doc.data()['status'] ?? 'active') == 'active')
+          .map((doc) => VacancyVoiceSite.fromData(doc.id, doc.data()))
+          .where((site) =>
+              vacancySiteKey(site.name) == vacancySiteKey(spoken.value!))
+          .where((site) => site.matchesAddress(patch.changes))
+          .toList();
+      if (matches.length == 1) {
+        return (site: matches.single, unresolved: false, cancelled: false);
+      }
+      if (matches.isEmpty) {
+        return (site: null, unresolved: true, cancelled: false);
+      }
+      final s = mobileStrings(context);
+      final selected = await showDialog<VacancyVoiceSite>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text(s.vacancyAiChooseSite),
+          children: [
+            for (final site in matches)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, site),
+                child: Text([
+                  site.name,
+                  ...site.address.values.where((part) => part.isNotEmpty)
+                ].join(', ')),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(s.vacancyAiCancel),
+            ),
+          ],
+        ),
+      );
+      return (site: selected, unresolved: false, cancelled: selected == null);
+    } catch (_) {
+      return (site: null, unresolved: true, cancelled: false);
+    }
+  }
+
+  Future<void> _fillWithVacancyVoice() async {
+    if (_usingVacancyVoice || kIsWeb) return;
+    final launcher = widget.vacancyVoiceLauncher;
+    final uid =
+        launcher == null ? FirebaseAuth.instance.currentUser?.uid : null;
+    if (launcher == null && uid == null) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _usingVacancyVoice = true);
+    bool sameAccount() =>
+        launcher != null || FirebaseAuth.instance.currentUser?.uid == uid;
+    try {
+      final draftId = _vacancyVoiceDraftId ??= vacancyVoiceId();
+      final correction = _appliedVacancyVoice || widget.existingJob != null;
+      final payContext = _hasVoicePay
+          ? switch (jobType) {
+              'hourly' => 'hourly',
+              'price' => 'project',
+              _ => null
+            }
+          : null;
+      final VacancyVoicePatch? patch;
+      if (launcher != null) {
+        patch = await launcher(context, draftId, correction, payContext);
+      } else {
+        patch = await showModalBottomSheet<VacancyVoicePatch>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => EmployerVacancyVoiceSheet(
+            draftId: draftId,
+            isCorrection: correction,
+            payContext: payContext,
+            employerUid: uid,
+          ),
+        );
+      }
+      if (!mounted || !sameAccount() || patch == null) return;
+      final resolution = await _resolveVoiceSite(uid, patch);
+      if (!mounted || !sameAccount() || resolution.cancelled) return;
+      final before = _voiceSnapshot();
+      final review = mergeVacancyVoicePatch(before, patch,
+          site: resolution.site, unresolvedSite: resolution.unresolved);
+      final accepted = await _reviewVacancyVoice(before, review);
+      if (!mounted || !sameAccount() || !accepted) return;
+      setState(() {
+        for (final entry in review.values.entries) {
+          switch (entry.key) {
+            case 'trade':
+              selectedTrade = entry.value;
+              tradeWasSelected = selectedTrade.isNotEmpty;
+              _voiceTradeRevision++;
+            case 'startDate':
+              selectedStartDate = DateTime.tryParse(entry.value);
+            case 'jobType':
+              jobType = entry.value;
+              _voicePayRevision++;
+            default:
+              _voiceControllers[entry.key]?.text = entry.value;
+          }
+        }
+        if (vacancyVoiceAddressFields.any(review.values.containsKey)) {
+          postcodeLatitude = null;
+          postcodeLongitude = null;
+          _voiceChangedAddress = true;
+        }
+        if (review.linkedSite != null || review.unlinkSite) {
+          _voiceSite = review.linkedSite;
+          _unlinkVoiceSite = review.unlinkSite;
+        }
+        if (review.issues.contains('pay')) {
+          _unresolvedVoicePay =
+              (format: jobType, rate: rateController.text.trim());
+        } else if (review.values.containsKey('rate') ||
+            review.values.containsKey('jobType')) {
+          _unresolvedVoicePay = null;
+        }
+        _appliedVacancyVoice = true;
+        _voiceMissing = _missingVacancyVoiceFields();
+      });
+    } catch (_) {
+      if (mounted && sameAccount()) {
+        showValidationMessage(mobileStrings(context).vacancyAiExtractionFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _usingVacancyVoice = false);
+    }
+  }
+
+  Future<bool> _reviewVacancyVoice(
+      Map<String, String> before, VacancyVoiceReview review) async {
+    final s = mobileStrings(context);
+    String display(String field, String value) {
+      if (value.isEmpty) return s.vacancyAiEmptyValue;
+      if (field == 'jobType') {
+        return switch (value) {
+          'hourly' => s.daywork,
+          'price' => s.price,
+          'negotiable' => s.negotiable,
+          _ => value,
+        };
+      }
+      return value;
+    }
+
+    final hasChanges = review.values.isNotEmpty ||
+        (review.linkedSite != null &&
+            review.linkedSite!.id !=
+                (_voiceSite?.id ?? widget.existingJob?.siteId));
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(s.vacancyAiReview),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!hasChanges) Text(s.vacancyAiNoChanges),
+                if (review.issues.isNotEmpty)
+                  Text(s.vacancyAiCheck(
+                      review.issues.map(_voiceLabel).join(', '))),
+                if (review.missing.isNotEmpty)
+                  Text(s.vacancyAiMissing(
+                      review.missing.map(_voiceLabel).join(', '))),
+                if (review.linkedSite != null)
+                  Text(s.vacancyAiLinkedSite(review.linkedSite!.name)),
+                if (review.unlinkSite &&
+                    (_voiceSite?.id ?? widget.existingJob?.siteId ?? '')
+                        .isNotEmpty)
+                  Text(s.vacancyAiUnlinkedSite),
+                for (final entry in review.values.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_voiceLabel(entry.key),
+                            style: Theme.of(context).textTheme.labelLarge),
+                        if ((before[entry.key] ?? '').isNotEmpty)
+                          Text(s.vacancyAiBefore(
+                              display(entry.key, before[entry.key]!))),
+                        Text(display(entry.key, entry.value)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(s.vacancyAiCancel)),
+              if (hasChanges)
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text(s.vacancyAiApply)),
+            ],
+          ),
+        ) ??
+        false;
+  }
 
   @override
   void initState() {
@@ -106,12 +436,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
       selectedStartDate =
           job.startDate == null ? null : jobDateOnly(job.startDate!);
       streetController.text = job.street;
-      addressLine2Controller.text = "";
-      addressLine3Controller.text = "";
+      addressLine2Controller.text = job.addressLine2;
+      addressLine3Controller.text = job.addressLine3;
       cityController.text = job.city;
       countyController.text = job.county;
       postcodeController.text = job.postcode;
-      countryController.text = "United Kingdom";
+      countryController.text = job.country;
       rateController.text = job.rate.toString();
 
       descriptionController.text = job.description;
@@ -453,6 +783,15 @@ class _PostJobScreenState extends State<PostJobScreen> {
       showValidationMessage(mobileStrings(context).expectedNotPast);
       return;
     }
+    if (_appliedVacancyVoice) {
+      final incomplete = _missingVacancyVoiceFields();
+      if (incomplete.isNotEmpty) {
+        setState(() => _voiceMissing = incomplete);
+        showValidationMessage(mobileStrings(context)
+            .vacancyAiMissing(incomplete.map(_voiceLabel).join(', ')));
+        return;
+      }
+    }
 
     setState(() => loading = true);
 
@@ -498,6 +837,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
       "ownerId": user.uid,
       "title": title,
       "site": siteController.text.trim(),
+      if (_voiceSite != null || _unlinkVoiceSite)
+        "siteId": _reviewedVoiceSiteId(),
       "trade": title,
       "canonicalRoleId": canonicalRoleId,
       "canonicalRoleName": title,
@@ -543,8 +884,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
       "requiredDocuments": requiredDocumentsController.text.trim(),
       "additionalInformation": additionalInformationController.text.trim(),
       "photos": photoUrls,
-      "lat": postcodeLatitude ?? widget.existingJob?.lat ?? 0,
-      "lng": postcodeLongitude ?? widget.existingJob?.lng ?? 0,
+      "lat": postcodeLatitude ??
+          (_voiceChangedAddress ? 0 : widget.existingJob?.lat ?? 0),
+      "lng": postcodeLongitude ??
+          (_voiceChangedAddress ? 0 : widget.existingJob?.lng ?? 0),
       if (widget.existingJob == null) "status": "active",
       if (widget.existingJob == null) "visibility": "public",
       if (widget.existingJob == null) "moderationStatus": "pending_review",
@@ -662,6 +1005,44 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       ),
                     ]),
                   ),
+                if (!kIsWeb) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          loading || importingVacancy || _usingVacancyVoice
+                              ? null
+                              : _fillWithVacancyVoice,
+                      icon: const Icon(Icons.mic_none),
+                      label: Text(
+                          _appliedVacancyVoice || widget.existingJob != null
+                              ? mobileStrings(context).vacancyAiAdd
+                              : mobileStrings(context).vacancyAiFill),
+                    ),
+                  ),
+                  Text(mobileStrings(context).vacancyAiPrompt),
+                  if (_voiceMissing.isNotEmpty)
+                    ListenableBuilder(
+                      listenable:
+                          Listenable.merge(_voiceControllers.values.toList()),
+                      builder: (context, _) {
+                        final missing = _missingVacancyVoiceFields();
+                        return missing.isEmpty
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                    mobileStrings(context).vacancyAiMissing(
+                                        missing.map(_voiceLabel).join(', ')),
+                                    style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error)),
+                              );
+                      },
+                    ),
+                  const SizedBox(height: 8),
+                ],
                 if (widget.existingJob == null) ...[
                   SizedBox(
                     width: double.infinity,
@@ -680,6 +1061,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   const SizedBox(height: 12),
                 ],
                 SmartRolePickerField(
+                  key: ValueKey(('vacancyTrade', _voiceTradeRevision)),
                   initialValue: selectedTrade,
                   onChanged: (value) {
                     selectedTrade = value;
@@ -737,6 +1119,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  key: ValueKey(('vacancyPay', _voicePayRevision)),
                   isExpanded: true,
                   initialValue: jobType,
                   items: [
@@ -833,6 +1216,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: loading ||
+                            _usingVacancyVoice ||
                             checkingPostingAccess ||
                             postingAccessMessage != null
                         ? null

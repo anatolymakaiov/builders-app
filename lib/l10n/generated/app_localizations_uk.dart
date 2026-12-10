@@ -9,6 +9,129 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get vacancyAiFill => 'Заповнити з ШІ';
+
+  @override
+  String get vacancyAiAdd => 'Уточнити з ШІ';
+
+  @override
+  String get vacancyAiPrompt => 'Опишіть вакансію своїми словами.';
+
+  @override
+  String get vacancyAiStart => 'Почати запис';
+
+  @override
+  String get vacancyAiStop => 'Зупинити запис';
+
+  @override
+  String get vacancyAiCancel => 'Скасувати';
+
+  @override
+  String get vacancyAiRetry => 'Повторити заповнення';
+
+  @override
+  String get vacancyAiRecording => 'Триває запис…';
+
+  @override
+  String vacancyAiRecordingLimit(String time) {
+    return 'Максимальна тривалість запису: $time';
+  }
+
+  @override
+  String get vacancyAiTranscribing => 'Розпізнаємо мовлення…';
+
+  @override
+  String get vacancyAiProcessing => 'Обробляємо вакансію…';
+
+  @override
+  String get vacancyAiMicDenied =>
+      'Дозвольте доступ до мікрофона в налаштуваннях пристрою.';
+
+  @override
+  String get vacancyAiTooShort => 'Запис закороткий. Спробуйте ще раз.';
+
+  @override
+  String get vacancyAiInvalidRecording =>
+      'Не вдалося прочитати запис. Запишіть ще раз.';
+
+  @override
+  String get vacancyAiNoSpeech => 'Мовлення не розпізнано. Запишіть ще раз.';
+
+  @override
+  String get vacancyAiConnection =>
+      'Не вдалося підключитися. Перевірте інтернет і спробуйте ще раз.';
+
+  @override
+  String get vacancyAiLimit =>
+      'Ліміт використання ШІ вичерпано. Форму можна заповнити вручну.';
+
+  @override
+  String get vacancyAiUnavailable =>
+      'Зараз заповнення з ШІ недоступне для цього облікового запису.';
+
+  @override
+  String get vacancyAiTranscriptionFailed =>
+      'Не вдалося розпізнати мовлення. Спробуйте записати ще раз.';
+
+  @override
+  String get vacancyAiExtractionFailed =>
+      'Не вдалося заповнити форму за записом. Введені дані не змінено.';
+
+  @override
+  String get vacancyAiReview => 'Перевірте зміни';
+
+  @override
+  String get vacancyAiApply => 'Застосувати зміни';
+
+  @override
+  String vacancyAiCheck(String fields) {
+    return 'Перевірте: $fields';
+  }
+
+  @override
+  String vacancyAiMissing(String fields) {
+    return 'Не заповнено або потребує уточнення: $fields';
+  }
+
+  @override
+  String vacancyAiBefore(String value) {
+    return 'Було: $value';
+  }
+
+  @override
+  String get vacancyAiEmptyValue => 'Не вказано';
+
+  @override
+  String get vacancyAiNoChanges => 'Немає змін для застосування.';
+
+  @override
+  String get vacancyAiChooseSite => 'Виберіть потрібний об’єкт';
+
+  @override
+  String vacancyAiLinkedSite(String name) {
+    return 'Прив’язати до об’єкта: $name';
+  }
+
+  @override
+  String get vacancyAiUnlinkedSite =>
+      'Вакансію буде відв’язано від попереднього об’єкта.';
+
+  @override
+  String get vacancyAiAddressLine2 => 'Рядок адреси 2';
+
+  @override
+  String get vacancyAiAddressLine3 => 'Рядок адреси 3';
+
+  @override
+  String get vacancyAiCounty => 'Графство';
+
+  @override
+  String get vacancyAiSchedule => 'Графік роботи';
+
+  @override
+  String get vacancyAiDetails => 'Дані вакансії';
+
+  @override
   String get chooseLanguage => 'Мова застосунку';
 
   @override

@@ -11,7 +11,8 @@ function voiceRoleAllowed(role, mode) {
 }
 
 function mp4DurationMs(audio) {
-  function boxes(start, end) {
+  function boxes(start, end, depth = 0) {
+    if (depth > 4) return null;
     let offset = start;
     while (offset + 8 <= end) {
       const declaredSize = audio.readUInt32BE(offset);
@@ -24,7 +25,7 @@ function mp4DurationMs(audio) {
           offset + size > end) return null;
       const type = audio.toString("ascii", offset + 4, offset + 8);
       if (type === "moov") {
-        const duration = boxes(offset + headerSize, offset + size);
+        const duration = boxes(offset + headerSize, offset + size, depth + 1);
         if (duration !== null) return duration;
       }
       if (type === "mvhd") {
@@ -76,7 +77,8 @@ function validateVoiceRequest(auth, data) {
   return {audio, durationMs: actualDurationMs};
 }
 
-async function transcribeWithOpenAI({apiKey, audio, fetcher = fetch}) {
+async function transcribeWithOpenAI({apiKey, audio, fetcher = fetch,
+  maxTextLength = 500, timeoutMs = 20000}) {
   const form = new FormData();
   form.append("file", new Blob([audio], {type: "audio/mp4"}), "voice.m4a");
   form.append("model", "gpt-4o-mini-transcribe");
@@ -85,12 +87,12 @@ async function transcribeWithOpenAI({apiKey, audio, fetcher = fetch}) {
     method: "POST",
     headers: {Authorization: `Bearer ${apiKey}`},
     body: form,
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`Transcription provider status ${response.status}`);
   const body = await response.json();
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (text.length > 500) throw new Error("Invalid transcription length");
+  if (text.length > maxTextLength) throw new Error("Invalid transcription length");
   return text;
 }
 

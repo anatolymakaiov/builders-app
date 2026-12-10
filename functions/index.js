@@ -48,6 +48,20 @@ admin.initializeApp();
 
 const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
 
+const employerVacancyAi = require("./employer_vacancy_ai").createHandlers({
+  getDb: () => admin.firestore(),
+  secret: () => askStroykaApiKey.value(),
+  error: (code, reason) => new HttpsError(code, "Vacancy assistant request failed.", {reason}),
+  active: isActiveUserDocument,
+  timestampFromMillis: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+});
+const employerVacancyAiOptions = {secrets: [askStroykaApiKey],
+  timeoutSeconds: 60, memory: "256MiB", maxInstances: 10};
+exports.transcribeEmployerVacancyVoice = onCall(
+  employerVacancyAiOptions, employerVacancyAi("transcribe"));
+exports.extractEmployerVacancyDraft = onCall(
+  employerVacancyAiOptions, employerVacancyAi("extract"));
+
 exports.transcribeAskStroykaVoice = onCall({secrets: [askStroykaApiKey],
   timeoutSeconds: 60, memory: "256MiB"}, async (request) => {
   const validation = validateVoiceRequest(request.auth, request.data);

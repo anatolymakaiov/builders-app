@@ -13,9 +13,12 @@ class Job {
 
   final String location;
   final String street;
+  final String addressLine2;
+  final String addressLine3;
   final String city;
   final String postcode;
   final String county;
+  final String country;
 
   final double rate;
 
@@ -70,9 +73,12 @@ class Job {
     this.originalEmployerInput = "",
     required this.location,
     required this.street,
+    this.addressLine2 = "",
+    this.addressLine3 = "",
     required this.city,
     required this.postcode,
     this.county = "",
+    this.country = "United Kingdom",
     required this.rate,
     required this.lat,
     required this.lng,
@@ -132,9 +138,12 @@ class Job {
       originalEmployerInput: originalEmployerInput,
       location: location,
       street: street,
+      addressLine2: addressLine2,
+      addressLine3: addressLine3,
       city: city,
       postcode: postcode,
       county: county,
+      country: country,
       rate: rate ?? this.rate,
       lat: lat,
       lng: lng,
@@ -371,9 +380,15 @@ class Job {
           (data["location"] ?? data["siteAddress"] ?? data["fullAddress"] ?? "")
               .toString(),
       street: (data["street"] ?? data["siteStreet"] ?? "").toString(),
+      addressLine2:
+          (data["addressLine2"] ?? data["siteAddressLine2"] ?? "").toString(),
+      addressLine3:
+          (data["addressLine3"] ?? data["siteAddressLine3"] ?? "").toString(),
       city: (data["city"] ?? data["siteCity"] ?? "").toString(),
       postcode: (data["postcode"] ?? data["sitePostcode"] ?? "").toString(),
       county: (data["county"] ?? data["siteCounty"] ?? "").toString(),
+      country: (data["country"] ?? data["siteCountry"] ?? "United Kingdom")
+          .toString(),
 
       rate: safeDouble(data["rate"]),
 

@@ -102,6 +102,216 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @vacancyAiFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill with AI'**
+  String get vacancyAiFill;
+
+  /// No description provided for @vacancyAiAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add details with AI'**
+  String get vacancyAiAdd;
+
+  /// No description provided for @vacancyAiPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe your vacancy in your own words.'**
+  String get vacancyAiPrompt;
+
+  /// No description provided for @vacancyAiStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get vacancyAiStart;
+
+  /// No description provided for @vacancyAiStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get vacancyAiStop;
+
+  /// No description provided for @vacancyAiCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get vacancyAiCancel;
+
+  /// No description provided for @vacancyAiRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry form filling'**
+  String get vacancyAiRetry;
+
+  /// No description provided for @vacancyAiRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording…'**
+  String get vacancyAiRecording;
+
+  /// No description provided for @vacancyAiRecordingLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording limit: {time}'**
+  String vacancyAiRecordingLimit(String time);
+
+  /// No description provided for @vacancyAiTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing recording…'**
+  String get vacancyAiTranscribing;
+
+  /// No description provided for @vacancyAiProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing vacancy…'**
+  String get vacancyAiProcessing;
+
+  /// No description provided for @vacancyAiMicDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access in your device settings to record.'**
+  String get vacancyAiMicDenied;
+
+  /// No description provided for @vacancyAiTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording was too short. Please try again.'**
+  String get vacancyAiTooShort;
+
+  /// No description provided for @vacancyAiInvalidRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this recording. Record again.'**
+  String get vacancyAiInvalidRecording;
+
+  /// No description provided for @vacancyAiNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was detected. Record again.'**
+  String get vacancyAiNoSpeech;
+
+  /// No description provided for @vacancyAiConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect. Check your connection and try again.'**
+  String get vacancyAiConnection;
+
+  /// No description provided for @vacancyAiLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI usage limit was reached. You can still fill in the form manually.'**
+  String get vacancyAiLimit;
+
+  /// No description provided for @vacancyAiUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'AI form filling is unavailable for this account right now.'**
+  String get vacancyAiUnavailable;
+
+  /// No description provided for @vacancyAiTranscriptionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not transcribe the recording. Try recording again.'**
+  String get vacancyAiTranscriptionFailed;
+
+  /// No description provided for @vacancyAiExtractionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fill the form from this recording. Your existing details are unchanged.'**
+  String get vacancyAiExtractionFailed;
+
+  /// No description provided for @vacancyAiReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes'**
+  String get vacancyAiReview;
+
+  /// No description provided for @vacancyAiApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply changes'**
+  String get vacancyAiApply;
+
+  /// No description provided for @vacancyAiCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check: {fields}'**
+  String vacancyAiCheck(String fields);
+
+  /// No description provided for @vacancyAiMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing or incomplete: {fields}'**
+  String vacancyAiMissing(String fields);
+
+  /// No description provided for @vacancyAiBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous: {value}'**
+  String vacancyAiBefore(String value);
+
+  /// No description provided for @vacancyAiEmptyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get vacancyAiEmptyValue;
+
+  /// No description provided for @vacancyAiNoChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes to apply.'**
+  String get vacancyAiNoChanges;
+
+  /// No description provided for @vacancyAiChooseSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the correct Site'**
+  String get vacancyAiChooseSite;
+
+  /// No description provided for @vacancyAiLinkedSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to Site: {name}'**
+  String vacancyAiLinkedSite(String name);
+
+  /// No description provided for @vacancyAiUnlinkedSite.
+  ///
+  /// In en, this message translates to:
+  /// **'The vacancy will no longer be linked to its previous Site.'**
+  String get vacancyAiUnlinkedSite;
+
+  /// No description provided for @vacancyAiAddressLine2.
+  ///
+  /// In en, this message translates to:
+  /// **'Address line 2'**
+  String get vacancyAiAddressLine2;
+
+  /// No description provided for @vacancyAiAddressLine3.
+  ///
+  /// In en, this message translates to:
+  /// **'Address line 3'**
+  String get vacancyAiAddressLine3;
+
+  /// No description provided for @vacancyAiCounty.
+  ///
+  /// In en, this message translates to:
+  /// **'County'**
+  String get vacancyAiCounty;
+
+  /// No description provided for @vacancyAiSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Work schedule'**
+  String get vacancyAiSchedule;
+
+  /// No description provided for @vacancyAiDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacancy details'**
+  String get vacancyAiDetails;
+
   /// No description provided for @chooseLanguage.
   ///
   /// In en, this message translates to:
