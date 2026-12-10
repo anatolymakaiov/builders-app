@@ -57,9 +57,16 @@ class CalendarService {
     );
     if (start == null) return false;
 
+    final dateText =
+        (offer["startDateTime"] ?? offer["startDate"])?.toString().trim() ?? '';
+    final allDay = RegExp(r'^\d{1,2}/\d{1,2}/\d{4}$').hasMatch(dateText) &&
+        (offer['workStartTime']?.toString().trim().isEmpty ?? true);
+    final eventStart =
+        allDay ? DateTime(start.year, start.month, start.day) : start;
     final hours = int.tryParse(offer["weeklyHours"]?.toString() ?? "");
-    final end =
-        start.add(Duration(hours: hours == null ? 8 : hours.clamp(1, 12)));
+    final end = allDay
+        ? DateTime(start.year, start.month, start.day + 1)
+        : start.add(Duration(hours: hours == null ? 8 : hours.clamp(1, 12)));
     final location = offer["siteAddress"]?.toString().trim();
 
     final event = Event(
@@ -72,8 +79,9 @@ class CalendarService {
       ),
       location:
           location == null || location.isEmpty ? fallbackLocation : location,
-      startDate: start,
+      startDate: eventStart,
       endDate: end,
+      allDay: allDay,
       iosParams: const IOSParams(reminder: Duration(hours: 1)),
     );
 

@@ -25,11 +25,11 @@ void main() {
   testWidgets('employer agenda shows assignment start and can refresh',
       (tester) async {
     var loads = 0;
-    final today = DateTime.now();
+    final eventDate = DateTime(2026, 11, 2, 9);
     final event = CalendarEvent(
       id: 'assignment-a:start',
       type: CalendarEventType.assignmentStart,
-      date: today,
+      date: eventDate,
       title: 'John M. starts — Dryliner',
       sourceId: 'assignment-a',
       vacancyId: 'job-a',
@@ -41,14 +41,22 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: EmployerCalendarScreen(
       employerId: 'employer-a',
+      initialDate: eventDate,
       loadEvents: (_) async {
         loads++;
         return [event];
       },
     )));
     await tester.pumpAndSettle();
-    expect(find.textContaining('John M. starts'), findsNWidgets(2));
+    final agenda = find.widgetWithText(ListTile, 'John M. starts — Dryliner');
+    final list = find.byType(ListView);
+    final agendaScroll =
+        find.descendant(of: list, matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(agenda, 150, scrollable: agendaScroll);
+    expect(agenda, findsOneWidget);
     expect(find.textContaining('Manchester Tower'), findsOneWidget);
+    tester.state<ScrollableState>(agendaScroll).position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, 320));
     await tester.pumpAndSettle();
     expect(loads, 2);

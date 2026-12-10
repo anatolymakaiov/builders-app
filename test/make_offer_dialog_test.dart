@@ -12,7 +12,7 @@ void main() {
       rate: '25',
       workPeriod: '2 weeks',
       weeklyHours: '40',
-      startDate: DateTime(2030, 11, 12),
+      startDate: DateTime.now().add(const Duration(days: 7)),
       workStart: const TimeOfDay(hour: 7, minute: 0),
       workEnd: const TimeOfDay(hour: 17, minute: 0),
       firstDayRequirements: 'Bring CSCS card',
@@ -43,7 +43,8 @@ void main() {
     ));
     await tester.tap(find.text('Open offer'));
     await tester.pumpAndSettle();
-    final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    final fields =
+        tester.widgetList<TextField>(find.byType(TextField)).toList();
     expect(fields.any((field) => field.controller?.text == 'Dryliner'), isTrue);
     expect(fields.any((field) => field.controller?.text == '25'), isTrue);
     expect(find.text('07:00'), findsWidgets);
@@ -64,6 +65,58 @@ void main() {
     expect(sent!['firstDayRequirements'], 'Bring CSCS card');
   });
 
+  testWidgets('vacancy date alone is enough, even with no pay or address',
+      (tester) async {
+    final date =
+        DateUtils.dateOnly(DateTime.now().add(const Duration(days: 7)));
+    final pending = await openOffer(
+        tester,
+        OfferPrefillService.fromSources(
+          vacancy: {'startDate': date},
+        ));
+    final send = find.text('Send offer');
+    await tester.tap(send);
+    await tester.tap(send, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(pending.results, hasLength(1));
+    final terms = pending.results.single!;
+    expect(terms['startDateTimestamp'], date);
+    for (final key in [
+      'jobType',
+      'rate',
+      'siteAddress',
+      'siteCountry',
+      'workStartTime',
+      'workEndTime',
+      'schedule',
+      'weeklyHours',
+      'description'
+    ]) {
+      expect(terms[key], '', reason: key);
+    }
+  });
+
+  testWidgets('missing date blocks send, then choosing a date is sufficient',
+      (tester) async {
+    final pending = await openOffer(
+        tester,
+        OfferPrefillService.fromSources(
+          site: {'startDate': DateTime(2000)},
+        ));
+    await tester.tap(find.text('Send offer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a start date.'), findsOneWidget);
+    expect(pending.results, isEmpty);
+    await tester.tap(find.text('Date').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send offer'));
+    await tester.pumpAndSettle();
+    expect(pending.results.single!['startDateTimestamp'], isA<DateTime>());
+    expect(pending.results.single!['workStartTime'], '');
+  });
+
   testWidgets('same-day work end before start blocks sending', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: Builder(builder: (context) {
@@ -77,7 +130,7 @@ void main() {
                   'siteCity': 'Manchester',
                   'siteCountry': 'United Kingdom',
                 },
-                startDate: DateTime(2030, 11, 12),
+                startDate: DateTime.now().add(const Duration(days: 7)),
                 workStart: const TimeOfDay(hour: 17, minute: 0),
                 workEnd: const TimeOfDay(hour: 7, minute: 0),
               ),
@@ -95,6 +148,26 @@ void main() {
     expect(find.text('Work end must be after work start.'), findsOneWidget);
     expect(find.text('Make offer'), findsOneWidget);
   });
+}
+
+Future<({List<Map<String, dynamic>?> results})> openOffer(
+    WidgetTester tester, OfferPrefill prefill) async {
+  final results = <Map<String, dynamic>?>[];
+  await tester
+      .pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) {
+    return TextButton(
+        onPressed: () async {
+          results.add(await showDialog<Map<String, dynamic>>(
+            context: context,
+            builder: (_) => MakeOfferDialog(
+                prefill: prefill, addressLookupService: _Lookup()),
+          ));
+        },
+        child: const Text('Open offer'));
+  }))));
+  await tester.tap(find.text('Open offer'));
+  await tester.pumpAndSettle();
+  return (results: results);
 }
 
 class _Lookup extends AddressLookupService {

@@ -12,6 +12,7 @@ import 'chat_screen.dart';
 import '../models/job.dart';
 import '../services/job_start_date.dart';
 import '../services/application_activity_service.dart';
+import '../services/mobile_offer_snapshot.dart';
 import '../services/calendar_service.dart';
 import '../services/chat_service.dart';
 import '../services/moderation_hold_service.dart';
@@ -1493,64 +1494,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
-    final rows = <Widget>[];
-
-    void addRow(String label, dynamic value) {
-      final text = value?.toString().trim() ?? "";
-      if (text.isEmpty) return;
-
-      rows.add(
+    final rows = mobileOfferSnapshotRows(offer);
+    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    return [
+      for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("$label: $text"),
+          child: Text("${row.key}: ${row.value}"),
         ),
-      );
-    }
-
-    String physicalAddressFromOffer() {
-      final saved =
-          (offer['siteAddress'] ?? offer['fullAddress'])?.toString().trim() ??
-              '';
-      if (saved.isNotEmpty) return saved;
-      final street = offer["siteStreet"]?.toString().trim() ?? "";
-      final city = offer["siteCity"]?.toString().trim() ?? "";
-      final postcode = offer["sitePostcode"]?.toString().trim() ?? "";
-      final fromParts = composePhysicalAddress(
-        street: street,
-        city: city,
-        postcode: postcode,
-      );
-      if (fromParts.isNotEmpty) return fromParts;
-
-      final storedAddress =
-          (offer["fullAddress"] ?? offer["siteAddress"])?.toString().trim() ??
-              "";
-      if (storedAddress.isNotEmpty && storedAddress != activeJob.site) {
-        return storedAddress;
-      }
-
-      return activeJob.fullAddress;
-    }
-
-    addRow("Trade / role", offer["trade"]);
-    addRow("Work format", offer["workFormat"]);
-    addRow("Rate / price", offer["rate"] == null ? null : "£${offer["rate"]}");
-    addRow("Work period", offer["workPeriod"]);
-    addRow("Hours per week", offer["weeklyHours"]);
-    addRow("Schedule", offer["schedule"]);
-    addRow("Work starts", offer["workStartTime"]);
-    addRow("Work ends", offer["workEndTime"]);
-    addRow("Start", offer["startDateTime"] ?? offer["startDate"]);
-    addRow("Site address", physicalAddressFromOffer());
-    addRow("Required on first day", offer["firstDayRequirements"]);
-    addRow("Description", offer["description"] ?? offer["message"]);
-    addRow("Valid until", offer["validUntil"]);
-
-    if (rows.isEmpty) {
-      rows.add(const Text("Offer details not provided"));
-    }
-
-    return rows;
+    ];
   }
 
   Future<void> acceptOffer(String applicationId) async {

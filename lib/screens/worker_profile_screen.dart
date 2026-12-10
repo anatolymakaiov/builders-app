@@ -8,18 +8,20 @@ import 'team_details_screen.dart';
 
 import 'edit_profile_screen.dart';
 import '../services/application_activity_service.dart';
+import '../services/mobile_offer_snapshot.dart';
 import '../services/calendar_service.dart';
 import '../services/chat_service.dart';
 import '../services/moderation_hold_service.dart';
 import '../services/notification_service.dart';
-import '../services/offer_prefill_service.dart';
+import '../services/mobile_offer_service.dart';
 import '../services/profile_communication_service.dart';
 import '../services/safe_profile_service.dart';
 import '../services/report_service.dart';
 import '../services/stroyka_action_feedback.dart';
 import '../services/support_request_service.dart';
 import 'chat_screen.dart';
-import '../widgets/make_offer_dialog.dart';
+import '../widgets/mobile_offer_flow.dart';
+import 'application_details_screen.dart';
 import '../widgets/phone_link.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/account_switcher.dart';
@@ -453,52 +455,15 @@ class WorkerProfileScreen extends StatelessWidget {
   }
 
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
-    final rows = <Widget>[];
-
-    void addRow(String label, dynamic value) {
-      final text = value?.toString().trim() ?? "";
-      if (text.isEmpty) return;
-
-      rows.add(
+    final rows = mobileOfferSnapshotRows(offer);
+    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    return [
+      for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("$label: $text"),
+          child: Text("${row.key}: ${row.value}"),
         ),
-      );
-    }
-
-    addRow("Trade / role", offer["trade"]);
-    addRow("Work format", offer["workFormat"]);
-    addRow("Rate / price", offer["rate"] == null ? null : "£${offer["rate"]}");
-    addRow("Work period", offer["workPeriod"]);
-    addRow("Hours per week", offer["weeklyHours"]);
-    addRow("Schedule", offer["schedule"]);
-    addRow("Work starts", offer["workStartTime"]);
-    addRow("Work ends", offer["workEndTime"]);
-    addRow("Start", offer["startDateTime"] ?? offer["startDate"]);
-    addRow("Site address", offer["siteAddress"]);
-    addRow("Required on first day", offer["firstDayRequirements"]);
-    addRow("Description", offer["description"] ?? offer["message"]);
-    addRow("Valid until", offer["validUntil"]);
-
-    if (rows.isEmpty) {
-      rows.add(const Text("Offer details not provided"));
-    }
-
-    return rows;
-  }
-
-  String _jobTypeLabel(String jobType) {
-    switch (jobType) {
-      case "hourly":
-        return "Daywork";
-      case "price":
-        return "Price";
-      case "negotiable":
-        return "Negotiable";
-      default:
-        return jobType;
-    }
+    ];
   }
 
   Future<void> openExpandedOfferDialog(
@@ -506,75 +471,20 @@ class WorkerProfileScreen extends StatelessWidget {
     required String applicationId,
     required Map<String, dynamic> applicationData,
   }) async {
-    final prefill = await OfferPrefillService().load(applicationData);
-    if (!context.mounted) return;
-
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => MakeOfferDialog(
-        prefill: prefill,
-      ),
-    );
-
-    if (result == null) return;
-
-    try {
-      final offer = {
-        "trade": result["trade"],
-        "jobType": result["jobType"],
-        "workFormat": _jobTypeLabel(result["jobType"]?.toString() ?? "hourly"),
-        "rate": result["rate"],
-        "workPeriod": result["workPeriod"],
-        "weeklyHours": result["weeklyHours"],
-        "schedule": result["schedule"],
-        "workStartTime": result["workStartTime"],
-        "workEndTime": result["workEndTime"],
-        "startDateTime": result["startDateTime"],
-        if (result["startDateTimestamp"] is DateTime)
-          "startDateTimestamp":
-              Timestamp.fromDate(result["startDateTimestamp"] as DateTime),
-        "siteStreet": result["siteStreet"],
-        "siteAddressLine1": result["siteAddressLine1"],
-        "siteAddressLine2": result["siteAddressLine2"],
-        "siteAddressLine3": result["siteAddressLine3"],
-        "siteCity": result["siteCity"],
-        "sitePostcode": result["sitePostcode"],
-        "siteCounty": result["siteCounty"],
-        "siteCountry": result["siteCountry"],
-        "siteAddress": result["siteAddress"],
-        "fullAddress": result["siteAddress"],
-        "firstDayRequirements": result["firstDayRequirements"],
-        "description": result["description"],
-        "validUntil": result["validUntil"],
-        if (result["validUntilTimestamp"] is DateTime)
-          "validUntilTimestamp":
-              Timestamp.fromDate(result["validUntilTimestamp"] as DateTime),
-        "startDate": result["startDateTime"],
-        "message": result["description"],
-        "createdAt": FieldValue.serverTimestamp(),
-      };
-      final notificationOffer = Map<String, dynamic>.from(offer)
-        ..remove("createdAt");
-
-      await ApplicationActivityService.updateStatus(
-        applicationId: applicationId,
-        status: "offer_sent",
-        unreadFor: ApplicationActivityService.workerRecipients(applicationData),
-        extra: {"offer": offer},
-      );
-
-      await NotificationService().notifyOfferCreated(
-        applicationId: applicationId,
-        applicationData: applicationData,
-        offer: notificationOffer,
-      );
-    } catch (e) {
-      debugPrint("MAKE OFFER ERROR: $e");
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not send offer")),
-      );
+    if (MobileOfferService.isTeam(applicationData)) {
+      await Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => ApplicationDetailsScreen(
+          applicationId: applicationId,
+          data: applicationData,
+        ),
+      ));
+      return;
     }
+    await showMobileOfferReview(
+      context,
+      applicationId: applicationId,
+      application: applicationData,
+    );
   }
 
   String textFromListOrString(dynamic value) {

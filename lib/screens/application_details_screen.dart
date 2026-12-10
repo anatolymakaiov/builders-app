@@ -7,17 +7,18 @@ import 'job_list_screen.dart';
 import 'worker_profile_screen.dart';
 import '../models/job.dart';
 import '../services/application_activity_service.dart';
+import '../services/mobile_offer_snapshot.dart';
 import '../services/application_status_utils.dart';
 import '../services/calendar_service.dart';
 import '../services/chat_service.dart';
 import '../services/notification_service.dart';
 import '../services/offer_acceptance_service.dart';
-import '../services/offer_prefill_service.dart';
+import '../services/mobile_offer_service.dart';
 import '../services/profile_communication_service.dart';
 import '../services/safe_profile_service.dart';
 import '../services/stroyka_action_feedback.dart';
 import '../widgets/app_cached_image.dart';
-import '../widgets/make_offer_dialog.dart';
+import '../widgets/mobile_offer_flow.dart';
 import '../widgets/app_photo_grid_gallery.dart';
 import '../widgets/phone_link.dart';
 import '../theme/app_theme.dart';
@@ -363,199 +364,6 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     ].where((part) => part.isNotEmpty).join(", ");
   }
 
-  Map<String, String> physicalAddressFieldsFrom(Map<String, dynamic> source) {
-    final street =
-        (source["siteStreet"] ?? source["street"] ?? "").toString().trim();
-    final line2 = (source["siteAddressLine2"] ?? source["addressLine2"] ?? "")
-        .toString()
-        .trim();
-    final line3 = (source["siteAddressLine3"] ?? source["addressLine3"] ?? "")
-        .toString()
-        .trim();
-    final city = (source["siteCity"] ?? source["city"] ?? "").toString().trim();
-    final postcode =
-        (source["sitePostcode"] ?? source["postcode"] ?? "").toString().trim();
-    final county =
-        (source["siteCounty"] ?? source["county"] ?? "").toString().trim();
-    final country =
-        (source["siteCountry"] ?? source["country"] ?? "").toString().trim();
-    final composedAddress = composePhysicalAddress(
-      street: street,
-      line2: line2,
-      line3: line3,
-      city: city,
-      county: county,
-      postcode: postcode,
-      country: country,
-    );
-    final projectNames = {
-      source["jobSite"]?.toString().trim().toLowerCase(),
-      source["site"]?.toString().trim().toLowerCase(),
-    }..removeWhere((value) => value == null || value.isEmpty);
-    final addressCandidates = [
-      source["siteAddress"],
-      source["fullAddress"],
-      source["location"],
-    ];
-    final storedAddress = addressCandidates
-        .map((value) => value?.toString().trim() ?? "")
-        .where((value) => value.isNotEmpty)
-        .firstWhere(
-          (value) => !projectNames.contains(value.toLowerCase()),
-          orElse: () => "",
-        )
-        .trim();
-
-    return {
-      "siteStreet": street,
-      "siteAddressLine2": line2,
-      "siteAddressLine3": line3,
-      "siteCity": city,
-      "sitePostcode": postcode,
-      "siteCounty": county,
-      "siteCountry": country,
-      "siteAddress": storedAddress.isNotEmpty ? storedAddress : composedAddress,
-      "fullAddress": storedAddress.isNotEmpty ? storedAddress : composedAddress,
-    };
-  }
-
-  Future<Map<String, String>> loadOfferPhysicalAddressFields(
-    Map<String, dynamic> source,
-  ) async {
-    final fromApplication = physicalAddressFieldsFrom(source);
-    if (fromApplication["siteAddress"]!.isNotEmpty &&
-        fromApplication["siteAddress"] != source["jobSite"]?.toString()) {
-      return fromApplication;
-    }
-
-    final jobId = source["jobId"]?.toString();
-    if (jobId == null || jobId.isEmpty) return fromApplication;
-
-    final jobDoc =
-        await FirebaseFirestore.instance.collection("jobs").doc(jobId).get();
-    final jobData = jobDoc.data();
-    if (jobData == null) return fromApplication;
-
-    return physicalAddressFieldsFrom(jobData);
-  }
-
-  Future<void> openOfferDialog(
-    BuildContext context,
-    Map<String, dynamic> source, {
-    List<String> selectedWorkerIds = const [],
-    List<String> selectedWorkerNames = const [],
-  }) async {
-    final prefill = await OfferPrefillService().load(source);
-    if (!context.mounted) return;
-
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => MakeOfferDialog(
-        prefill: prefill,
-      ),
-    );
-
-    if (result == null) return;
-
-    try {
-      final offer = {
-        "trade": result["trade"],
-        "jobType": result["jobType"],
-        "workFormat": _jobTypeLabel(result["jobType"]?.toString() ?? "hourly"),
-        "rate": result["rate"],
-        "workPeriod": result["workPeriod"],
-        "weeklyHours": result["weeklyHours"],
-        "schedule": result["schedule"],
-        "workStartTime": result["workStartTime"],
-        "workEndTime": result["workEndTime"],
-        "startDateTime": result["startDateTime"],
-        if (result["startDateTimestamp"] is DateTime)
-          "startDateTimestamp":
-              Timestamp.fromDate(result["startDateTimestamp"] as DateTime),
-        "siteStreet": result["siteStreet"],
-        "siteAddressLine1": result["siteAddressLine1"],
-        "siteAddressLine2": result["siteAddressLine2"],
-        "siteAddressLine3": result["siteAddressLine3"],
-        "siteCity": result["siteCity"],
-        "sitePostcode": result["sitePostcode"],
-        "siteCounty": result["siteCounty"],
-        "siteCountry": result["siteCountry"],
-        "siteAddress": result["siteAddress"],
-        "fullAddress": result["siteAddress"],
-        "firstDayRequirements": result["firstDayRequirements"],
-        "description": result["description"],
-        "validUntil": result["validUntil"],
-        if (result["validUntilTimestamp"] is DateTime)
-          "validUntilTimestamp":
-              Timestamp.fromDate(result["validUntilTimestamp"] as DateTime),
-        // Backward-compatible fields used by the worker screens.
-        "startDate": result["startDateTime"],
-        "message": result["description"],
-        if (selectedWorkerIds.isNotEmpty) ...{
-          "applicationId": applicationId,
-          "jobId": source["jobId"],
-          "employerId": source["employerId"],
-          "teamId": source["teamId"],
-          "selectedWorkerIds": selectedWorkerIds,
-          "selectedWorkerNames": selectedWorkerNames,
-          "selectedWorkersCount": selectedWorkerIds.length,
-        },
-        "createdAt": FieldValue.serverTimestamp(),
-      };
-      final notificationOffer = Map<String, dynamic>.from(offer)
-        ..remove("createdAt");
-
-      /// 🔥 СОХРАНЕНИЕ OFFER
-      await ApplicationActivityService.updateStatus(
-        applicationId: applicationId,
-        status: "offer_sent",
-        unreadFor: selectedWorkerIds.isNotEmpty
-            ? selectedWorkerIds
-            : ApplicationActivityService.workerRecipients(source),
-        extra: {
-          "offer": offer,
-          if (selectedWorkerIds.isNotEmpty) ...{
-            "selectedWorkerIds": selectedWorkerIds,
-            "selectedWorkerNames": selectedWorkerNames,
-          },
-        },
-      );
-
-      try {
-        await NotificationService().notifyOfferCreated(
-          applicationId: applicationId,
-          applicationData: source,
-          offer: notificationOffer,
-        );
-      } catch (e) {
-        debugPrint("OFFER NOTIFICATION ERROR: $e");
-      }
-
-      if (!context.mounted) return;
-      StroykaActionFeedback.showSuccess(
-        context,
-        semanticLabel: "Offer sent",
-      );
-    } catch (e) {
-      debugPrint("MAKE OFFER ERROR: $e");
-      if (!context.mounted) return;
-      StroykaActionFeedback.showError(
-        context,
-        message: "Could not send offer",
-        semanticLabel: "Could not send offer",
-      );
-    }
-  }
-
-  bool isTeamApplication(Map<String, dynamic> source) {
-    final type = (source["applicationType"] ?? source["type"])
-        ?.toString()
-        .toLowerCase()
-        .trim();
-    final teamId = source["teamId"]?.toString().trim() ?? "";
-    return type == "team" || teamId.isNotEmpty;
-  }
-
   Future<List<String>?> selectedWorkerNamesFor(
     BuildContext context,
     List<String> ids,
@@ -592,8 +400,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     BuildContext context,
     Map<String, dynamic> source,
   ) async {
-    if (!isTeamApplication(source)) {
-      await openOfferDialog(context, source);
+    if (!MobileOfferService.isTeam(source)) {
+      await showMobileOfferReview(context,
+          applicationId: applicationId, application: source);
       return;
     }
 
@@ -605,100 +414,28 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Make offer to selected workers?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Yes"),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-
     final names = await selectedWorkerNamesFor(context, selectedIds);
     if (names == null) return;
     if (!context.mounted) return;
-    await openOfferDialog(
+    await showMobileOfferReview(
       context,
-      source,
+      applicationId: applicationId,
+      application: source,
       selectedWorkerIds: selectedIds,
       selectedWorkerNames: names,
     );
   }
 
-  String _jobTypeLabel(String jobType) {
-    switch (jobType) {
-      case "hourly":
-        return "Daywork";
-      case "price":
-        return "Price";
-      case "negotiable":
-        return "Negotiable";
-      default:
-        return "Offer";
-    }
-  }
-
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
-    final rows = <Widget>[];
-
-    void addRow(String label, dynamic value) {
-      final text = value?.toString().trim() ?? "";
-      if (text.isEmpty) return;
-
-      rows.add(
+    final rows = mobileOfferSnapshotRows(offer);
+    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    return [
+      for (final row in rows)
         Padding(
-          padding: const EdgeInsets.only(bottom: 7),
-          child: Text("$label: $text"),
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text("${row.key}: ${row.value}"),
         ),
-      );
-    }
-
-    String physicalAddressFromOffer() {
-      final saved =
-          (offer['siteAddress'] ?? offer['fullAddress'])?.toString().trim() ??
-              '';
-      if (saved.isNotEmpty) return saved;
-      final street = offer["siteStreet"]?.toString().trim() ?? "";
-      final city = offer["siteCity"]?.toString().trim() ?? "";
-      final postcode = offer["sitePostcode"]?.toString().trim() ?? "";
-      final fromParts = [
-        street,
-        city,
-        postcode,
-      ].where((part) => part.isNotEmpty).join(", ");
-      if (fromParts.isNotEmpty) return fromParts;
-
-      return (offer["fullAddress"] ?? offer["siteAddress"])?.toString() ?? "";
-    }
-
-    addRow("Trade / role", offer["trade"]);
-    addRow("Work format", offer["workFormat"]);
-    addRow("Rate / price", offer["rate"] == null ? null : "£${offer["rate"]}");
-    addRow("Work period", offer["workPeriod"]);
-    addRow("Hours per week", offer["weeklyHours"]);
-    addRow("Schedule", offer["schedule"]);
-    addRow("Work starts", offer["workStartTime"]);
-    addRow("Work ends", offer["workEndTime"]);
-    addRow("Start", offer["startDateTime"] ?? offer["startDate"]);
-    addRow("Site address", physicalAddressFromOffer());
-    addRow("Required on first day", offer["firstDayRequirements"]);
-    addRow("Description", offer["description"] ?? offer["message"]);
-    addRow("Valid until", offer["validUntil"]);
-
-    if (rows.isEmpty) {
-      rows.add(const Text("Offer details not provided"));
-    }
-
-    return rows;
+    ];
   }
 
   Widget buildWorkerInfoSection(String title, dynamic value) {

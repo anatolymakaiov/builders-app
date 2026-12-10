@@ -8,6 +8,7 @@ class OfferPrefill {
     required this.address,
     this.trade = '',
     this.jobType = 'hourly',
+    this.hasWorkFormat = true,
     this.rate = '',
     this.workPeriod = '',
     this.weeklyHours = '',
@@ -16,11 +17,16 @@ class OfferPrefill {
     this.workStart,
     this.workEnd,
     this.firstDayRequirements = '',
+    this.description = '',
+    this.companyName = '',
+    this.vacancyTitle = '',
+    this.usesSiteStartDate = false,
   });
 
   final Map<String, String> address;
   final String trade;
   final String jobType;
+  final bool hasWorkFormat;
   final String rate;
   final String workPeriod;
   final String weeklyHours;
@@ -29,6 +35,10 @@ class OfferPrefill {
   final TimeOfDay? workStart;
   final TimeOfDay? workEnd;
   final String firstDayRequirements;
+  final String description;
+  final String companyName;
+  final String vacancyTitle;
+  final bool usesSiteStartDate;
 }
 
 class OfferPrefillService {
@@ -72,15 +82,26 @@ class OfferPrefillService {
     Map<String, dynamic> application = const {},
   }) {
     String pick(List<Object?> values) => values
-        .map((value) => value?.toString().trim() ?? '')
+        .map((value) => switch (value) {
+              String text => text.trim(),
+              num number => number.toString(),
+              List items => items
+                  .whereType<String>()
+                  .map((text) => text.trim())
+                  .where((text) => text.isNotEmpty)
+                  .join(', '),
+              _ => '',
+            })
         .firstWhere((value) => value.isNotEmpty, orElse: () => '');
 
     final street = pick([
       vacancy['siteStreet'],
+      vacancy['siteAddressLine1'],
       vacancy['street'],
       vacancy['addressLine1'],
       site['addressLine1'],
       application['siteStreet'],
+      application['siteAddressLine1'],
       application['street'],
     ]);
     final line2 = pick([
@@ -126,40 +147,60 @@ class OfferPrefillService {
     final composed = [street, line2, line3, city, county, postcode, country]
         .where((part) => part.isNotEmpty)
         .join(', ');
-    final siteName = pick([vacancy['site'], site['name']]).toLowerCase();
-    final fullAddress = [
+    final siteNames = [vacancy['site'], site['name'], application['jobSite']]
+        .map((value) => pick([value]).toLowerCase())
+        .toSet();
+    final vacancyAddress = [
       vacancy['siteAddress'],
       vacancy['fullAddress'],
-      vacancy['location'],
+    ].map((value) => pick([value])).firstWhere(
+        (value) => value.isNotEmpty && !siteNames.contains(value.toLowerCase()),
+        orElse: () => '');
+    final legacyAddress = [
       application['siteAddress'],
       application['fullAddress'],
-    ].map((value) => value?.toString().trim() ?? '').firstWhere(
-        (value) => value.isNotEmpty && value.toLowerCase() != siteName,
-        orElse: () => composed);
+    ].map((value) => pick([value])).firstWhere(
+        (value) => value.isNotEmpty && !siteNames.contains(value.toLowerCase()),
+        orElse: () => '');
+    final hasStructuredStreet = street.isNotEmpty;
+    final location = pick([vacancy['location']]);
+    final operationalLocation =
+        siteNames.contains(location.toLowerCase()) ? '' : location;
+    final fullAddress = pick(hasStructuredStreet
+        ? [vacancyAddress, composed, operationalLocation, legacyAddress]
+        : [vacancyAddress, operationalLocation, legacyAddress, composed]);
 
     final rawType = pick([vacancy['jobType'], application['jobType']]);
-    final jobType = {'hourly', 'price', 'negotiable'}.contains(rawType)
-        ? rawType
-        : 'hourly';
-    final rawRate = vacancy['rate'] ?? application['rate'];
-    final rate = rawRate is num
-        ? (rawRate > 0 ? rawRate.toString() : '')
-        : pick([rawRate]);
+    final hasWorkFormat =
+        const {'hourly', 'price', 'negotiable'}.contains(rawType);
+    final jobType = hasWorkFormat ? rawType : 'hourly';
+    final rawRate =
+        vacancy['rate'] ?? application['rate'] ?? application['jobRate'];
+    final amount = double.tryParse(pick([rawRate]));
+    final rate =
+        amount != null && amount.isFinite && amount > 0 ? pick([rawRate]) : '';
     final role = pick([
       vacancy['canonicalRoleName'],
+      vacancy['roleCanonical'],
       vacancy['trade'],
       vacancy['title'],
       application['trade'],
+      application['jobTrade'],
       application['jobTitle'],
     ]);
-    final requirements = <String>[
-      if (pick([vacancy['candidateRequirements']]).isNotEmpty)
-        'Job requirements: ${pick([vacancy['candidateRequirements']])}',
-      if (pick([vacancy['requiredDocuments']]).isNotEmpty)
-        'Required documents/certificates/tools: ${pick([
-              vacancy['requiredDocuments']
-            ])}',
-    ];
+    String details(Map<String, String> entries) => entries.entries
+        .where((entry) => entry.value.isNotEmpty)
+        .map((entry) => '${entry.key}: ${entry.value}')
+        .join('\n');
+    String source(String key) =>
+        pick([vacancy[key], site[key], application[key]]);
+    String dateText(DateTime? date) => date == null
+        ? ''
+        : '${date.day.toString().padLeft(2, '0')}/'
+            '${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final start =
+        _date(vacancy['startDateMillis']) ?? _date(vacancy['startDate']);
+    final siteStart = _date(site['startDate'], utcStorage: false);
     return OfferPrefill(
       address: {
         'siteStreet': street.isNotEmpty ? street : fullAddress,
@@ -173,24 +214,76 @@ class OfferPrefillService {
       },
       trade: JobTaxonomyService.canonicalFor(role),
       jobType: jobType,
+      hasWorkFormat: hasWorkFormat,
       rate: jobType == 'negotiable' ? '' : rate,
-      workPeriod: pick([vacancy['duration'], application['duration']]),
-      weeklyHours: pick([vacancy['weeklyHours'], application['weeklyHours']]),
-      schedule: pick([vacancy['schedule'], application['schedule']]),
-      startDate: _date(vacancy['startDateMillis']) ??
-          _date(vacancy['startDate']) ??
-          _date(site['startDate']),
-      workStart: _time(vacancy['workStartTime']),
-      workEnd: _time(vacancy['workEndTime']),
-      firstDayRequirements: requirements.join('\n'),
+      workPeriod: pick([
+        vacancy['duration'],
+        application['duration'],
+        application['jobDuration']
+      ]),
+      weeklyHours: source('weeklyHours'),
+      schedule: [
+        source('schedule'),
+        details({
+          'Working days': source('workingDays'),
+          'Hours per day': source('dailyHours'),
+          'Shift pattern': source('shiftPattern'),
+        })
+      ].where((text) => text.isNotEmpty).join('\n'),
+      startDate: start ?? siteStart,
+      usesSiteStartDate: start == null && siteStart != null,
+      workStart: _time(source('workStartTime')),
+      workEnd: _time(source('workEndTime')),
+      firstDayRequirements: [
+        source('firstDayRequirements'),
+        details({
+          'Job requirements': source('candidateRequirements'),
+          'Required documents': source('requiredDocuments'),
+          'Tools': pick([
+            source('tools'),
+            source('toolsRequired'),
+            source('requiredTools')
+          ]),
+          'Equipment': source('equipment'),
+          'PPE': pick(
+              [source('ppe'), source('ppeRequired'), source('requiredPpe')]),
+          'CSCS requirements': source('cscsRequirements'),
+          'Required certificates':
+              pick([source('requiredCertificates'), source('certificates')]),
+          'Required qualifications': pick(
+              [source('requiredQualifications'), source('qualifications')]),
+          'Licences': source('licences'),
+          'Permits': source('permits'),
+          'Induction':
+              pick([source('inductionInformation'), source('induction')]),
+          'Induction time': source('inductionTime'),
+        })
+      ].where((text) => text.isNotEmpty).join('\n'),
+      description: details({
+        'Vacancy description': pick([vacancy['description']]),
+        'Responsibilities': source('responsibilities'),
+        'Vacancy expected end': dateText(_date(vacancy['expectedEndDate'])),
+        'Site expected finish':
+            dateText(_date(site['expectedEndDate'], utcStorage: false)),
+        'Additional information': source('additionalInformation'),
+      }),
+      companyName: pick([
+        vacancy['companyName'],
+        application['companyName'],
+        application['employerName']
+      ]),
+      vacancyTitle: pick([vacancy['title'], application['jobTitle']]),
     );
   }
 
-  static DateTime? _date(Object? value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
+  static DateTime? _date(Object? value, {bool utcStorage = true}) {
+    if (value is Timestamp) {
+      return _date(value.millisecondsSinceEpoch, utcStorage: utcStorage);
+    }
+    if (value is DateTime) return DateTime(value.year, value.month, value.day);
     if (value is int && value > 0) {
-      return DateTime.fromMillisecondsSinceEpoch(value);
+      return _date(
+          DateTime.fromMillisecondsSinceEpoch(value, isUtc: utcStorage));
     }
     return null;
   }

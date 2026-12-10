@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/address_lookup_service.dart';
+import '../services/job_start_date.dart';
 import '../services/offer_prefill_service.dart';
 import '../theme/app_theme.dart';
 import 'mobile_numeric_time_picker.dart';
@@ -10,11 +11,13 @@ import 'uk_postal_address_form.dart';
 class MakeOfferDialog extends StatefulWidget {
   final OfferPrefill prefill;
   final AddressLookupService? addressLookupService;
+  final String recipient;
 
   const MakeOfferDialog({
     super.key,
     required this.prefill,
     this.addressLookupService,
+    this.recipient = '',
   });
 
   @override
@@ -22,7 +25,7 @@ class MakeOfferDialog extends StatefulWidget {
 }
 
 class _MakeOfferDialogState extends State<MakeOfferDialog> {
-  late String jobType;
+  String? jobType;
   late final TextEditingController tradeController;
   late final TextEditingController rateController;
   late final TextEditingController workPeriodController;
@@ -42,13 +45,26 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
   TimeOfDay? workStart;
   TimeOfDay? workEnd;
   String? validationError;
+  bool submitted = false;
+  late final String initialAddress;
+
+  UkPostalAddressControllers get addressControllers =>
+      UkPostalAddressControllers(
+        postcode: sitePostcodeController,
+        addressLine1: siteAddressController,
+        addressLine2: siteAddressLine2Controller,
+        addressLine3: siteAddressLine3Controller,
+        townCity: siteCityController,
+        county: siteCountyController,
+        country: siteCountryController,
+      );
 
   @override
   void initState() {
     super.initState();
     final prefill = widget.prefill;
     final address = prefill.address;
-    jobType = prefill.jobType;
+    jobType = prefill.hasWorkFormat ? prefill.jobType : null;
     tradeController = TextEditingController(text: prefill.trade);
     rateController = TextEditingController(text: prefill.rate);
     workPeriodController = TextEditingController(text: prefill.workPeriod);
@@ -56,12 +72,16 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
     scheduleController = TextEditingController(text: prefill.schedule);
     workStart = prefill.workStart;
     workEnd = prefill.workEnd;
+    final start = prefill.startDate;
     startDateTime = StroykaDateTimeValue(
-      date: prefill.startDate,
-      time: prefill.workStart,
-    );
+        date: start != null &&
+                (!prefill.usesSiteStartDate || !isHistoricalJobStartDate(start))
+            ? start
+            : null);
     siteAddressController = TextEditingController(
-      text: address["siteStreet"] ?? address["siteAddress"] ?? "",
+      text: address["siteStreet"]?.isNotEmpty == true
+          ? address["siteStreet"]
+          : address["siteAddressLine1"] ?? address['siteAddress'],
     );
     siteAddressLine2Controller = TextEditingController(
       text: address["siteAddressLine2"] ?? "",
@@ -79,13 +99,12 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
       text: address["sitePostcode"] ?? "",
     );
     siteCountryController = TextEditingController(
-      text: address["siteCountry"]?.isNotEmpty == true
-          ? address["siteCountry"]
-          : "United Kingdom",
+      text: address["siteCountry"],
     );
     firstDayRequirementsController =
         TextEditingController(text: prefill.firstDayRequirements);
-    descriptionController = TextEditingController();
+    descriptionController = TextEditingController(text: prefill.description);
+    initialAddress = addressControllers.value().singleLine;
   }
 
   @override
@@ -117,7 +136,8 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      maxLines: maxLines,
+      minLines: maxLines,
+      maxLines: maxLines == 1 ? 1 : null,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -127,13 +147,28 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
   }
 
   void submit() {
-    if (startDateTime.dateTime == null ||
-        startDateTime.time == null ||
-        siteAddressController.text.trim().isEmpty ||
-        siteCityController.text.trim().isEmpty ||
-        siteCountryController.text.trim().isEmpty) {
+    if (submitted) return;
+    final start = startDateTime.date;
+    if (start == null) {
+      setState(() => validationError = 'Select a start date.');
+      return;
+    }
+    if (isHistoricalJobStartDate(start) &&
+        (widget.prefill.usesSiteStartDate ||
+            !DateUtils.isSameDay(start, widget.prefill.startDate))) {
+      setState(() => validationError = 'Choose today or a future start date.');
+      return;
+    }
+    final rate = jobType == 'negotiable' ? '' : rateController.text.trim();
+    final amount = double.tryParse(rate);
+    if (rate.isNotEmpty &&
+        (amount == null || !amount.isFinite || amount <= 0)) {
+      setState(() => validationError = 'Enter a valid positive rate or price.');
+      return;
+    }
+    if ((validUntil.date == null) != (validUntil.time == null)) {
       setState(() => validationError =
-          'Add a start date and time and complete the site address.');
+          'Choose both a date and time for the offer deadline.');
       return;
     }
     if (workStart != null &&
@@ -148,20 +183,15 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
       setState(() => validationError = 'Offer deadline must be in the future.');
       return;
     }
-    final siteAddress = UkPostalAddressControllers(
-      postcode: sitePostcodeController,
-      addressLine1: siteAddressController,
-      addressLine2: siteAddressLine2Controller,
-      addressLine3: siteAddressLine3Controller,
-      townCity: siteCityController,
-      county: siteCountyController,
-      country: siteCountryController,
-    ).value();
+    final siteAddress = addressControllers.value();
+    final originalFull = widget.prefill.address['siteAddress'] ?? '';
+    final actualStart = StroykaDateTimeValue(date: start, time: workStart);
 
+    submitted = true;
     Navigator.of(context).pop({
       "trade": tradeController.text.trim(),
-      "jobType": jobType,
-      "rate": rateController.text.trim(),
+      "jobType": jobType ?? '',
+      "rate": rate,
       "workPeriod": workPeriodController.text.trim(),
       "weeklyHours": weeklyHoursController.text.trim(),
       "schedule": scheduleController.text.trim(),
@@ -169,8 +199,8 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
           workStart == null ? "" : StroykaDateTimeFormat.formatTime(workStart!),
       "workEndTime":
           workEnd == null ? "" : StroykaDateTimeFormat.formatTime(workEnd!),
-      "startDateTime": startDateTime.displayText,
-      "startDateTimestamp": startDateTime.dateTime,
+      "startDateTime": actualStart.displayText,
+      "startDateTimestamp": actualStart.dateTime,
       "siteStreet": siteAddress.addressLine1,
       "siteAddressLine1": siteAddress.addressLine1,
       "siteAddressLine2": siteAddress.addressLine2,
@@ -179,9 +209,17 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
       "sitePostcode": siteAddress.postcode,
       "siteCounty": siteAddress.county,
       "siteCountry": siteAddress.country,
-      "siteAddress": siteAddress.singleLine,
+      "siteAddress":
+          originalFull.isNotEmpty && siteAddress.singleLine == initialAddress
+              ? originalFull
+              : siteAddress.singleLine,
       "firstDayRequirements": firstDayRequirementsController.text.trim(),
       "description": descriptionController.text.trim(),
+      if (widget.prefill.companyName.isNotEmpty)
+        'companyName': widget.prefill.companyName,
+      if (widget.prefill.vacancyTitle.isNotEmpty)
+        'vacancyTitle': widget.prefill.vacancyTitle,
+      if (widget.recipient.isNotEmpty) 'recipientName': widget.recipient,
       "validUntil": validUntil.displayText,
       if (validUntil.dateTime != null)
         "validUntilTimestamp": validUntil.dateTime,
@@ -214,18 +252,43 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Text(
+                  'Review your offer before sending. Only the start date is required.'),
+              if (widget.recipient.isNotEmpty) Text('To: ${widget.recipient}'),
+              if (widget.prefill.companyName.isNotEmpty)
+                Text('Company: ${widget.prefill.companyName}'),
+              if (widget.prefill.vacancyTitle.isNotEmpty)
+                Text('Vacancy: ${widget.prefill.vacancyTitle}'),
+              const SizedBox(height: 12),
+              StroykaDateTimeField(
+                label: 'Start date (required)',
+                value: startDateTime,
+                firstDate: prefillStartDateOrNow,
+                lastDate: lastStartDate,
+                requireTime: false,
+                onChanged: (value) => setState(() {
+                  startDateTime = value;
+                  validationError = null;
+                }),
+              ),
+              const SizedBox(height: 12),
+              Text('Offer details (optional)',
+                  style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
               offerTextField(
                   controller: tradeController, label: 'Trade / role'),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                initialValue: jobType,
+                initialValue: jobType ?? '',
                 decoration: const InputDecoration(
                   labelText: "Work format",
                   hintText: "Daywork, price, negotiable",
                   border: StroykaInputBorder(),
                 ),
                 items: const [
+                  DropdownMenuItem(value: '', child: Text('Not specified')),
                   DropdownMenuItem(
                     value: "hourly",
                     child: Text("Daywork"),
@@ -241,18 +304,22 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 ],
                 onChanged: (value) {
                   if (value == null) return;
-                  setState(() => jobType = value);
+                  setState(() => jobType = value.isEmpty ? null : value);
                 },
               ),
               const SizedBox(height: 12),
-              offerTextField(
-                controller: rateController,
-                label: jobType == "price" ? "Price (£)" : "Rate (£)",
-                hint: jobType == "price"
-                    ? "Total project price"
-                    : "Hourly or day rate",
-                keyboardType: TextInputType.number,
-              ),
+              if (jobType != 'negotiable')
+                offerTextField(
+                  controller: rateController,
+                  label: jobType == "price" ? "Price (£)" : "Rate (£)",
+                  hint: jobType == "price"
+                      ? "Total project price"
+                      : jobType == 'hourly'
+                          ? 'Hourly rate'
+                          : 'Rate amount',
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: workPeriodController,
@@ -271,13 +338,23 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 controller: scheduleController,
                 label: "Work schedule",
                 hint: "7:00-17:00, 1 hour break",
+                maxLines: 3,
               ),
               ListTile(
                 title: const Text('Work starts'),
                 subtitle: Text(workStart == null
                     ? 'Select time'
                     : StroykaDateTimeFormat.formatTime(workStart!)),
-                trailing: const Icon(Icons.schedule_outlined),
+                trailing: workStart == null
+                    ? const Icon(Icons.schedule_outlined)
+                    : IconButton(
+                        tooltip: 'Clear work start time',
+                        onPressed: () => setState(() {
+                          workStart = null;
+                          validationError = null;
+                        }),
+                        icon: const Icon(Icons.clear),
+                      ),
                 onTap: () => pickWorkTime(start: true),
               ),
               ListTile(
@@ -285,32 +362,27 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 subtitle: Text(workEnd == null
                     ? 'Select time'
                     : StroykaDateTimeFormat.formatTime(workEnd!)),
-                trailing: const Icon(Icons.schedule_outlined),
+                trailing: workEnd == null
+                    ? const Icon(Icons.schedule_outlined)
+                    : IconButton(
+                        tooltip: 'Clear work end time',
+                        onPressed: () => setState(() {
+                          workEnd = null;
+                          validationError = null;
+                        }),
+                        icon: const Icon(Icons.clear),
+                      ),
                 onTap: () => pickWorkTime(start: false),
               ),
               const SizedBox(height: 12),
-              StroykaDateTimeField(
-                label: "Start date and time",
-                value: startDateTime,
-                firstDate: prefillStartDateOrNow,
-                onChanged: (value) => setState(() => startDateTime = value),
-              ),
-              if (validationError != null)
-                Text(validationError!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
-              const SizedBox(height: 12),
+              if ((widget.prefill.address['siteAddress'] ?? '').isNotEmpty &&
+                  widget.prefill.address['siteAddress'] != initialAddress &&
+                  widget.prefill.address['siteAddress'] !=
+                      siteAddressController.text)
+                Text('Site address: ${widget.prefill.address['siteAddress']}'),
               UkPostalAddressForm(
                 lookupService: widget.addressLookupService,
-                controllers: UkPostalAddressControllers(
-                  postcode: sitePostcodeController,
-                  addressLine1: siteAddressController,
-                  addressLine2: siteAddressLine2Controller,
-                  addressLine3: siteAddressLine3Controller,
-                  townCity: siteCityController,
-                  county: siteCountyController,
-                  country: siteCountryController,
-                ),
+                controllers: addressControllers,
                 postcodeLabel: "Site postcode",
                 addressLine1Label: "Site Address Line 1",
               ),
@@ -335,11 +407,25 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 firstDate: DateTime.now(),
                 onChanged: (value) => setState(() => validUntil = value),
               ),
+              if (validUntil.date != null || validUntil.time != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    validUntil = const StroykaDateTimeValue();
+                    validationError = null;
+                  }),
+                  child: const Text('Clear offer deadline'),
+                ),
             ],
           ),
         ),
       ),
       actions: [
+        if (validationError != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(validationError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text("Cancel"),
@@ -354,7 +440,13 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
 
   DateTime get prefillStartDateOrNow {
     final now = DateTime.now();
-    final prefilled = widget.prefill.startDate;
+    final prefilled = startDateTime.date;
     return prefilled != null && prefilled.isBefore(now) ? prefilled : now;
+  }
+
+  DateTime get lastStartDate {
+    final last = DateTime(DateTime.now().year + 5);
+    final selected = startDateTime.date;
+    return selected != null && selected.isAfter(last) ? selected : last;
   }
 }
