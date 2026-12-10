@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -317,7 +318,8 @@ class LegalDocumentScreen extends StatelessWidget {
           future: rootBundle.loadString(document.assetPath),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(child: Text("Could not load document"));
+              return Center(
+                  child: Text(mobileStrings(context).couldNotLoadDocument));
             }
 
             if (!snapshot.hasData) {
@@ -352,11 +354,11 @@ class LegalDocumentScreen extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           _LegalMetaChip(
-                            label: "Version",
+                            label: mobileStrings(context).versionLabel,
                             value: metadata["Version"] ?? document.version,
                           ),
                           _LegalMetaChip(
-                            label: "Effective",
+                            label: mobileStrings(context).effective,
                             value: effectiveDate,
                           ),
                         ],
@@ -415,9 +417,9 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
     if (!consentAccepted) {
       setState(() => validationAttempted = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "You must confirm that you have read and agree to the required documents before continuing.",
+            mobileStrings(context).legalConfirmRead,
           ),
         ),
       );
@@ -441,8 +443,8 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
         debugPrint("Legal acceptance save error: $e");
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Could not save legal acceptance. Please try again."),
+          SnackBar(
+            content: Text(mobileStrings(context).couldNotSaveConsent),
           ),
         );
       } finally {
@@ -497,17 +499,16 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancel registration?'),
-        content: const Text('Unfinished registration data will be lost. '
-            'Your sign-in identity will remain available.'),
+        title: Text(mobileStrings(dialogContext).cancelRegistrationQuestion),
+        content: Text(mobileStrings(dialogContext).discardWarn),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep registering'),
+            child: Text(mobileStrings(dialogContext).keepRegistering),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Discard registration'),
+            child: Text(mobileStrings(dialogContext).discardRegistration),
           ),
         ],
       ),
@@ -520,8 +521,8 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not discard registration. Try again.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).couldNotDiscardRegistration),
         ));
       }
     }
@@ -531,12 +532,12 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Create account"),
+        title: Text(mobileStrings(context).createAccount),
         actions: [
           if (widget.userId != null)
             TextButton(
               onPressed: saving ? null : cancelRegistration,
-              child: const Text('Cancel'),
+              child: Text(mobileStrings(context).cancel),
             ),
         ],
       ),
@@ -563,8 +564,8 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                   const SizedBox(height: 4),
                   Text(
                     widget.role == "employer"
-                        ? "Employer registration"
-                        : "Worker registration",
+                        ? mobileStrings(context).employerRegistration
+                        : mobileStrings(context).workerRegistration,
                     style: const TextStyle(
                       color: Colors.white70,
                       fontWeight: FontWeight.w700,
@@ -595,9 +596,9 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                               color: AppColors.greenDark,
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Text(
-                              "Sign Up",
-                              style: TextStyle(
+                            child: Text(
+                              mobileStrings(context).signUp,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -608,9 +609,9 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                           child: Container(
                             alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: const Text(
-                              "Sign In",
-                              style: TextStyle(
+                            child: Text(
+                              mobileStrings(context).signIn,
+                              style: const TextStyle(
                                 color: AppColors.muted,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -621,18 +622,18 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    "Legal consent",
-                    style: TextStyle(
+                  Text(
+                    mobileStrings(context).legalConsent,
+                    style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    "Please confirm you are over 18 and agree to the required platform documents before continuing.",
-                    style: TextStyle(
+                  Text(
+                    mobileStrings(context).legalAgeIntro,
+                    style: const TextStyle(
                       color: AppColors.muted,
                       fontWeight: FontWeight.w600,
                       height: 1.35,
@@ -660,9 +661,9 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                         });
                       },
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text(
-                        "I confirm that I am over 18 years old and agree to the required legal documents.",
-                        style: TextStyle(
+                      title: Text(
+                        mobileStrings(context).legalAgeConfirm,
+                        style: const TextStyle(
                           color: AppColors.ink,
                           fontWeight: FontWeight.w800,
                           height: 1.25,
@@ -701,10 +702,10 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                 children: [
                   const Icon(Icons.language, color: AppColors.greenDark),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      "Language",
-                      style: TextStyle(
+                      mobileStrings(context).legalDocumentLanguage,
+                      style: const TextStyle(
                         color: AppColors.ink,
                         fontWeight: FontWeight.w900,
                       ),
@@ -749,7 +750,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text("Continue"),
+                  : Text(mobileStrings(context).continueAction),
             ),
           ),
         ),

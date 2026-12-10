@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -39,8 +40,8 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
         return;
       }
       if (status == 'vacancy_closed' || status == 'vacancy_filled') {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('This opportunity is no longer available.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).opportunityUnavailable),
         ));
         return;
       }
@@ -53,8 +54,8 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
         return;
       }
       if (!snapshot.exists) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Vacancy details are unavailable.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).vacancyDetailsUnavailable),
         ));
         return;
       }
@@ -67,8 +68,8 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
           ));
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not open this opportunity.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).opportunityOpenError),
         ));
       }
     } finally {
@@ -85,8 +86,8 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
       await service.respond(invitation.id, 'not_interested');
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not update this opportunity.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).opportunityUpdateError),
         ));
       }
     } finally {
@@ -98,29 +99,29 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Opportunities')),
+        appBar: AppBar(title: Text(mobileStrings(context).opportunities)),
         body: StreamBuilder<User?>(
           stream: authStream,
           initialData: FirebaseAuth.instance.currentUser,
           builder: (context, authSnapshot) {
             if (authSnapshot.data?.uid != widget.workerId) {
-              return const Center(
-                  child: Text('Account changed. Reopen Opportunities.'));
+              return Center(
+                  child:
+                      Text(mobileStrings(context).accountChangedOpportunities));
             }
             return StreamBuilder<List<VacancyInvitation>>(
               stream: invitations,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(
-                      child: Text('Could not load opportunities.'));
+                  return Center(
+                      child: Text(mobileStrings(context).opportunityLoadError));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final items = snapshot.data!;
                 if (items.isEmpty) {
-                  return const Center(
-                      child: Text('No vacancy invitations yet.'));
+                  return Center(child: Text(mobileStrings(context).noInvites));
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),
@@ -139,25 +140,38 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
                             if (item.generalLocation.isNotEmpty)
                               Text(item.generalLocation),
                             const SizedBox(height: 4),
-                            Text(item.statusLabel),
+                            Text(switch (item.status) {
+                              'pending' => mobileStrings(context).newLabel,
+                              'viewed' => mobileStrings(context).viewed,
+                              'applied' => mobileStrings(context).applied,
+                              'not_interested' =>
+                                mobileStrings(context).notInterested,
+                              'vacancy_filled' =>
+                                mobileStrings(context).vacancyFilled,
+                              'vacancy_closed' =>
+                                mobileStrings(context).vacancyClosed,
+                              _ => mobileStrings(context).unavailable,
+                            }),
                             if (item.actionable)
                               Wrap(spacing: 8, children: [
                                 FilledButton(
                                     onPressed: busyId == null
                                         ? () => _open(item)
                                         : null,
-                                    child: const Text('View vacancy')),
+                                    child: Text(
+                                        mobileStrings(context).viewVacancy)),
                                 OutlinedButton(
                                     onPressed: busyId == null
                                         ? () =>
                                             _open(item, applyImmediately: true)
                                         : null,
-                                    child: const Text('Apply')),
+                                    child: Text(mobileStrings(context).apply)),
                                 TextButton(
                                     onPressed: busyId == null
                                         ? () => _decline(item)
                                         : null,
-                                    child: const Text('Not interested')),
+                                    child: Text(
+                                        mobileStrings(context).notInterested)),
                               ]),
                           ],
                         ),

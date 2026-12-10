@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,14 +52,15 @@ class _EmployerApplicationsScreenState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Filter applications',
+                Text(mobileStrings(sheetContext).filterApplications,
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   key: ValueKey('status-$status'),
                   initialValue: status,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Status'),
+                  decoration: InputDecoration(
+                      labelText: mobileStrings(sheetContext).status),
                   items: [
                     ApplicationStatusUtils.allFilter,
                     ApplicationStatusUtils.reviewFilter,
@@ -70,9 +73,9 @@ class _EmployerApplicationsScreenState
                       .map((value) => DropdownMenuItem(
                             value: value,
                             child: Text(value == 'all'
-                                ? 'All'
-                                : ApplicationStatusUtils.getStatusDisplayLabel(
-                                    value, 'employer')),
+                                ? mobileStrings(sheetContext).all
+                                : mobileApplicationStatus(
+                                    sheetContext, value, 'employer')),
                           ))
                       .toList(),
                   onChanged: (value) =>
@@ -83,12 +86,14 @@ class _EmployerApplicationsScreenState
                   key: ValueKey('site-$site'),
                   initialValue: site,
                   isExpanded: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Site / Location'),
+                  decoration: InputDecoration(
+                      labelText: mobileStrings(sheetContext).siteLocation),
                   items: sites
                       .map((value) => DropdownMenuItem(
                             value: value,
-                            child: Text(value == 'all' ? 'All' : value),
+                            child: Text(value == 'all'
+                                ? mobileStrings(sheetContext).all
+                                : value),
                           ))
                       .toList(),
                   onChanged: (value) =>
@@ -99,11 +104,14 @@ class _EmployerApplicationsScreenState
                   key: ValueKey('trade-$trade'),
                   initialValue: trade,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Trade'),
+                  decoration: InputDecoration(
+                      labelText: mobileStrings(sheetContext).trade),
                   items: trades
                       .map((value) => DropdownMenuItem(
                             value: value,
-                            child: Text(value == 'all' ? 'All' : value),
+                            child: Text(value == 'all'
+                                ? mobileStrings(sheetContext).all
+                                : value),
                           ))
                       .toList(),
                   onChanged: (value) =>
@@ -117,7 +125,7 @@ class _EmployerApplicationsScreenState
                       trade = 'all';
                       site = 'all';
                     }),
-                    child: const Text('Clear filters'),
+                    child: Text(mobileStrings(sheetContext).clearFilters),
                   ),
                   const Spacer(),
                   FilledButton(
@@ -129,7 +137,7 @@ class _EmployerApplicationsScreenState
                       });
                       Navigator.pop(sheetContext);
                     },
-                    child: const Text('Apply'),
+                    child: Text(mobileStrings(sheetContext).apply),
                   ),
                 ]),
               ],
@@ -176,8 +184,7 @@ class _EmployerApplicationsScreenState
   }
 
   String statusLabel(String status) {
-    return ApplicationStatusUtils.getStatusDisplayLabel(status, "employer")
-        .toUpperCase();
+    return mobileApplicationStatus(context, status, "employer").toUpperCase();
   }
 
   Widget buildApplicantAvatar(Map<String, dynamic> data) {
@@ -309,8 +316,8 @@ class _EmployerApplicationsScreenState
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text("Not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).notLoggedIn)),
       );
     }
 
@@ -321,10 +328,10 @@ class _EmployerApplicationsScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Applications"),
+        title: Text(mobileStrings(context).applications),
         actions: [
           IconButton(
-            tooltip: 'Filter applications',
+            tooltip: mobileStrings(context).filterApplications,
             onPressed: openFilters,
             icon: Badge(
               isLabelVisible: activeFilterCount > 0,
@@ -333,12 +340,15 @@ class _EmployerApplicationsScreenState
             ),
           ),
           PopupMenuButton<bool>(
-            tooltip: 'Sort applications',
+            tooltip: mobileStrings(context).sortApplications,
             icon: const Icon(Icons.sort),
             onSelected: (value) => setState(() => oldestFirst = value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('Newest first')),
-              PopupMenuItem(value: true, child: Text('Oldest first')),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                  value: false,
+                  child: Text(mobileStrings(context).newestFirst)),
+              PopupMenuItem(
+                  value: true, child: Text(mobileStrings(context).oldestFirst)),
             ],
           ),
         ],
@@ -419,9 +429,11 @@ class _EmployerApplicationsScreenState
                       onRefresh: refreshApplications,
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        children: const [
-                          SizedBox(height: 220),
-                          Center(child: Text("No applications yet")),
+                        children: [
+                          const SizedBox(height: 220),
+                          Center(
+                              child:
+                                  Text(mobileStrings(context).noApplications)),
                         ],
                       ),
                     );
@@ -520,7 +532,8 @@ class _EmployerApplicationsScreenState
                                               const SizedBox(height: 7),
                                               Text(
                                                 type == "team"
-                                                    ? "Team application"
+                                                    ? mobileStrings(context)
+                                                        .teamApplication
                                                     : workerName,
                                                 style: TextStyle(
                                                   color: AppColors.ink,

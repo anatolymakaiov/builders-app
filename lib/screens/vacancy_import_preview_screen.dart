@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../services/vacancy_import_service.dart';
@@ -96,9 +97,9 @@ class _VacancyImportPreviewScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Manual fields still required",
-            style: TextStyle(
+          Text(
+            mobileStrings(context).manualFields,
+            style: const TextStyle(
               color: AppColors.ink,
               fontWeight: FontWeight.w900,
             ),
@@ -131,7 +132,7 @@ class _VacancyImportPreviewScreenState
     final suggestedRole = widget.parsedVacancy.suggestedRole;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Preview Parsed Vacancy")),
+      appBar: AppBar(title: Text(mobileStrings(context).previewImportedJob)),
       body: StroykaScreenBody(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
@@ -149,8 +150,8 @@ class _VacancyImportPreviewScreenState
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    "English-only parser. Imported content is plain text and can be edited before publishing.",
+                  Text(
+                    mobileStrings(context).englishParser,
                   ),
                   if (suggestedRole != null &&
                       suggestedRole.trim().isNotEmpty) ...[
@@ -160,8 +161,8 @@ class _VacancyImportPreviewScreenState
                       color: AppColors.greenDark,
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      "The role is not selected automatically. Please confirm it manually on the job form.",
+                    Text(
+                      mobileStrings(context).confirmImportedRole,
                     ),
                   ],
                 ],
@@ -175,23 +176,23 @@ class _VacancyImportPreviewScreenState
               child: Column(
                 children: [
                   parsedField(
-                    label: "Job Description",
+                    label: mobileStrings(context).jobDescriptionVariant,
                     controller: descriptionController,
                   ),
                   parsedField(
-                    label: "Responsibilities",
+                    label: mobileStrings(context).responsibilities,
                     controller: responsibilitiesController,
                   ),
                   parsedField(
-                    label: "Requirements",
+                    label: mobileStrings(context).requirements,
                     controller: requirementsController,
                   ),
                   parsedField(
-                    label: "Required documents / certifications",
+                    label: mobileStrings(context).requiredDocuments,
                     controller: documentsController,
                   ),
                   parsedField(
-                    label: "Additional Information",
+                    label: mobileStrings(context).additionalInformationVariant,
                     controller: additionalController,
                   ),
                 ],
@@ -207,7 +208,7 @@ class _VacancyImportPreviewScreenState
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () => Navigator.pop(context, currentValue()),
-              child: const Text("Apply Parsed Text"),
+              child: Text(mobileStrings(context).applyParsed),
             ),
           ),
         ),

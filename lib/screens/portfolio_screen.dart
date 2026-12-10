@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
@@ -62,7 +63,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       debugPrint("PORTFOLIO UPLOAD ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not upload portfolio photos")),
+        SnackBar(content: Text(mobileStrings(context).couldNotUploadPortfolio)),
       );
     } finally {
       if (mounted) setState(() => uploading = false);
@@ -105,7 +106,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("My Work Gallery"),
+        title: Text(mobileStrings(context).myWorkGallery),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: uploading ? null : pickImages,
@@ -124,8 +125,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 final photos = snapshot.data!;
 
                 if (photos.isEmpty) {
-                  return const Center(
-                    child: Text("No portfolio yet"),
+                  return Center(
+                    child: Text(mobileStrings(context).noPortfolio),
                   );
                 }
 

@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -65,7 +66,7 @@ class WorkerRatingSummary extends StatelessWidget {
         TextButton.icon(
           onPressed: onViewReviews,
           icon: const Icon(Icons.rate_review_outlined),
-          label: const Text('View reviews'),
+          label: Text(mobileStrings(context).viewReviews),
         ),
       ],
     );
@@ -123,12 +124,12 @@ class _WorkerReviewsViewerState extends State<WorkerReviewsViewer> {
             children: [
               Expanded(
                 child: Text(
-                  'Worker reviews',
+                  mobileStrings(context).workerReviews,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton(
-                tooltip: 'Close reviews',
+                tooltip: mobileStrings(context).closeReviews,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
               ),
@@ -156,22 +157,22 @@ class _WorkerReviewsViewerState extends State<WorkerReviewsViewer> {
               onChanged: (value) {
                 if (value != null) setState(() => sort = value);
               },
-              items: const [
+              items: [
                 DropdownMenuItem(
                   value: WorkerReviewSort.newest,
-                  child: Text('Newest first'),
+                  child: Text(mobileStrings(context).newestFirst),
                 ),
                 DropdownMenuItem(
                   value: WorkerReviewSort.oldest,
-                  child: Text('Oldest first'),
+                  child: Text(mobileStrings(context).oldestFirst),
                 ),
                 DropdownMenuItem(
                   value: WorkerReviewSort.highest,
-                  child: Text('Highest rating first'),
+                  child: Text(mobileStrings(context).highestRating),
                 ),
                 DropdownMenuItem(
                   value: WorkerReviewSort.lowest,
-                  child: Text('Lowest rating first'),
+                  child: Text(mobileStrings(context).lowestRating),
                 ),
               ],
             ),
@@ -179,7 +180,7 @@ class _WorkerReviewsViewerState extends State<WorkerReviewsViewer> {
           const Divider(),
           Expanded(
             child: reviews.isEmpty
-                ? const Center(child: Text('No reviews yet'))
+                ? Center(child: Text(mobileStrings(context).noReviews))
                 : ListView.separated(
                     itemCount: reviews.length,
                     separatorBuilder: (_, __) => const Divider(height: 24),
@@ -218,7 +219,7 @@ class _WorkerReviewTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       review.reviewerName.isEmpty
-                          ? 'Employer'
+                          ? mobileStrings(context).employer
                           : review.reviewerName,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),

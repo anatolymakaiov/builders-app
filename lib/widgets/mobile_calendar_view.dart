@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import '../theme/mobile_control_sizes.dart';
 import 'mobile_numeric_time_picker.dart';
@@ -17,8 +18,9 @@ const mobileCalendarAlerts = <int, String>{
   10080: '1 week before',
 };
 
-String mobileCalendarEventTimeLabel(CalendarEvent event) {
-  if (event.allDay) return 'All day';
+String mobileCalendarEventTimeLabel(CalendarEvent event,
+    {String allDay = 'All day'}) {
+  if (event.allDay) return allDay;
   String time(DateTime value) =>
       '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
   final start = time(event.date);
@@ -53,12 +55,12 @@ Future<MobileCalendarDraft?> showMobileCalendarEditor(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
               leading: const Icon(Icons.event_outlined),
-              title: const Text('Event'),
+              title: Text(mobileStrings(context).event),
               onTap: () => Navigator.pop(context, false),
             ),
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Reminder'),
+              title: Text(mobileStrings(context).reminder),
               onTap: () => Navigator.pop(context, true),
             ),
           ]),
@@ -138,47 +140,67 @@ class _CalendarEditorState extends State<_CalendarEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final dates = MaterialLocalizations.of(context);
+    const dates = DefaultMaterialLocalizations();
+    final s = mobileStrings(context);
+    String alertLabel(int minutes) => switch (minutes) {
+          _
+              when s.localeName == 'en' &&
+                  mobileCalendarAlerts.containsKey(minutes) =>
+            mobileCalendarAlerts[minutes]!,
+          -1 => s.noAlert,
+          0 => s.atTime,
+          60 => s.oneHourBefore,
+          120 => s.twoHoursBefore,
+          1440 => s.oneDayBefore,
+          2880 => s.twoDaysBefore,
+          10080 => s.oneWeekBefore,
+          _ => s.minutesBefore(minutes),
+        };
     String label(DateTime value) =>
-        '${dates.formatMediumDate(value)}  ${dates.formatTimeOfDay(TimeOfDay.fromDateTime(value))}';
+        '${dates.formatMediumDate(value)}  ${dates.formatTimeOfDay(TimeOfDay.fromDateTime(value), alwaysUse24HourFormat: true)}';
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
             16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(widget.reminder ? 'New reminder' : 'New event',
+            Text(
+                widget.reminder
+                    ? mobileStrings(context).newReminder
+                    : mobileStrings(context).newEvent,
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             TextField(
               key: const Key('calendar-title'),
               controller: title,
               maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Title'),
+              decoration:
+                  InputDecoration(labelText: mobileStrings(context).title),
             ),
             ListTile(
-              title: const Text('Start'),
+              title: Text(mobileStrings(context).start),
               subtitle: Text(label(start)),
               trailing: const Icon(Icons.edit_calendar_outlined),
               onTap: () => _pickDateTime(true),
             ),
             if (!widget.reminder)
               ListTile(
-                title: const Text('End'),
+                title: Text(mobileStrings(context).end),
                 subtitle: Text(label(end)),
                 trailing: const Icon(Icons.edit_calendar_outlined),
                 onTap: () => _pickDateTime(false),
               ),
             DropdownButtonFormField<int>(
               initialValue: alert,
-              decoration: const InputDecoration(labelText: 'Alert'),
+              decoration:
+                  InputDecoration(labelText: mobileStrings(context).alert),
               items: [
                 if (!mobileCalendarAlerts.containsKey(alert))
                   DropdownMenuItem(
-                      value: alert, child: Text('$alert minutes before')),
+                      value: alert, child: Text(alertLabel(alert))),
                 for (final choice in mobileCalendarAlerts.entries)
                   DropdownMenuItem(
-                      value: choice.key, child: Text(choice.value)),
+                      value: choice.key, child: Text(alertLabel(choice.key))),
               ],
               onChanged: (value) => setState(() => alert = value ?? -1),
             ),
@@ -187,13 +209,13 @@ class _CalendarEditorState extends State<_CalendarEditor> {
                 controller: notes,
                 maxLines: 2,
                 maxLength: 1000,
-                decoration:
-                    const InputDecoration(labelText: 'Notes (optional)'),
+                decoration: InputDecoration(
+                    labelText: mobileStrings(context).notesOptional),
               ),
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(error!,
+                child: Text(s.calendarTitleDatesError,
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
@@ -219,7 +241,7 @@ class _CalendarEditorState extends State<_CalendarEditor> {
                         notes: notes.text.trim(),
                       ));
                 },
-                child: const Text('Save'),
+                child: Text(mobileStrings(context).save),
               ),
             ),
           ]),
@@ -279,7 +301,7 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
           return Center(
               child: TextButton(
                   onPressed: widget.onRefresh,
-                  child: const Text('Could not load calendar. Retry')));
+                  child: Text(mobileStrings(context).calendarLoadError)));
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -300,7 +322,7 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
               if (widget.leading != null) widget.leading!,
               Row(children: [
                 IconButton(
-                  tooltip: 'Previous month',
+                  tooltip: mobileStrings(context).previousMonth,
                   onPressed: () => widget.onMove(-1),
                   icon: const Icon(Icons.chevron_left, color: light),
                 ),
@@ -311,18 +333,18 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                         style: theme.textTheme.titleLarge
                             ?.copyWith(color: light))),
                 IconButton(
-                  tooltip: 'Next month',
+                  tooltip: mobileStrings(context).nextMonth,
                   onPressed: () => widget.onMove(1),
                   icon: const Icon(Icons.chevron_right, color: light),
                 ),
                 IconButton(
-                  tooltip: 'Search calendar',
+                  tooltip: mobileStrings(context).searchCalendar,
                   onPressed: () => setState(() => searching = !searching),
                   icon: const Icon(Icons.search, color: light),
                 ),
                 IconButton(
                   key: const Key('calendar-create'),
-                  tooltip: 'Create calendar entry',
+                  tooltip: mobileStrings(context).createCalendarEntry,
                   onPressed: () async {
                     final draft = await showMobileCalendarEditor(
                         context, widget.selected);
@@ -337,19 +359,19 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                 TextField(
                   autofocus: true,
                   decoration: widget.compactSearch
-                      ? const InputDecoration(
-                          hintText: 'Search event titles',
-                          prefixIcon: Icon(Icons.search),
+                      ? InputDecoration(
+                          hintText: mobileStrings(context).searchEventTitles,
+                          prefixIcon: const Icon(Icons.search),
                           isDense: true,
-                          constraints: BoxConstraints(
+                          constraints: const BoxConstraints(
                               minHeight: mobileCompactControlHeight),
-                          contentPadding: EdgeInsets.symmetric(
+                          contentPadding: const EdgeInsets.symmetric(
                               horizontal: mobileCompactControlHorizontalPadding,
                               vertical: mobileCompactControlVerticalPadding),
                         )
-                      : const InputDecoration(
-                          hintText: 'Search event titles',
-                          prefixIcon: Icon(Icons.search)),
+                      : InputDecoration(
+                          hintText: mobileStrings(context).searchEventTitles,
+                          prefixIcon: const Icon(Icons.search)),
                   onChanged: (value) => setState(() => query = value),
                 ),
               Row(children: [
@@ -432,14 +454,14 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
               const SizedBox(height: 12),
               Text(
                   searchingTitles
-                      ? 'Search results'
+                      ? mobileStrings(context).searchResults
                       : MaterialLocalizations.of(context)
                           .formatMediumDate(widget.selected),
                   style: theme.textTheme.titleMedium?.copyWith(color: light)),
               if (dayEvents.isEmpty)
-                const ListTile(
-                    title: Text('No events for this day',
-                        style: TextStyle(color: light))),
+                ListTile(
+                    title: Text(mobileStrings(context).noEventsToday,
+                        style: const TextStyle(color: light))),
               for (final event in dayEvents)
                 ListTile(
                   title: Text(event.title,
@@ -448,7 +470,8 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                       style: const TextStyle(color: light)),
                   subtitle: Text(
                       [
-                        mobileCalendarEventTimeLabel(event),
+                        mobileCalendarEventTimeLabel(event,
+                            allDay: mobileStrings(context).allDay),
                         event.type == CalendarEventType.manual
                             ? event.eventType
                             : event.typeLabel,
@@ -466,7 +489,7 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                             CalendarEventType.assignmentFinish,
                           }.contains(event.type)
                       ? IconButton(
-                          tooltip: 'Add to Calendar',
+                          tooltip: mobileStrings(context).addToCalendar,
                           icon: const Icon(Icons.event_available_outlined,
                               color: light),
                           onPressed: () => widget.onExportAssignment!(event),
@@ -504,11 +527,11 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                                 await widget.onEditManual!(event, draft);
                               }
                             },
-                            child: const Text('Edit'),
+                            child: Text(mobileStrings(context).edit),
                           ),
                         TextButton(
                             onPressed: () => Navigator.pop(context),
-                            child: const Text('Close'))
+                            child: Text(mobileStrings(context).close))
                       ],
                     ),
                   ),

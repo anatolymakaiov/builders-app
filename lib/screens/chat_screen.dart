@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -54,6 +55,27 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<_PendingChatAttachment> pendingAttachments = [];
   final Set<String> _markedRead = {};
   _ReplyDraft? replyDraft;
+  final _documentStreams =
+      <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
+  String? _messagesChatId;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _messagesStream;
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> _watchDocument(String path) =>
+      _documentStreams.putIfAbsent(
+          path, () => FirebaseFirestore.instance.doc(path).snapshots());
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _watchMessages() {
+    if (_messagesChatId != widget.chatId) {
+      _messagesChatId = widget.chatId;
+      _messagesStream = FirebaseFirestore.instance
+          .collection('chats')
+          .doc(widget.chatId)
+          .collection('messages')
+          .orderBy('createdAt', descending: true)
+          .snapshots();
+    }
+    return _messagesStream!;
+  }
 
   @override
   void initState() {
@@ -460,25 +482,25 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text("Edit message"),
+          title: Text(mobileStrings(dialogContext).editMessage),
           content: TextField(
             controller: editController,
             autofocus: true,
             minLines: 1,
             maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: "Message",
+            decoration: InputDecoration(
+              labelText: mobileStrings(dialogContext).message,
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(null),
-              child: const Text("Cancel"),
+              child: Text(mobileStrings(dialogContext).cancel),
             ),
             ElevatedButton(
               onPressed: () =>
                   Navigator.of(dialogContext).pop(editController.text),
-              child: const Text("Save"),
+              child: Text(mobileStrings(dialogContext).save),
             ),
           ],
         );
@@ -491,7 +513,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted || editedText == null) return;
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Message cannot be empty")),
+        SnackBar(content: Text(mobileStrings(context).emptyMessage)),
       );
       return;
     }
@@ -555,7 +577,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     if (copyText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Nothing to copy")),
+        SnackBar(content: Text(mobileStrings(context).nothingToCopy)),
       );
       return;
     }
@@ -563,7 +585,7 @@ class _ChatScreenState extends State<ChatScreen> {
     await Clipboard.setData(ClipboardData(text: copyText));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Copied")),
+      SnackBar(content: Text(mobileStrings(context).copied)),
     );
   }
 
@@ -670,7 +692,8 @@ class _ChatScreenState extends State<ChatScreen> {
           _ForwardRecipient(
             id: doc.id,
             name: title,
-            subtitle: subtitle.isEmpty ? "Recent chat" : subtitle,
+            subtitle:
+                subtitle.isEmpty ? mobileStrings(context).recentChat : subtitle,
             role: isTeam ? "team" : "chat",
             existingChatId: doc.id,
             icon: isTeam ? Icons.group : Icons.chat_bubble_outline,
@@ -696,6 +719,7 @@ class _ChatScreenState extends State<ChatScreen> {
     String uid,
   ) async {
     final normalizedQuery = normalizeSearch(query);
+    final strings = mobileStrings(context);
     final currentUserSnap =
         await FirebaseFirestore.instance.collection("users").doc(uid).get();
     final currentRole =
@@ -740,7 +764,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final recipient = _ForwardRecipient(
         id: doc.id,
         name: name,
-        subtitle: role == "employer" ? "Employer" : "Worker",
+        subtitle: role == "employer" ? strings.employer : strings.worker,
         role: role == "employer" ? "employer" : "worker",
         phone: "",
         avatarUrl: firstNonEmpty([
@@ -774,7 +798,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _ForwardRecipient(
           id: doc.id,
           name: name,
-          subtitle: "Team",
+          subtitle: strings.team,
           role: "team",
           avatarUrl: firstNonEmpty([
             data["avatarUrl"],
@@ -905,7 +929,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         autofocus: true,
                         onChanged: (value) => runSearch(value, setSheetState),
                         decoration: InputDecoration(
-                          hintText: "Search users, teams or chats",
+                          hintText: mobileStrings(context).searchChatTargets,
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: searchController.text.trim().isEmpty
                               ? null
@@ -1036,7 +1060,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (text.isEmpty && sourceAttachments.isEmpty && audioUrl.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Nothing to forward")),
+          SnackBar(content: Text(mobileStrings(context).nothingToForward)),
         );
         return;
       }
@@ -1101,13 +1125,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Message forwarded")),
+        SnackBar(content: Text(mobileStrings(context).messageForwarded)),
       );
     } catch (error) {
       debugPrint("FORWARD MESSAGE ERROR: $error");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not forward message")),
+        SnackBar(content: Text(mobileStrings(context).couldNotForward)),
       );
     }
   }
@@ -1135,7 +1159,7 @@ class _ChatScreenState extends State<ChatScreen> {
               if (canEdit)
                 ListTile(
                   leading: const Icon(Icons.edit),
-                  title: const Text("Edit message"),
+                  title: Text(mobileStrings(context).editMessage),
                   onTap: () async {
                     Navigator.pop(context);
                     await Future<void>.delayed(
@@ -1147,7 +1171,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ListTile(
                 leading: const Icon(Icons.reply),
-                title: const Text("Reply"),
+                title: Text(mobileStrings(context).reply),
                 onTap: () {
                   Navigator.pop(context);
                   startReply(message: message, data: data, uid: uid);
@@ -1155,7 +1179,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.copy),
-                title: const Text("Copy"),
+                title: Text(mobileStrings(context).copy),
                 onTap: () {
                   Navigator.pop(context);
                   copyMessageText(data);
@@ -1163,7 +1187,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.forward),
-                title: const Text("Forward"),
+                title: Text(mobileStrings(context).forward),
                 onTap: () {
                   Navigator.pop(context);
                   openForwardPicker({
@@ -1175,7 +1199,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.visibility_off_outlined),
-                title: const Text("Delete for me"),
+                title: Text(mobileStrings(context).deleteForMe),
                 onTap: () {
                   Navigator.pop(context);
                   deleteMessageForMe(message.id, uid);
@@ -1184,7 +1208,7 @@ class _ChatScreenState extends State<ChatScreen> {
               if (isMe)
                 ListTile(
                   leading: const Icon(Icons.delete_outline, color: Colors.red),
-                  title: const Text("Delete for everyone"),
+                  title: Text(mobileStrings(context).deleteForEveryone),
                   textColor: Colors.red,
                   onTap: () async {
                     Navigator.pop(context);
@@ -1216,9 +1240,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (chatData == null || isChatInactive(chatData)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              "Message cannot be sent. This user has deleted their profile."),
+        SnackBar(
+          content: Text(mobileStrings(context).recipientDeleted),
         ),
       );
       return;
@@ -1344,8 +1367,8 @@ class _ChatScreenState extends State<ChatScreen> {
           SnackBar(
             content: Text(
               isStorageError
-                  ? "Could not upload attachment. Please try again."
-                  : "Could not send message",
+                  ? mobileStrings(context).couldNotUploadAttachment
+                  : mobileStrings(context).couldNotSendMessage,
             ),
           ),
         );
@@ -1357,7 +1380,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Could not send message")),
+          SnackBar(content: Text(mobileStrings(context).couldNotSendMessage)),
         );
       }
     } finally {
@@ -1559,7 +1582,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!await ensureChatDataLoaded()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open chat")),
+        SnackBar(content: Text(mobileStrings(context).couldNotOpenChat)),
       );
       return;
     }
@@ -1590,7 +1613,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!await ensureChatDataLoaded()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open chat")),
+        SnackBar(content: Text(mobileStrings(context).couldNotOpenChat)),
       );
       return;
     }
@@ -1599,7 +1622,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!file.existsSync()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not read selected file")),
+        SnackBar(content: Text(mobileStrings(context).couldNotReadFile)),
       );
       return;
     }
@@ -1667,7 +1690,7 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint("PICK IMAGE ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not select photo")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSelectPhoto)),
       );
       return;
     }
@@ -1703,7 +1726,7 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint("PICK VIDEO ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not select video")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSelectVideo)),
       );
       return;
     }
@@ -1743,7 +1766,7 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint("PICK FILE ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not select file")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSelectFile)),
       );
       return;
     }
@@ -1782,7 +1805,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!await ensureChatDataLoaded()) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Could not open chat")),
+          SnackBar(content: Text(mobileStrings(context).couldNotOpenChat)),
         );
         return;
       }
@@ -1791,7 +1814,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!hasPermission) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Microphone permission is required")),
+          SnackBar(content: Text(mobileStrings(context).microphoneRequired)),
         );
         return;
       }
@@ -1814,7 +1837,7 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint("START RECORDING ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not start recording")),
+        SnackBar(content: Text(mobileStrings(context).couldNotStartRecording)),
       );
     }
   }
@@ -1843,7 +1866,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!file.existsSync()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not read voice recording")),
+        SnackBar(content: Text(mobileStrings(context).couldNotReadRecording)),
       );
       return;
     }
@@ -1887,7 +1910,7 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint("SEND AUDIO ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not send voice message")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSendVoice)),
       );
     } finally {
       if (mounted) setState(() => isUploadingMedia = false);
@@ -1905,7 +1928,7 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text("Photos"),
+                title: Text(mobileStrings(context).photos),
                 onTap: () {
                   Navigator.pop(context);
                   sendImage();
@@ -1913,7 +1936,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.videocam),
-                title: const Text("Videos"),
+                title: Text(mobileStrings(context).videos),
                 onTap: () {
                   Navigator.pop(context);
                   sendVideo();
@@ -1921,7 +1944,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.attach_file),
-                title: const Text("Files"),
+                title: Text(mobileStrings(context).files),
                 onTap: () {
                   Navigator.pop(context);
                   sendFiles();
@@ -2188,7 +2211,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           IconButton(
-            tooltip: "Cancel reply",
+            tooltip: mobileStrings(context).cancelReply,
             icon: const Icon(Icons.close),
             onPressed: () => setState(() => replyDraft = null),
           ),
@@ -2245,16 +2268,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget buildForwardedLabel(Map<String, dynamic> data) {
     if (data["forwarded"] != true) return const SizedBox.shrink();
-    return const Padding(
-      padding: EdgeInsets.only(bottom: 6),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.forward, size: 14, color: AppColors.muted),
-          SizedBox(width: 4),
+          const Icon(Icons.forward, size: 14, color: AppColors.muted),
+          const SizedBox(width: 4),
           Text(
-            "Forwarded",
-            style: TextStyle(
+            mobileStrings(context).forwarded,
+            style: const TextStyle(
               fontSize: 12,
               color: AppColors.muted,
               fontWeight: FontWeight.w700,
@@ -2271,8 +2294,8 @@ class _ChatScreenState extends State<ChatScreen> {
         .difference(DateTime(date.year, date.month, date.day))
         .inDays;
 
-    if (diff == 0) return "Today";
-    if (diff == 1) return "Yesterday";
+    if (diff == 0) return mobileStrings(context).today;
+    if (diff == 1) return mobileStrings(context).yesterday;
 
     return "${date.day}.${date.month}.${date.year}";
   }
@@ -2326,7 +2349,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not start phone call")),
+        SnackBar(content: Text(mobileStrings(context).couldNotCall)),
       );
     }
   }
@@ -2339,7 +2362,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (phones.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("No phone number available")),
+        SnackBar(content: Text(mobileStrings(context).noPhone)),
       );
       return;
     }
@@ -2385,23 +2408,23 @@ class _ChatScreenState extends State<ChatScreen> {
         final thread = snapshot.data;
         if (thread == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text("Chat")),
+            appBar: AppBar(title: Text(mobileStrings(context).chat)),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      "Could not load this chat.",
+                    Text(
+                      mobileStrings(context).chatLoadError,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: () => setState(() {}),
                       icon: const Icon(Icons.refresh),
-                      label: const Text("Try again"),
+                      label: Text(mobileStrings(context).tryAgain),
                     ),
                   ],
                 ),
@@ -2475,9 +2498,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     Text(name),
                     Text(
                       isTyping
-                          ? "typing..."
+                          ? mobileStrings(context).typing
                           : isOnline
-                              ? "Online"
+                              ? mobileStrings(context).online
                               : formatLastSeen(lastSeen),
                       style: const TextStyle(fontSize: 12),
                     ),
@@ -2487,12 +2510,12 @@ class _ChatScreenState extends State<ChatScreen> {
               actions: [
                 if (!isInternalTeamChat)
                   IconButton(
-                    tooltip: "Call",
+                    tooltip: mobileStrings(context).call,
                     icon: const Icon(Icons.call),
                     onPressed: () => showCallOptions(context, userData),
                   ),
                 IconButton(
-                  tooltip: "Report chat",
+                  tooltip: mobileStrings(context).reportChat,
                   icon: const Icon(Icons.flag_outlined),
                   onPressed: () => ReportService.showReportDialog(
                     context,
@@ -2510,7 +2533,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   Expanded(
                     child: messages.isEmpty
-                        ? const Center(child: Text("No messages yet."))
+                        ? Center(child: Text(mobileStrings(context).noMessages))
                         : ListView.builder(
                             controller: scrollController,
                             reverse: true,
@@ -2598,9 +2621,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                             if (!deletedForEveryone)
                                               buildReplyQuote(data),
                                             if (deletedForEveryone)
-                                              const Text(
-                                                "Message deleted",
-                                                style: TextStyle(
+                                              Text(
+                                                mobileStrings(context)
+                                                    .messageDeleted,
+                                                style: const TextStyle(
                                                   fontStyle: FontStyle.italic,
                                                   color: Colors.grey,
                                                 ),
@@ -2678,9 +2702,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 if (isEdited) ...[
-                                                  const Text(
-                                                    "edited",
-                                                    style: TextStyle(
+                                                  Text(
+                                                    mobileStrings(context)
+                                                        .edited,
+                                                    style: const TextStyle(
                                                       fontSize: 10,
                                                       color: Colors.grey,
                                                     ),
@@ -2715,11 +2740,11 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                   ),
                   if (isTyping)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, bottom: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 6),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: Text("typing..."),
+                        child: Text(mobileStrings(context).typing),
                       ),
                     ),
                   if (inactive)
@@ -2781,11 +2806,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                   textInputAction: TextInputAction.newline,
                                   minLines: 1,
                                   maxLines: 6,
-                                  decoration: const InputDecoration(
-                                    hintText: "Type a message",
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        mobileStrings(context).typeMessage,
                                     filled: true,
                                     fillColor: Colors.white,
-                                    contentPadding: EdgeInsets.symmetric(
+                                    contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16,
                                       vertical: 12,
                                     ),
@@ -2831,7 +2857,8 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      return const Scaffold(body: Center(child: Text("Not logged in")));
+      return Scaffold(
+          body: Center(child: Text(mobileStrings(context).notLoggedIn)));
     }
 
     final uid = user.uid;
@@ -2841,10 +2868,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection("chats")
-          .doc(widget.chatId)
-          .snapshots(),
+      stream: _watchDocument('chats/${widget.chatId}'),
       builder: (context, chatSnapshot) {
         if (!chatSnapshot.hasData || !chatSnapshot.data!.exists) {
           return const Scaffold(
@@ -2871,10 +2895,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final jobId = chatData["jobId"]?.toString();
 
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection(profileCollection)
-              .doc(otherProfileId)
-              .snapshots(),
+          stream: _watchDocument('$profileCollection/$otherProfileId'),
           builder: (context, userSnapshot) {
             final userData = userSnapshot.data?.data() as Map<String, dynamic>?;
 
@@ -2894,10 +2915,7 @@ class _ChatScreenState extends State<ChatScreen> {
             return StreamBuilder<DocumentSnapshot>(
               stream: jobId == null || jobId.isEmpty
                   ? null
-                  : FirebaseFirestore.instance
-                      .collection("jobs")
-                      .doc(jobId)
-                      .snapshots(),
+                  : _watchDocument('jobs/$jobId'),
               builder: (context, jobSnapshot) {
                 final jobData =
                     jobSnapshot.data?.data() as Map<String, dynamic>?;
@@ -2936,9 +2954,9 @@ class _ChatScreenState extends State<ChatScreen> {
                             Text(name),
                             Text(
                               isTyping
-                                  ? "typing..."
+                                  ? mobileStrings(context).typing
                                   : isOnline
-                                      ? "Online"
+                                      ? mobileStrings(context).online
                                       : formatLastSeen(lastSeen),
                               style: const TextStyle(fontSize: 12),
                             ),
@@ -2948,12 +2966,12 @@ class _ChatScreenState extends State<ChatScreen> {
                       actions: [
                         if (!isInternalTeamChat)
                           IconButton(
-                            tooltip: "Call",
+                            tooltip: mobileStrings(context).call,
                             icon: const Icon(Icons.call),
                             onPressed: () => showCallOptions(context, userData),
                           ),
                         IconButton(
-                          tooltip: "Report chat",
+                          tooltip: mobileStrings(context).reportChat,
                           icon: const Icon(Icons.flag_outlined),
                           onPressed: () => ReportService.showReportDialog(
                             context,
@@ -2972,12 +2990,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         children: [
                           Expanded(
                             child: StreamBuilder<QuerySnapshot>(
-                              stream: FirebaseFirestore.instance
-                                  .collection("chats")
-                                  .doc(widget.chatId)
-                                  .collection("messages")
-                                  .orderBy("createdAt", descending: true)
-                                  .snapshots(),
+                              stream: _watchMessages(),
                               builder: (context, snapshot) {
                                 if (!snapshot.hasData) {
                                   return const Center(
@@ -3089,9 +3102,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                                   if (!deletedForEveryone)
                                                     buildReplyQuote(data),
                                                   if (deletedForEveryone)
-                                                    const Text(
-                                                      "Message deleted",
-                                                      style: TextStyle(
+                                                    Text(
+                                                      mobileStrings(context)
+                                                          .messageDeleted,
+                                                      style: const TextStyle(
                                                         fontStyle:
                                                             FontStyle.italic,
                                                         color: Colors.grey,
@@ -3179,9 +3193,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                                         MainAxisSize.min,
                                                     children: [
                                                       if (isEdited) ...[
-                                                        const Text(
-                                                          "edited",
-                                                          style: TextStyle(
+                                                        Text(
+                                                          mobileStrings(context)
+                                                              .edited,
+                                                          style:
+                                                              const TextStyle(
                                                             fontSize: 10,
                                                             color: Colors.grey,
                                                           ),
@@ -3217,11 +3233,12 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           ),
                           if (isTyping)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 12, bottom: 6),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(left: 12, bottom: 6),
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: Text("typing..."),
+                                child: Text(mobileStrings(context).typing),
                               ),
                             ),
                           if (inactive)
@@ -3287,12 +3304,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                               TextInputAction.newline,
                                           minLines: 1,
                                           maxLines: 6,
-                                          decoration: const InputDecoration(
-                                            hintText: "Type a message",
+                                          decoration: InputDecoration(
+                                            hintText: mobileStrings(context)
+                                                .typeMessage,
                                             filled: true,
                                             fillColor: Colors.white,
                                             contentPadding:
-                                                EdgeInsets.symmetric(
+                                                const EdgeInsets.symmetric(
                                               horizontal: 16,
                                               vertical: 12,
                                             ),
@@ -3509,7 +3527,7 @@ class _AudioMessageBubbleState extends State<AudioMessageBubble> {
         children: [
           Icon(isPlaying ? Icons.pause_circle : Icons.play_circle, size: 28),
           const SizedBox(width: 8),
-          const Text("Voice message"),
+          Text(mobileStrings(context).voiceMessage),
         ],
       ),
     );

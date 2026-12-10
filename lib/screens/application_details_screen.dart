@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -74,7 +76,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     final jobId = source["jobId"]?.toString().trim();
     if (jobId == null || jobId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This vacancy is no longer available")),
+        SnackBar(content: Text(mobileStrings(context).vacancyUnavailable)),
       );
       return;
     }
@@ -86,7 +88,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     final jobData = jobDoc.data();
     if (!jobDoc.exists || jobData == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This vacancy is no longer available")),
+        SnackBar(content: Text(mobileStrings(context).vacancyUnavailable)),
       );
       return;
     }
@@ -130,7 +132,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       if (context.mounted && status == "offer_rejected") {
         StroykaActionFeedback.showSuccess(
           context,
-          semanticLabel: "Offer rejected",
+          semanticLabel: mobileStrings(context).offerRejected,
         );
       }
     } catch (e) {
@@ -139,9 +141,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       StroykaActionFeedback.showError(
         context,
         message: status == "offer_rejected"
-            ? "Could not reject offer"
-            : "Could not update application",
-        semanticLabel: "Could not update application",
+            ? mobileStrings(context).couldNotRejectOffer
+            : mobileStrings(context).couldNotUpdateApplication,
+        semanticLabel: mobileStrings(context).couldNotUpdateApplication,
       );
     }
   }
@@ -215,15 +217,15 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       if (!context.mounted) return;
       StroykaActionFeedback.showSuccess(
         context,
-        semanticLabel: "Offer accepted",
+        semanticLabel: mobileStrings(context).offerAccepted,
       );
     } catch (e) {
       debugPrint("ACCEPT OFFER ERROR: $e");
       if (!context.mounted) return;
       StroykaActionFeedback.showError(
         context,
-        message: "Could not accept offer",
-        semanticLabel: "Could not accept offer",
+        message: mobileStrings(context).couldNotAcceptOffer,
+        semanticLabel: mobileStrings(context).couldNotAcceptOffer,
       );
     }
   }
@@ -268,8 +270,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       SnackBar(
         content: Text(
           added
-              ? "Offer added to calendar"
-              : "Enter the start date in a calendar-readable format",
+              ? mobileStrings(context).offerCalendarAdded
+              : mobileStrings(context).calendarReadableDate,
         ),
       ),
     );
@@ -284,7 +286,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Application withdrawn")),
+        SnackBar(content: Text(mobileStrings(context).applicationWithdrawn)),
       );
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const JobListScreen()),
@@ -294,7 +296,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       debugPrint("WITHDRAW APPLICATION DETAILS ERROR: $e");
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not withdraw application")),
+        SnackBar(
+            content: Text(mobileStrings(context).couldNotWithdrawApplication)),
       );
     }
   }
@@ -380,8 +383,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       if (isInactive) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Some selected workers are no longer active."),
+            SnackBar(
+              content: Text(mobileStrings(context).workersInactive),
             ),
           );
         }
@@ -409,7 +412,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     final selectedIds = selectedMembers.toList();
     if (selectedIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please select workers first.")),
+        SnackBar(content: Text(mobileStrings(context).selectWorkers)),
       );
       return;
     }
@@ -428,12 +431,20 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
 
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
     final rows = mobileOfferSnapshotRows(offer);
-    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    if (rows.isEmpty) return [Text(mobileStrings(context).noOfferDetails)];
     return [
       for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("${row.key}: ${row.value}"),
+          child: Text(mobileStrings(context).labelValue(
+            mobileOfferLabel(context, row.key),
+            row.key == 'Work format' &&
+                    mobileStrings(context).localeName != 'en' &&
+                    const {'hourly', 'price', 'negotiable'}
+                        .contains(offer['jobType'])
+                ? mobileWorkFormat(context, offer['jobType'] as String)
+                : row.value,
+          )),
         ),
     ];
   }
@@ -467,9 +478,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Phone",
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            mobileStrings(context).phone,
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Align(
@@ -529,9 +540,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "References",
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            mobileStrings(context).references,
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           ...references.map((reference) {
@@ -642,44 +653,44 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
       stream: portfolioUrlsStream(userId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              LinearProgressIndicator(),
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
             ],
           );
         }
 
         if (snapshot.hasError) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              Text("Could not load portfolio"),
+              const SizedBox(height: 10),
+              Text(mobileStrings(context).couldNotLoadPortfolio),
             ],
           );
         }
 
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              Text("No portfolio yet"),
+              const SizedBox(height: 10),
+              Text(mobileStrings(context).noPortfolio),
             ],
           );
         }
@@ -687,9 +698,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Work gallery",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).workGallery,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             AppPhotoGridGallery(imageUrls: items),
@@ -712,7 +723,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
         }
         final teams = snapshot.data!.docs;
         if (teams.isEmpty) {
-          return const Center(child: Text("No teams found"));
+          return Center(child: Text(mobileStrings(context).noTeamsFound));
         }
 
         return ListView.separated(
@@ -813,9 +824,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "Team description",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Text(
+                      mobileStrings(context).teamDescription,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 6),
                     Text(description.toString()),
@@ -835,10 +846,10 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        "Team members",
-                        style: TextStyle(
+                        mobileStrings(context).teamMembers,
+                        style: const TextStyle(
                           color: AppColors.ink,
                           fontWeight: FontWeight.w900,
                         ),
@@ -858,7 +869,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                 }
                               });
                             },
-                      child: Text(allSelected ? "Deselect All" : "Select All"),
+                      child: Text(allSelected
+                          ? mobileStrings(context).deselectAll
+                          : mobileStrings(context).selectAll),
                     ),
                   ],
                 ),
@@ -960,7 +973,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     if (teamId == null || teamId.isEmpty) {
       final sourcePhotos = _teamPhotoUrls(source);
       if (sourcePhotos.isEmpty) {
-        return const Center(child: Text("No team photos yet"));
+        return Center(child: Text(mobileStrings(context).noTeamPhotos));
       }
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
@@ -1001,7 +1014,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
               ...portfolioPhotos,
             }.toList();
             if (photos.isEmpty) {
-              return const Center(child: Text("No team photos yet"));
+              return Center(child: Text(mobileStrings(context).noTeamPhotos));
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
@@ -1085,7 +1098,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
     return StroykaBackground(
       asset: AppAssets.backgroundHighriseSunset,
       child: Scaffold(
-        appBar: AppBar(title: const Text("Application")),
+        appBar: AppBar(title: Text(mobileStrings(context).application)),
         body: StroykaScreenBody(
           child: StreamBuilder<DocumentSnapshot>(
             stream: FirebaseFirestore.instance
@@ -1099,7 +1112,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
 
               if (!applicationSnapshot.data!.exists ||
                   applicationSnapshot.data!.data() == null) {
-                return const Center(child: Text("Application not found"));
+                return Center(
+                    child: Text(mobileStrings(context).applicationNotFound));
               }
 
               final liveData =
@@ -1181,7 +1195,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     color = AppColors.greenDark;
                 }
 
-                final label = ApplicationStatusUtils.getStatusDisplayLabel(
+                final label = mobileApplicationStatus(
+                  context,
                   status,
                   forEmployer ? "employer" : "worker",
                 );
@@ -1243,13 +1258,13 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                     (
                       danger: false,
                       icon: Icons.replay_outlined,
-                      label: "Reopen Application",
+                      label: mobileStrings(context).reopenApplication,
                       run: reopenRejectedApplication,
                     ),
                   ];
@@ -1260,19 +1275,19 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.forum_outlined,
-                      label: "Message / Negotiation",
+                      label: mobileStrings(context).messageNegotiation,
                       run: startNegotiationAndOpenChat,
                     ),
                     (
                       danger: false,
                       icon: Icons.local_offer_outlined,
-                      label: "Make Offer",
+                      label: mobileStrings(context).makeOfferVariant,
                       run: () => makeOfferForApplication(context, liveData),
                     ),
                     (
                       danger: true,
                       icon: Icons.close,
-                      label: "Reject",
+                      label: mobileStrings(context).reject,
                       run: () => setEmployerStatus("rejected"),
                     ),
                   ];
@@ -1283,19 +1298,19 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                     (
                       danger: false,
                       icon: Icons.local_offer_outlined,
-                      label: "Make Offer",
+                      label: mobileStrings(context).makeOfferVariant,
                       run: () => makeOfferForApplication(context, liveData),
                     ),
                     (
                       danger: true,
                       icon: Icons.close,
-                      label: "Reject",
+                      label: mobileStrings(context).reject,
                       run: () => setEmployerStatus("rejected"),
                     ),
                   ];
@@ -1306,13 +1321,13 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                     (
                       danger: true,
                       icon: Icons.undo,
-                      label: "Withdraw Offer",
+                      label: mobileStrings(context).withdrawOffer,
                       run: () => setEmployerStatus("offer_withdrawn"),
                     ),
                   ];
@@ -1323,13 +1338,13 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                     (
                       danger: false,
                       icon: Icons.calendar_month_outlined,
-                      label: "Add to Calendar",
+                      label: mobileStrings(context).addToCalendar,
                       run: () => addEmployerOfferToCalendar(context, liveData),
                     ),
                   ];
@@ -1367,7 +1382,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.undo,
-                      label: "Withdraw Application",
+                      label: mobileStrings(context).withdrawApplicationVariant,
                       run: () => withdrawWorkerApplication(context),
                     ),
                   ];
@@ -1378,7 +1393,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                   ];
@@ -1390,7 +1405,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                       (
                         danger: false,
                         icon: Icons.chat_bubble_outline,
-                        label: "Message",
+                        label: mobileStrings(context).message,
                         run: () => openChat(context, liveData),
                       ),
                     ];
@@ -1400,7 +1415,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.check_circle_outline,
-                      label: "Accept Offer",
+                      label: mobileStrings(context).acceptOfferVariant,
                       run: () => acceptOfferFromWorker(
                             context,
                             liveData,
@@ -1409,7 +1424,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: true,
                       icon: Icons.cancel_outlined,
-                      label: "Reject Offer",
+                      label: mobileStrings(context).rejectOfferVariant,
                       run: () => updateWorkerActionStatus(
                             context: context,
                             status: "offer_rejected",
@@ -1429,7 +1444,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     (
                       danger: false,
                       icon: Icons.chat_bubble_outline,
-                      label: "Message",
+                      label: mobileStrings(context).message,
                       run: () => openChat(context, liveData),
                     ),
                   ];
@@ -1447,10 +1462,10 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     statusBadge(forEmployer: forEmployer),
                     const Spacer(),
                     if (actions.isEmpty)
-                      const IconButton(
-                        tooltip: "No actions available",
+                      IconButton(
+                        tooltip: mobileStrings(context).noActionsAvailable,
                         onPressed: null,
-                        icon: Icon(Icons.more_vert),
+                        icon: const Icon(Icons.more_vert),
                         color: AppColors.ink,
                       )
                     else
@@ -1470,7 +1485,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                           ],
                         ),
                         child: StroykaPopupMenuButton<int>(
-                          tooltip: "Actions",
+                          tooltip: mobileStrings(context).actions,
                           actions: [
                             for (var i = 0; i < actions.length; i++)
                               StroykaMenuAction<int>(
@@ -1507,14 +1522,14 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                         horizontal: 14,
                         vertical: 14,
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.work_outline, size: 18),
-                          SizedBox(width: 8),
+                          const Icon(Icons.work_outline, size: 18),
+                          const SizedBox(width: 8),
                           Text(
-                            "View Vacancy",
-                            style: TextStyle(fontWeight: FontWeight.w900),
+                            mobileStrings(context).viewVacancyVariant,
+                            style: const TextStyle(fontWeight: FontWeight.w900),
                           ),
                         ],
                       ),
@@ -1572,7 +1587,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     leftBottomAction: isEmployerViewer && phone != null
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.phone,
-                            tooltip: "Call worker",
+                            tooltip: mobileStrings(context).callWorker,
                             onPressed: () =>
                                 ProfileCommunicationService.callPhone(
                               context,
@@ -1584,7 +1599,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                     rightBottomAction: isEmployerViewer && workerId != null
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,
-                            tooltip: "Message worker",
+                            tooltip: mobileStrings(context).messageWorker,
                             onPressed: () => ProfileCommunicationService
                                 .openDirectProfileChat(
                               context: context,
@@ -1632,7 +1647,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                       ]);
                       return StroykaProfileHeader(
                         margin: EdgeInsets.zero,
-                        title: teamName.isEmpty ? "Team" : teamName,
+                        title: teamName.isEmpty
+                            ? mobileStrings(context).team
+                            : teamName,
                         subtitle: "${memberIds.length} members",
                         avatarUrl: avatar,
                         headerImageUrl: headerImage,
@@ -1642,7 +1659,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                         leftBottomAction: isEmployerViewer
                             ? ProfileCommunicationService.circleAction(
                                 icon: Icons.phone,
-                                tooltip: "Call team",
+                                tooltip: mobileStrings(context).callTeam,
                                 onPressed: () async {
                                   final phone =
                                       await ProfileCommunicationService
@@ -1661,7 +1678,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                         rightBottomAction: isEmployerViewer && teamId.isNotEmpty
                             ? ProfileCommunicationService.circleAction(
                                 icon: Icons.chat_bubble_outline,
-                                tooltip: "Message team",
+                                tooltip: mobileStrings(context).messageTeam,
                                 onPressed: () => ProfileCommunicationService
                                     .openTeamProfileChat(
                                   context: context,
@@ -1689,9 +1706,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                           children: [
                             headerControls(forEmployer: true),
                             const SizedBox(height: 16),
-                            const Text(
-                              "Offer details",
-                              style: TextStyle(
+                            Text(
+                              mobileStrings(context).offerDetails,
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -1705,23 +1722,24 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                 onPressed: () => addEmployerOfferToCalendar(
                                     context, liveData),
                                 icon: const Icon(Icons.calendar_month_outlined),
-                                label: const Text("Add to Calendar"),
+                                label:
+                                    Text(mobileStrings(context).addToCalendar),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
-                                "Offer accepted.",
-                                style: TextStyle(
+                              Text(
+                                mobileStrings(context).offerAcceptedVariant,
+                                style: const TextStyle(
                                   color: AppColors.success,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
                             if (status == "offer_rejected")
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
                                 child: Text(
-                                  "Offer rejected.",
-                                  style: TextStyle(
+                                  mobileStrings(context).offerRejectedVariant,
+                                  style: const TextStyle(
                                     color: AppColors.danger,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -1828,8 +1846,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                         merged["createdBy"],
                       ]);
                       if (leaderId.isEmpty) {
-                        return const Center(
-                          child: Text("No team contact available"),
+                        return Center(
+                          child: Text(mobileStrings(context).noTeamContact),
                         );
                       }
 
@@ -1849,8 +1867,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                               leader["accountDeleted"] == true ||
                               leader["active"] == false ||
                               leaderStatus == "deleted") {
-                            return const Center(
-                              child: Text("No team contact available"),
+                            return Center(
+                              child: Text(mobileStrings(context).noTeamContact),
                             );
                           }
                           final phone = firstText([
@@ -1873,9 +1891,9 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      "Team leader contact",
-                                      style: TextStyle(
+                                    Text(
+                                      mobileStrings(context).teamLeaderContact,
+                                      style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -1898,8 +1916,8 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                     ],
                                     if (phone.isEmpty && email.isEmpty) ...[
                                       const SizedBox(height: 10),
-                                      const Text(
-                                          "No contact details available"),
+                                      Text(mobileStrings(context)
+                                          .noContactDetails),
                                     ],
                                   ],
                                 ),
@@ -1936,11 +1954,13 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
 
                 if (isEmployerViewer) {
                   final labels = <String>[
-                    if (hasOfferDetails) "Offer",
-                    "Info",
-                    "Contacts",
-                    "Photos",
-                    isTeam ? "Members" : "Teams",
+                    if (hasOfferDetails) mobileStrings(context).offer,
+                    mobileStrings(context).info,
+                    mobileStrings(context).contacts,
+                    mobileStrings(context).photos,
+                    isTeam
+                        ? mobileStrings(context).teamMembers
+                        : mobileStrings(context).teams,
                   ];
                   final pages = <Widget>[
                     if (hasOfferDetails) offerTab(),

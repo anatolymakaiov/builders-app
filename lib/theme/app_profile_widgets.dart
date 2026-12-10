@@ -40,6 +40,7 @@ class StroykaProfileHeader extends StatelessWidget {
   final String? headerImageUrl;
   final IconData fallbackIcon;
   final Widget? headerControls;
+  final Widget? leadingHeaderAction;
   final Widget? leftBottomAction;
   final Widget? rightBottomAction;
   final EdgeInsetsGeometry margin;
@@ -53,6 +54,7 @@ class StroykaProfileHeader extends StatelessWidget {
     this.headerImageUrl,
     required this.fallbackIcon,
     this.headerControls,
+    this.leadingHeaderAction,
     this.leftBottomAction,
     this.rightBottomAction,
     this.margin = const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -129,6 +131,9 @@ class StroykaProfileHeader extends StatelessWidget {
                           top: 0,
                           child: headerControls!,
                         ),
+                      if (leadingHeaderAction != null)
+                        Positioned(
+                            left: 0, top: 0, child: leadingHeaderAction!),
                       Center(
                         child: Padding(
                           padding: EdgeInsets.only(top: hasControls ? 8 : 0),

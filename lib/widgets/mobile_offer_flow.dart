@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -61,7 +62,8 @@ Future<void> showMobileOfferReview(
       debugPrint('OFFER NOTIFICATION ERROR: $error');
     }
     if (context.mounted) {
-      StroykaActionFeedback.showSuccess(context, semanticLabel: 'Offer sent');
+      StroykaActionFeedback.showSuccess(context,
+          semanticLabel: mobileStrings(context).offerSent);
     }
   } catch (error) {
     debugPrint('MAKE OFFER ERROR: $error');
@@ -70,8 +72,8 @@ Future<void> showMobileOfferReview(
         context,
         message: error is MobileOfferException
             ? error.message
-            : 'Could not send offer',
-        semanticLabel: 'Could not send offer',
+            : mobileStrings(context).couldNotSendOffer,
+        semanticLabel: mobileStrings(context).couldNotSendOffer,
       );
     }
   } finally {

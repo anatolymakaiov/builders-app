@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../models/job.dart';
@@ -359,11 +360,11 @@ class _SmartRolePickerFieldState extends State<SmartRolePickerField> {
                 ),
         ),
         if (showNoResults)
-          const Padding(
-            padding: EdgeInsets.only(top: 6, left: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
-              "Check spelling or try another trade",
-              style: TextStyle(
+              mobileStrings(context).checkTradeSpelling,
+              style: const TextStyle(
                 color: AppColors.muted,
                 fontWeight: FontWeight.w700,
               ),
@@ -498,9 +499,9 @@ class _SmartSearchModalState extends State<_SmartSearchModal> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Enter position or company you want to find",
-                  style: TextStyle(
+                Text(
+                  mobileStrings(context).enterRoleCompany,
+                  style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -527,7 +528,7 @@ class _SmartSearchModalState extends State<_SmartSearchModal> {
                           controller: controller,
                           autofocus: true,
                           decoration: AppInputFields.decoration(
-                            hint: "Search role or company",
+                            hint: mobileStrings(context).searchRoleCompany,
                             icon: Icons.search,
                           ).copyWith(
                             suffixIcon: widget.showFilterButton
@@ -566,11 +567,11 @@ class _SmartSearchModalState extends State<_SmartSearchModal> {
                                 ),
                         ),
                         if (noResults)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8, left: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, left: 4),
                             child: Text(
-                              "Check spelling or try another trade",
-                              style: TextStyle(
+                              mobileStrings(context).checkTradeSpelling,
+                              style: const TextStyle(
                                 color: AppColors.muted,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -673,10 +674,10 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    "Filters",
-                    style: TextStyle(
+                    mobileStrings(context).filters,
+                    style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
@@ -686,13 +687,13 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
                 TextButton.icon(
                   onPressed: _resetFilters,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text("Reset"),
+                  label: Text(mobileStrings(context).reset),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             _FilterSection(
-              title: "Cities",
+              title: mobileStrings(context).cities,
               child: TextField(
                 controller: cityController,
                 decoration: AppInputFields.decoration(
@@ -705,7 +706,7 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
               ),
             ),
             _FilterSection(
-              title: "Distance from city",
+              title: mobileStrings(context).distanceFromCity,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -713,8 +714,8 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
                   const SizedBox(height: 4),
                   Text(
                     filters.city.trim().isEmpty
-                        ? "Enter a city first to use distance."
-                        : "Radius from each selected city",
+                        ? mobileStrings(context).enterCityForDistance
+                        : mobileStrings(context).cityRadius,
                     style: const TextStyle(
                       color: AppColors.muted,
                       fontSize: 12,
@@ -736,7 +737,7 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
               ),
             ),
             _FilterSection(
-              title: 'Available from',
+              title: mobileStrings(context).availableFrom,
               child: Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -754,13 +755,13 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
                     },
                     icon: const Icon(Icons.calendar_today_outlined),
                     label: Text(filters.availableFrom == null
-                        ? 'Any start date'
+                        ? mobileStrings(context).anyStartDate
                         : '${filters.availableFrom!.day}/${filters.availableFrom!.month}/${filters.availableFrom!.year}'),
                   ),
                 ),
                 if (filters.availableFrom != null)
                   IconButton(
-                    tooltip: 'Clear available-from date',
+                    tooltip: mobileStrings(context).clearAvailabilityDate,
                     onPressed: () => setState(() =>
                         filters = filters.copyWith(clearAvailableFrom: true)),
                     icon: const Icon(Icons.close),
@@ -768,11 +769,11 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
               ]),
             ),
             _FilterSection(
-              title: "Salary / Pay",
+              title: mobileStrings(context).salaryPay,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Select pay range per hour"),
+                  Text(mobileStrings(context).payRange),
                   const SizedBox(height: 8),
                   SizedBox(
                     height: 70,
@@ -805,7 +806,7 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
               ),
             ),
             _FilterSection(
-              title: "Employment Type",
+              title: mobileStrings(context).employmentType,
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -965,7 +966,7 @@ class JobScopeToggle extends StatelessWidget {
       children: [
         Expanded(
           child: _JobScopeButton(
-            label: "All jobs",
+            label: mobileStrings(context).allJobs,
             selected: !showOnlyMyJobs,
             onTap: () => onChanged(false),
           ),
@@ -973,7 +974,7 @@ class JobScopeToggle extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: _JobScopeButton(
-            label: "My jobs",
+            label: mobileStrings(context).myJobs,
             selected: showOnlyMyJobs,
             onTap: () => onChanged(true),
           ),
@@ -1034,7 +1035,7 @@ class _FilterIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: "Filters",
+      tooltip: mobileStrings(context).filters,
       onPressed: onPressed,
       icon: Badge(
         isLabelVisible: count > 0,

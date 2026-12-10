@@ -1,4 +1,8 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:flutter/material.dart';
+import '../l10n/mobile_locale.dart';
+import '../widgets/mobile_language_menu.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -249,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
         : validateRegistrationStep(step);
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
+        SnackBar(content: Text(mobileRegistrationValidation(context, error))),
       );
       return;
     }
@@ -387,8 +391,8 @@ class _LoginScreenState extends State<LoginScreen> {
       restoringDraft = false;
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not restore registration. Please try again.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).restoreRegError),
         ));
       }
     } finally {
@@ -424,7 +428,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter email and password")),
+        SnackBar(content: Text(mobileStrings(context).enterEmailPassword)),
       );
       return null;
     }
@@ -480,7 +484,7 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text("Biometric login is not set up."),
+          title: Text(mobileStrings(dialogContext).biometricNotSetUp),
           content: Text(message),
           actions: [
             TextButton(
@@ -488,14 +492,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 Navigator.pop(dialogContext);
                 returnToAuthenticationMethods();
               },
-              child: const Text("Back"),
+              child: Text(mobileStrings(dialogContext).back),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
                 openPasswordLogin();
               },
-              child: const Text("Use Login"),
+              child: Text(mobileStrings(dialogContext).useLogin),
             ),
           ],
         );
@@ -547,10 +551,9 @@ class _LoginScreenState extends State<LoginScreen> {
         await showBiometricFailureDialog(result);
       } catch (_) {
         if (!mounted) return;
-        await showBiometricFailureDialog(const BiometricLoginResult(
+        await showBiometricFailureDialog(BiometricLoginResult(
           success: false,
-          message:
-              'Could not restore your secure session. Sign in with email and password.',
+          message: mobileStrings(context).restoreSessionError,
         ));
       } finally {
         if (mounted) setState(() => loading = false);
@@ -593,9 +596,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-      await showBiometricFailureDialog(const BiometricLoginResult(
+      await showBiometricFailureDialog(BiometricLoginResult(
         success: false,
-        message: 'Biometric sign-in could not be completed. Try your password.',
+        message: mobileStrings(context).biometricUsePassword,
       ));
     } finally {
       if (mounted) setState(() => loading = false);
@@ -608,17 +611,16 @@ class _LoginScreenState extends State<LoginScreen> {
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Text("Leave registration?"),
-            content: const Text('Unfinished registration data will be lost. '
-                'You can use the same sign-in identity to register again.'),
+            title: Text(mobileStrings(dialogContext).leaveRegistration),
+            content: Text(mobileStrings(dialogContext).discardWarnReuse),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text("Stay"),
+                child: Text(mobileStrings(dialogContext).stay),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text("Discard registration"),
+                child: Text(mobileStrings(dialogContext).discardRegistration),
               ),
             ],
           );
@@ -638,8 +640,9 @@ class _LoginScreenState extends State<LoginScreen> {
         } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                  content: Text('Could not discard registration. Try again.')),
+              SnackBar(
+                  content:
+                      Text(mobileStrings(context).couldNotDiscardRegistration)),
             );
           }
           return;
@@ -775,7 +778,7 @@ class _LoginScreenState extends State<LoginScreen> {
           setState(() => loading = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(stepError),
+              content: Text(mobileRegistrationValidation(context, stepError)),
             ),
           );
           return;
@@ -942,8 +945,8 @@ class _LoginScreenState extends State<LoginScreen> {
       debugPrint("Registration submit failed: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not create account. Please try again."),
+        SnackBar(
+          content: Text(mobileStrings(context).createAccountError),
         ),
       );
     }
@@ -1146,8 +1149,9 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget buildRegistrationMethodChoices() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Create your account',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(mobileStrings(context).createYourAccount,
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
           MobileSocialAuthButtons(
             enabled: !loading,
@@ -1163,7 +1167,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Step ${registrationStep + 1} of ${RegistrationWizardSteps.count}',
+        Text(
+            mobileStrings(context)
+                .stepOf(registrationStep + 1, RegistrationWizardSteps.count),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         LinearProgressIndicator(
@@ -1178,10 +1184,15 @@ class _LoginScreenState extends State<LoginScreen> {
         switch (step) {
           RegistrationWizardStep.accountType => DropdownButtonFormField<String>(
               initialValue: role,
-              decoration: const InputDecoration(labelText: 'Account type'),
-              items: const [
-                DropdownMenuItem(value: 'worker', child: Text('Worker')),
-                DropdownMenuItem(value: 'employer', child: Text('Employer')),
+              decoration: InputDecoration(
+                  labelText: mobileStrings(context).accountType),
+              items: [
+                DropdownMenuItem(
+                    value: 'worker',
+                    child: Text(mobileStrings(context).worker)),
+                DropdownMenuItem(
+                    value: 'employer',
+                    child: Text(mobileStrings(context).employer)),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => role = value);
@@ -1190,19 +1201,19 @@ class _LoginScreenState extends State<LoginScreen> {
           RegistrationWizardStep.identity => Column(children: [
               StroykaInputField(
                 controller: registrationNameController,
-                hintText: 'First name',
+                hintText: mobileStrings(context).firstName,
                 prefixIcon: Icons.person_outline,
               ),
               const SizedBox(height: 12),
               StroykaInputField(
                 controller: registrationLastNameController,
-                hintText: 'Last name',
+                hintText: mobileStrings(context).lastName,
               ),
             ]),
           RegistrationWizardStep.professionOrCompany => role == 'employer'
               ? StroykaInputField(
                   controller: registrationCompanyController,
-                  hintText: 'Company name',
+                  hintText: mobileStrings(context).companyName,
                   prefixIcon: Icons.business_outlined,
                 )
               : TradeSelector(
@@ -1223,25 +1234,25 @@ class _LoginScreenState extends State<LoginScreen> {
               lookupService: registrationAddressLookup,
               autoLookup: true,
               showManualEntryShortcut: true,
-              postcodeLabel: 'Postcode',
-              addressLine1Label: 'Address Line 1',
+              postcodeLabel: mobileStrings(context).postcode,
+              addressLine1Label: mobileStrings(context).addressLine1,
             ),
           RegistrationWizardStep.email => StroykaInputField(
               controller: emailController,
-              hintText: 'Email address',
+              hintText: mobileStrings(context).emailAddress,
               prefixIcon: Icons.mail_outline,
             ),
           RegistrationWizardStep.phone => StroykaInputField(
               controller: phoneController,
-              hintText: 'Phone number',
+              hintText: mobileStrings(context).phoneNumber,
               prefixIcon: Icons.phone_outlined,
             ),
           RegistrationWizardStep.credentials => registrationProvider != null
-              ? Text('Continue with your ${registrationProvider!.name} account.'
-                  ' No password is needed for this registration.')
+              ? Text(mobileStrings(context)
+                  .useProvider(registrationProvider!.name))
               : StroykaInputField(
                   controller: passwordController,
-                  hintText: 'Password',
+                  hintText: mobileStrings(context).password,
                   prefixIcon: Icons.lock_outline,
                   isPassword: true,
                 ),
@@ -1285,12 +1296,12 @@ class _LoginScreenState extends State<LoginScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         actionButton(
-          label: "Enter",
+          label: mobileStrings(context).enter,
           onPressed: enter,
         ),
         const SizedBox(height: 12),
         actionButton(
-          label: "Registration",
+          label: mobileStrings(context).registration,
           onPressed: () {
             setState(() {
               selectedAction = "register";
@@ -1307,11 +1318,11 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final sessionTitle = widget.sessionMode == AuthPreferenceMethod.biometric
-        ? "Biometric login"
-        : "Simple Enter";
+        ? mobileStrings(context).biometricLogin
+        : mobileStrings(context).simpleEnter;
     final sessionSubtitle = widget.sessionMode == AuthPreferenceMethod.biometric
-        ? "Use Face ID / Touch ID to enter your saved STROYKA session."
-        : "Enter with your saved Firebase session. Password is required if the session is not valid.";
+        ? mobileStrings(context).biometricIntro
+        : mobileStrings(context).secureSessionIntro;
     final isStartChoice = !showSessionGate && selectedAction == null;
 
     Widget authContent() {
@@ -1319,6 +1330,11 @@ class _LoginScreenState extends State<LoginScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (isStartChoice) ...[
+            if (MobileLocaleScope.maybeOf(context) != null)
+              const Align(
+                alignment: Alignment.centerRight,
+                child: MobileLanguageMenu(),
+              ),
             buildStartChoices(),
           ] else ...[
             Row(
@@ -1338,13 +1354,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   () => registrationMethodSelected = false)
                               : returnToAuthenticationMethods,
                   icon: const Icon(Icons.arrow_back),
-                  label: const Text("Back"),
+                  label: Text(mobileStrings(context).back),
                 ),
                 if (!isLogin && widget.authPageBuilder != null)
                   Flexible(
                     child: TextButton(
                       onPressed: loading ? null : returnToAuthenticationMethods,
-                      child: const Text('Cancel registration'),
+                      child: Text(mobileStrings(context).cancelRegistration),
                     ),
                   ),
               ],
@@ -1355,7 +1371,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: loading ? null : returnToAuthenticationMethods,
-                  child: const Text('Cancel registration'),
+                  child: Text(mobileStrings(context).cancelRegistration),
                 ),
               ),
             ],
@@ -1394,13 +1410,13 @@ class _LoginScreenState extends State<LoginScreen> {
               StroykaInputField(
                 controller: emailController,
                 focusNode: loginEmailFocusNode,
-                hintText: "Email",
+                hintText: mobileStrings(context).email,
                 prefixIcon: Icons.mail_outline,
               ),
               const SizedBox(height: 12),
               StroykaInputField(
                 controller: passwordController,
-                hintText: "Password",
+                hintText: mobileStrings(context).password,
                 prefixIcon: Icons.lock_outline,
                 isPassword: true,
               ),
@@ -1435,27 +1451,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       )
                     : Text(showSessionGate
                         ? (widget.sessionMode == AuthPreferenceMethod.biometric
-                            ? "Use Face ID / Touch ID"
-                            : "Enter")
+                            ? mobileStrings(context).useFaceId
+                            : mobileStrings(context).enter)
                         : isLogin
-                            ? "Sign in"
+                            ? mobileStrings(context).signInVariant
                             : registrationStep <
                                     RegistrationWizardSteps.count - 1
-                                ? 'Next'
-                                : 'Create account'),
+                                ? mobileStrings(context).next
+                                : mobileStrings(context).createAccount),
               ),
             ),
             const SizedBox(height: 8),
             if (isLogin && !showSessionGate)
               TextButton(
                 onPressed: openPasswordRecovery,
-                child: const Text("Forgot password?"),
+                child: Text(mobileStrings(context).forgotPassword),
               ),
             const SizedBox(height: 6),
             if (showSessionGate)
               TextButton(
                 onPressed: openPasswordLogin,
-                child: const Text('Sign in with email and password'),
+                child: Text(mobileStrings(context).signInEmailPassword),
               ),
             if (isLogin && !showSessionGate) socialActions(),
           ],
@@ -1542,15 +1558,18 @@ class BiometricFallbackDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Biometric sign-in unavailable'),
+        title: Text(mobileStrings(context).biometricUnavailable),
         content: Text(result.message),
         actions: [
           if (result.canRetry)
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
-          TextButton(onPressed: onBack, child: const Text('Back')),
+            TextButton(
+                onPressed: onRetry,
+                child: Text(mobileStrings(context).tryAgain)),
+          TextButton(
+              onPressed: onBack, child: Text(mobileStrings(context).back)),
           TextButton(
             onPressed: onPassword,
-            child: const Text('Sign in with email and password'),
+            child: Text(mobileStrings(context).signInEmailPassword),
           ),
         ],
       );
@@ -1637,7 +1656,7 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
     final password = passwordController.text.trim();
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter email and password")),
+        SnackBar(content: Text(mobileStrings(context).enterEmailPassword)),
       );
       return;
     }
@@ -1668,7 +1687,7 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not sign in. Please try again.")),
+        SnackBar(content: Text(mobileStrings(context).signInError)),
       );
     } finally {
       if (mounted) setState(() => loading = false);
@@ -1737,13 +1756,13 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
                               StroykaInputField(
                                 controller: emailController,
                                 focusNode: emailFocusNode,
-                                hintText: "Email",
+                                hintText: mobileStrings(context).email,
                                 prefixIcon: Icons.mail_outline,
                               ),
                               const SizedBox(height: 12),
                               StroykaInputField(
                                 controller: passwordController,
-                                hintText: "Password",
+                                hintText: mobileStrings(context).password,
                                 prefixIcon: Icons.lock_outline,
                                 isPassword: true,
                               ),
@@ -1760,12 +1779,13 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
                                           strokeWidth: 2,
                                         ),
                                       )
-                                    : const Text("Sign In"),
+                                    : Text(mobileStrings(context).signIn),
                               ),
                               const SizedBox(height: 8),
                               TextButton(
                                 onPressed: openPasswordRecovery,
-                                child: const Text("Forgot Password?"),
+                                child: Text(mobileStrings(context)
+                                    .forgotPasswordVariant),
                               ),
                               MobileSocialAuthButtons(
                                 enabled: !loading,
@@ -1789,7 +1809,7 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
                 padding: const EdgeInsets.only(left: 8, top: 6),
                 child: IconButton(
                   onPressed: loading ? null : returnToAuthenticationMethods,
-                  tooltip: "Authentication methods",
+                  tooltip: mobileStrings(context).authenticationMethods,
                   icon: const Icon(
                     Icons.exit_to_app,
                     color: Colors.white,

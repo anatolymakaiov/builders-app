@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -142,7 +143,7 @@ class _ImageGalleryViewerScreenState extends State<ImageGalleryViewerScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: IconButton(
-                  tooltip: 'Previous image',
+                  tooltip: mobileStrings(context).previousImage,
                   onPressed: index > 0 ? () => _move(-1) : null,
                   icon: const Icon(Icons.chevron_left, color: Colors.white),
                 ),
@@ -150,7 +151,7 @@ class _ImageGalleryViewerScreenState extends State<ImageGalleryViewerScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton(
-                  tooltip: 'Next image',
+                  tooltip: mobileStrings(context).nextImage,
                   onPressed: index < widget.imageUrls.length - 1
                       ? () => _move(1)
                       : null,

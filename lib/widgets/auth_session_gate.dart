@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -128,7 +129,7 @@ class _ResolvedSessionState extends State<_ResolvedSession> {
               child: TextButton.icon(
                 onPressed: refresh,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Could not load your account. Retry'),
+                label: Text(mobileStrings(context).accountLoadError),
               ),
             ),
           );

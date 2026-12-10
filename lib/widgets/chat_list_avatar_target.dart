@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 class ChatListAvatarTarget extends StatelessWidget {
@@ -14,7 +15,7 @@ class ChatListAvatarTarget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Open profile',
+      label: mobileStrings(context).openProfile,
       child: InkWell(
         onTap: onOpenProfile,
         borderRadius: BorderRadius.circular(28),

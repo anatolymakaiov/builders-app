@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/safe_profile_service.dart';
@@ -18,7 +19,7 @@ class HiredWorkersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Hired workers"),
+        title: Text(mobileStrings(context).hiredWorkers),
       ),
       body: StroykaScreenBody(
         child: StreamBuilder<QuerySnapshot>(
@@ -35,7 +36,7 @@ class HiredWorkersScreen extends StatelessWidget {
             final docs = snapshot.data!.docs;
 
             if (docs.isEmpty) {
-              return const Center(child: Text("No hired workers"));
+              return Center(child: Text(mobileStrings(context).noHiredWorkers));
             }
 
             return ListView.builder(

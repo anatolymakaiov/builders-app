@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../services/address_lookup_service.dart';
@@ -44,7 +46,7 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
   StroykaDateTimeValue validUntil = const StroykaDateTimeValue();
   TimeOfDay? workStart;
   TimeOfDay? workEnd;
-  String? validationError;
+  String Function(AppLocalizations)? validationError;
   bool submitted = false;
   late final String initialAddress;
 
@@ -150,37 +152,36 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
     if (submitted) return;
     final start = startDateTime.date;
     if (start == null) {
-      setState(() => validationError = 'Select a start date.');
+      setState(() => validationError = (s) => s.selectStartDate);
       return;
     }
     if (isHistoricalJobStartDate(start) &&
         (widget.prefill.usesSiteStartDate ||
             !DateUtils.isSameDay(start, widget.prefill.startDate))) {
-      setState(() => validationError = 'Choose today or a future start date.');
+      setState(() => validationError = (s) => s.futureStartDate);
       return;
     }
     final rate = jobType == 'negotiable' ? '' : rateController.text.trim();
     final amount = double.tryParse(rate);
     if (rate.isNotEmpty &&
         (amount == null || !amount.isFinite || amount <= 0)) {
-      setState(() => validationError = 'Enter a valid positive rate or price.');
+      setState(() => validationError = (s) => s.invalidRate);
       return;
     }
     if ((validUntil.date == null) != (validUntil.time == null)) {
-      setState(() => validationError =
-          'Choose both a date and time for the offer deadline.');
+      setState(() => validationError = (s) => s.chooseDeadline);
       return;
     }
     if (workStart != null &&
         workEnd != null &&
         workEnd!.hour * 60 + workEnd!.minute <=
             workStart!.hour * 60 + workStart!.minute) {
-      setState(() => validationError = 'Work end must be after work start.');
+      setState(() => validationError = (s) => s.workEndAfterStart);
       return;
     }
     if (validUntil.dateTime != null &&
         !validUntil.dateTime!.isAfter(DateTime.now())) {
-      setState(() => validationError = 'Offer deadline must be in the future.');
+      setState(() => validationError = (s) => s.futureDeadline);
       return;
     }
     final siteAddress = addressControllers.value();
@@ -246,7 +247,7 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("Make offer"),
+      title: Text(mobileStrings(context).makeOffer),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -254,16 +255,20 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                  'Review your offer before sending. Only the start date is required.'),
-              if (widget.recipient.isNotEmpty) Text('To: ${widget.recipient}'),
+              Text(mobileStrings(context).offerReviewPrompt),
+              if (widget.recipient.isNotEmpty)
+                Text(mobileStrings(context).offerRecipient(widget.recipient)),
               if (widget.prefill.companyName.isNotEmpty)
-                Text('Company: ${widget.prefill.companyName}'),
+                Text(mobileStrings(context).labelValue(
+                    mobileStrings(context).company,
+                    widget.prefill.companyName)),
               if (widget.prefill.vacancyTitle.isNotEmpty)
-                Text('Vacancy: ${widget.prefill.vacancyTitle}'),
+                Text(mobileStrings(context).labelValue(
+                    mobileStrings(context).vacancy,
+                    widget.prefill.vacancyTitle)),
               const SizedBox(height: 12),
               StroykaDateTimeField(
-                label: 'Start date (required)',
+                label: mobileStrings(context).startDateRequired,
                 value: startDateTime,
                 firstDate: prefillStartDateOrNow,
                 lastDate: lastStartDate,
@@ -274,32 +279,36 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 }),
               ),
               const SizedBox(height: 12),
-              Text('Offer details (optional)',
+              Text(mobileStrings(context).offerDetailsOptional,
                   style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
               offerTextField(
-                  controller: tradeController, label: 'Trade / role'),
+                  controller: tradeController,
+                  label: mobileStrings(context).tradeRole),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: jobType ?? '',
-                decoration: const InputDecoration(
-                  labelText: "Work format",
-                  hintText: "Daywork, price, negotiable",
-                  border: StroykaInputBorder(),
+                decoration: InputDecoration(
+                  labelText: mobileStrings(context).workFormat,
+                  hintText: mobileStrings(context).workFormatsHint,
+                  border: const StroykaInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: '', child: Text('Not specified')),
+                items: [
+                  DropdownMenuItem(
+                      value: '',
+                      child: Text(mobileStrings(context).notSpecified)),
                   DropdownMenuItem(
                     value: "hourly",
-                    child: Text("Daywork"),
+                    child: Text(mobileStrings(context).daywork),
                   ),
                   DropdownMenuItem(
                     value: "price",
-                    child: Text("Price"),
+                    child: Text(mobileStrings(context).price),
                   ),
                   DropdownMenuItem(
                     value: "negotiable",
-                    child: Text("Negotiable"),
+                    child: Text(mobileStrings(context).negotiable),
                   ),
                 ],
                 onChanged: (value) {
@@ -311,44 +320,46 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
               if (jobType != 'negotiable')
                 offerTextField(
                   controller: rateController,
-                  label: jobType == "price" ? "Price (£)" : "Rate (£)",
+                  label: jobType == "price"
+                      ? mobileStrings(context).priceGbp
+                      : mobileStrings(context).rateGbp,
                   hint: jobType == "price"
-                      ? "Total project price"
+                      ? mobileStrings(context).projectPrice
                       : jobType == 'hourly'
-                          ? 'Hourly rate'
-                          : 'Rate amount',
+                          ? mobileStrings(context).hourlyRate
+                          : mobileStrings(context).rateAmount,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                 ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: workPeriodController,
-                label: "Work period",
-                hint: "2 weeks, 3 months, ongoing",
+                label: mobileStrings(context).workPeriod,
+                hint: mobileStrings(context).durationExample,
               ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: weeklyHoursController,
-                label: "Hours per week",
+                label: mobileStrings(context).hoursPerWeek,
                 hint: "40",
                 keyboardType: TextInputType.number,
               ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: scheduleController,
-                label: "Work schedule",
-                hint: "7:00-17:00, 1 hour break",
+                label: mobileStrings(context).workSchedule,
+                hint: mobileStrings(context).scheduleExample,
                 maxLines: 3,
               ),
               ListTile(
-                title: const Text('Work starts'),
+                title: Text(mobileStrings(context).workStarts),
                 subtitle: Text(workStart == null
-                    ? 'Select time'
+                    ? mobileStrings(context).selectTime
                     : StroykaDateTimeFormat.formatTime(workStart!)),
                 trailing: workStart == null
                     ? const Icon(Icons.schedule_outlined)
                     : IconButton(
-                        tooltip: 'Clear work start time',
+                        tooltip: mobileStrings(context).clearWorkStart,
                         onPressed: () => setState(() {
                           workStart = null;
                           validationError = null;
@@ -358,14 +369,14 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                 onTap: () => pickWorkTime(start: true),
               ),
               ListTile(
-                title: const Text('Work ends'),
+                title: Text(mobileStrings(context).workEnds),
                 subtitle: Text(workEnd == null
-                    ? 'Select time'
+                    ? mobileStrings(context).selectTime
                     : StroykaDateTimeFormat.formatTime(workEnd!)),
                 trailing: workEnd == null
                     ? const Icon(Icons.schedule_outlined)
                     : IconButton(
-                        tooltip: 'Clear work end time',
+                        tooltip: mobileStrings(context).clearWorkEnd,
                         onPressed: () => setState(() {
                           workEnd = null;
                           validationError = null;
@@ -379,30 +390,32 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                   widget.prefill.address['siteAddress'] != initialAddress &&
                   widget.prefill.address['siteAddress'] !=
                       siteAddressController.text)
-                Text('Site address: ${widget.prefill.address['siteAddress']}'),
+                Text(mobileStrings(context).labelValue(
+                    mobileStrings(context).siteAddress,
+                    widget.prefill.address['siteAddress']!)),
               UkPostalAddressForm(
                 lookupService: widget.addressLookupService,
                 controllers: addressControllers,
-                postcodeLabel: "Site postcode",
-                addressLine1Label: "Site Address Line 1",
+                postcodeLabel: mobileStrings(context).sitePostcode,
+                addressLine1Label: mobileStrings(context).siteAddressLine1,
               ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: firstDayRequirementsController,
-                label: "Required on first day",
-                hint: "Documents, certifications, tools, PPE, etc.",
+                label: mobileStrings(context).firstDay,
+                hint: mobileStrings(context).offerRequirementsHint,
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
               offerTextField(
                 controller: descriptionController,
-                label: "Offer description",
-                hint: "Additional conditions, notes, or expectations",
+                label: mobileStrings(context).offerDescription,
+                hint: mobileStrings(context).offerDescriptionHint,
                 maxLines: 3,
               ),
               const SizedBox(height: 12),
               StroykaDateTimeField(
-                label: "Offer valid until",
+                label: mobileStrings(context).offerValidUntil,
                 value: validUntil,
                 firstDate: DateTime.now(),
                 onChanged: (value) => setState(() => validUntil = value),
@@ -413,7 +426,7 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
                     validUntil = const StroykaDateTimeValue();
                     validationError = null;
                   }),
-                  child: const Text('Clear offer deadline'),
+                  child: Text(mobileStrings(context).clearDeadline),
                 ),
             ],
           ),
@@ -423,16 +436,16 @@ class _MakeOfferDialogState extends State<MakeOfferDialog> {
         if (validationError != null)
           Semantics(
             liveRegion: true,
-            child: Text(validationError!,
+            child: Text(validationError!(mobileStrings(context)),
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(context).cancel),
         ),
         ElevatedButton(
           onPressed: submit,
-          child: const Text("Send offer"),
+          child: Text(mobileStrings(context).sendOffer),
         ),
       ],
     );

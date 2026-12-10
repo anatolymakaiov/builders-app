@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
@@ -170,7 +171,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Applied successfully")),
+      SnackBar(content: Text(mobileStrings(context).appliedSuccessfully)),
     );
   }
 
@@ -348,11 +349,11 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ],
             ),
-            child: const Text(
-              "Your Location",
+            child: Text(
+              mobileStrings(context).yourLocation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
@@ -519,7 +520,7 @@ class _MapScreenState extends State<MapScreen> {
                 query: searchQuery,
                 filters: const JobSearchFilters(),
                 jobs: allJobs,
-                hintText: "Search jobs on map",
+                hintText: mobileStrings(context).searchMapJobs,
                 showFilterButton: false,
                 onChanged: (value) {
                   setState(() {
@@ -537,14 +538,15 @@ class _MapScreenState extends State<MapScreen> {
                       ? ListView(
                           controller: scrollController,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          children: const [
-                            SizedBox(height: 48),
+                          children: [
+                            const SizedBox(height: 48),
                             Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 24),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
                               child: Text(
-                                "No active vacancies available.",
+                                mobileStrings(context).noActiveVacancies,
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -606,7 +608,7 @@ class _MapScreenState extends State<MapScreen> {
               selectedJobId = job.id;
             });
           },
-          child: const Text("Show on map"),
+          child: Text(mobileStrings(context).showOnMap),
         ),
       ),
     );
@@ -706,7 +708,7 @@ class _MapScreenState extends State<MapScreen> {
                           showSearchButton = false;
                         });
                       },
-                      child: const Text("Search this area"),
+                      child: Text(mobileStrings(context).searchArea),
                     ),
                   ),
                 ),
@@ -746,12 +748,12 @@ class _MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Jobs Map"),
+        title: Text(mobileStrings(context).jobsMap),
         actions: [
           if (widget.notificationAction != null) widget.notificationAction!,
           if (widget.onOpenOpportunities != null)
             IconButton(
-              tooltip: 'Opportunities',
+              tooltip: mobileStrings(context).opportunities,
               icon: const Icon(Icons.local_offer_outlined),
               onPressed: widget.onOpenOpportunities,
             ),

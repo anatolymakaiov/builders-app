@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -42,9 +43,9 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   Future<void> sendReset() async {
     if (!isEmail) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "SMS password recovery is not configured yet. Use email recovery.",
+            mobileStrings(context).smsRecoveryUnavailable,
           ),
         ),
       );
@@ -54,7 +55,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     final email = emailController.text.trim().toLowerCase();
     if (!RegExp(r"^[^\s@]+@[^\s@]+\.[^\s@]+$").hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter a valid email address")),
+        SnackBar(content: Text(mobileStrings(context).validEmailAddress)),
       );
       return;
     }
@@ -64,9 +65,9 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "Password reset email sent. Follow the secure Firebase link to set a new password.",
+            mobileStrings(context).passwordResetSent,
           ),
         ),
       );
@@ -90,9 +91,9 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         leading: TextButton.icon(
           onPressed: goBack,
           icon: const Icon(Icons.arrow_back),
-          label: const Text("Back"),
+          label: Text(mobileStrings(context).back),
         ),
-        title: const Text("Password recovery"),
+        title: Text(mobileStrings(context).passwordRecovery),
       ),
       body: StroykaScreenBody(
         child: ListView(
@@ -103,27 +104,27 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Restore access",
-                    style: TextStyle(
+                  Text(
+                    mobileStrings(context).restoreAccess,
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    "Email recovery uses Firebase secure password reset. SMS recovery will be enabled when a phone verification provider is configured.",
-                    style: TextStyle(color: AppColors.muted),
+                  Text(
+                    mobileStrings(context).emailRecoveryHelp,
+                    style: const TextStyle(color: AppColors.muted),
                   ),
                   const SizedBox(height: 18),
                   SegmentedButton<String>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: "email",
-                        icon: Icon(Icons.mail_outline),
-                        label: Text("Email"),
+                        icon: const Icon(Icons.mail_outline),
+                        label: Text(mobileStrings(context).email),
                       ),
-                      ButtonSegment(
+                      const ButtonSegment(
                         value: "phone",
                         icon: Icon(Icons.sms_outlined),
                         label: Text("SMS"),
@@ -137,15 +138,17 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                   const SizedBox(height: 16),
                   StroykaInputField(
                     controller: emailController,
-                    hintText: isEmail ? "Email" : "Phone",
+                    hintText: isEmail
+                        ? mobileStrings(context).email
+                        : mobileStrings(context).phone,
                     prefixIcon:
                         isEmail ? Icons.mail_outline : Icons.phone_outlined,
                   ),
                   if (!isEmail) ...[
                     const SizedBox(height: 8),
-                    const Text(
-                      "SMS verification provider is not configured yet.",
-                      style: TextStyle(
+                    Text(
+                      mobileStrings(context).smsUnavailable,
+                      style: const TextStyle(
                         color: AppColors.warning,
                         fontWeight: FontWeight.w800,
                       ),
@@ -163,13 +166,15 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : Text(isEmail ? "Send reset email" : "Send SMS"),
+                        : Text(isEmail
+                            ? mobileStrings(context).sendResetEmail
+                            : mobileStrings(context).sendSms),
                   ),
                   const SizedBox(height: 12),
                   TextButton.icon(
                     onPressed: loading ? null : goBack,
                     icon: const Icon(Icons.arrow_back),
-                    label: const Text('Back to sign in'),
+                    label: Text(mobileStrings(context).backToSignIn),
                   ),
                 ],
               ),

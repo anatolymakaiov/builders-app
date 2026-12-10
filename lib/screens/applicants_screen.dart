@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/safe_profile_service.dart';
@@ -63,6 +64,7 @@ class ApplicantsScreen extends StatelessWidget {
 
       final navigator = Navigator.of(context);
       final scaffold = ScaffoldMessenger.of(context);
+      final strings = mobileStrings(context);
 
       final teamSnap = await FirebaseFirestore.instance
           .collection("teams")
@@ -71,7 +73,7 @@ class ApplicantsScreen extends StatelessWidget {
 
       if (!teamSnap.exists) {
         scaffold.showSnackBar(
-          const SnackBar(content: Text("Team not found")),
+          SnackBar(content: Text(strings.teamNotFound)),
         );
         return;
       }
@@ -90,7 +92,7 @@ class ApplicantsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Applicants"),
+        title: Text(mobileStrings(context).applicants),
         actions: [
           IconButton(
             icon: const Icon(Icons.check_circle),
@@ -148,7 +150,7 @@ class ApplicantsScreen extends StatelessWidget {
               });
 
             if (applications.isEmpty) {
-              return const Center(child: Text("No applicants yet"));
+              return Center(child: Text(mobileStrings(context).noApplicants));
             }
 
             return ListView.separated(
@@ -254,7 +256,8 @@ class ApplicantsScreen extends StatelessWidget {
                                             .workerRecipients(data),
                                       );
                                     },
-                                    child: const Text("Send offer"),
+                                    child:
+                                        Text(mobileStrings(context).sendOffer),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -274,7 +277,7 @@ class ApplicantsScreen extends StatelessWidget {
                                             .workerRecipients(data),
                                       );
                                     },
-                                    child: const Text("Reject"),
+                                    child: Text(mobileStrings(context).reject),
                                   ),
                                 ),
                               ],

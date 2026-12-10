@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -1044,7 +1045,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       if (!RegExp(r"^[^\s@]+@[^\s@]+\.[^\s@]+$").hasMatch(desiredEmail)) {
         if (!mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Enter a valid email")),
+          SnackBar(content: Text(mobileStrings(context).validEmail)),
         );
         return false;
       }
@@ -1083,7 +1084,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         });
         if (!mounted) return true;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Verification email sent to $desiredEmail")),
+          SnackBar(
+              content: Text(
+                  mobileStrings(context).verificationSentTo(desiredEmail))),
         );
         return true;
       }
@@ -1122,7 +1125,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               : billingEmailVerified;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Email verified")),
+          SnackBar(content: Text(mobileStrings(context).emailVerified)),
         );
         return true;
       }
@@ -1148,7 +1151,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       });
       if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Verification email sent")),
+        SnackBar(content: Text(mobileStrings(context).verificationEmailSent)),
       );
       return true;
     } on FirebaseAuthException catch (e) {
@@ -1256,8 +1259,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           SnackBar(
             content: Text(
               verifiedForCurrent
-                  ? "Email verified"
-                  : "Email verification is still pending.",
+                  ? mobileStrings(context).emailVerified
+                  : mobileStrings(context).emailPending,
             ),
           ),
         );
@@ -1267,8 +1270,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       debugPrint("Email verification refresh error: $e");
       if (!silent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Email verification is still pending."),
+          SnackBar(
+            content: Text(mobileStrings(context).emailPending),
           ),
         );
       }
@@ -1310,16 +1313,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Verify email"),
-        content: Text("Send verification email to $email?"),
+        title: Text(mobileStrings(dialogContext).verifyEmail),
+        content: Text(mobileStrings(dialogContext).sendVerificationTo(email)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Send"),
+            child: Text(mobileStrings(dialogContext).send),
           ),
         ],
       ),
@@ -1331,21 +1334,21 @@ class _ProfileScreenState extends State<ProfileScreen>
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Check your email"),
-        content: const Text(
-          "Open the verification link from Firebase, then return to the app and tap Refresh.",
+        title: Text(mobileStrings(dialogContext).checkEmail),
+        content: Text(
+          mobileStrings(dialogContext).openFirebaseVerification,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Close"),
+            child: Text(mobileStrings(dialogContext).close),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
               await refreshEmailVerification();
             },
-            child: const Text("Refresh"),
+            child: Text(mobileStrings(dialogContext).refresh),
           ),
         ],
       ),
@@ -1359,7 +1362,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (normalizedPhone.isEmpty) {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter phone number")),
+        SnackBar(content: Text(mobileStrings(context).enterPhone)),
       );
       return false;
     }
@@ -1386,16 +1389,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Verify phone"),
-        content: Text("Send SMS verification code to $normalizedPhone?"),
+        title: Text(mobileStrings(dialogContext).verifyPhone),
+        content: Text(mobileStrings(dialogContext).sendSmsTo(normalizedPhone)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Send SMS"),
+            child: Text(mobileStrings(dialogContext).sendSms),
           ),
         ],
       ),
@@ -1439,7 +1442,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       verifiedNormalizedPhone = verifiedNormalizedPhoneValue;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Phone verified")),
+      SnackBar(content: Text(mobileStrings(context).phoneVerified)),
     );
     return true;
   }
@@ -1456,12 +1459,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Verification required"),
+        title: Text(mobileStrings(dialogContext).verificationRequired),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           if (requireEmail)
             TextButton(
@@ -1469,7 +1472,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 Navigator.pop(dialogContext);
                 unawaited(verifyEmailFromDialog());
               },
-              child: const Text("Verify email"),
+              child: Text(mobileStrings(dialogContext).verifyEmail),
             ),
           if (requirePhone)
             TextButton(
@@ -1479,7 +1482,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   await verifyPhoneFromDialog();
                 }());
               },
-              child: const Text("Verify phone"),
+              child: Text(mobileStrings(dialogContext).verifyPhone),
             ),
         ],
       ),
@@ -1494,23 +1497,27 @@ class _ProfileScreenState extends State<ProfileScreen>
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(email ? 'Change email' : 'Change phone number'),
+        title: Text(email
+            ? mobileStrings(dialogContext).changeEmail
+            : mobileStrings(dialogContext).changePhone),
         content: TextField(
           controller: editing,
           keyboardType:
               email ? TextInputType.emailAddress : TextInputType.phone,
           autofocus: true,
-          decoration:
-              InputDecoration(labelText: email ? 'Email' : 'Phone number'),
+          decoration: InputDecoration(
+              labelText: email
+                  ? mobileStrings(dialogContext).email
+                  : mobileStrings(dialogContext).phoneNumber),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, editing.text.trim()),
-            child: const Text('Save'),
+            child: Text(mobileStrings(dialogContext).save),
           ),
         ],
       ),
@@ -1597,7 +1604,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not remove company photo")),
+        SnackBar(
+            content: Text(mobileStrings(context).couldNotRemoveCompanyPhoto)),
       );
     }
   }
@@ -1617,22 +1625,22 @@ class _ProfileScreenState extends State<ProfileScreen>
     final certificationsText = certificationsController.text.trim();
 
     if (role == 'worker' && tradeSelectionChanged && selectedTradeIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Select at least one trade.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(mobileStrings(context).selectAtLeastOneTrade),
       ));
       return;
     }
 
     if (role == "worker" && name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter your name")),
+        SnackBar(content: Text(mobileStrings(context).enterName)),
       );
       return;
     }
 
     if (role == "employer" && companyName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter company name")),
+        SnackBar(content: Text(mobileStrings(context).enterCompanyName)),
       );
       return;
     }
@@ -1641,8 +1649,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       final identity =
           role == 'employer' ? contactPersonController.text.trim() : name;
       if (identity.split(RegExp(r'\s+')).length < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Enter your first and last name.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).enterFullName),
         ));
         return;
       }
@@ -1673,7 +1681,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     if (phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter phone number")),
+        SnackBar(content: Text(mobileStrings(context).enterPhone)),
       );
       return;
     }
@@ -1695,7 +1703,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         RegExp(r"^[^\s@]+@[^\s@]+\.[^\s@]+$").hasMatch(profileEmail);
     if (!validProfileEmail) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter a valid email")),
+        SnackBar(content: Text(mobileStrings(context).validEmail)),
       );
       return;
     }
@@ -1705,8 +1713,8 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     if (shouldRequestLegalAcceptance) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please accept required legal documents first."),
+        SnackBar(
+          content: Text(mobileStrings(context).acceptLegalFirst),
         ),
       );
       return;
@@ -2144,7 +2152,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         if (emailChanged && emailChangeVerificationSent) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text("Verification email sent to $profileEmail"),
+              content:
+                  Text(mobileStrings(context).verificationSentTo(profileEmail)),
             ),
           );
         }
@@ -2161,20 +2170,20 @@ class _ProfileScreenState extends State<ProfileScreen>
         if (wasFirstProfileCreation) {
           StroykaActionFeedback.showSuccess(
             context,
-            semanticLabel: "Registration completed",
+            semanticLabel: mobileStrings(context).registrationCompleted,
           );
           await showDialog<void>(
             context: context,
             barrierDismissible: false,
             builder: (dialogContext) => AlertDialog(
-              title: const Text('Your profile is ready'),
+              title: Text(mobileStrings(dialogContext).profileReady),
               content: Text(role == 'employer'
-                  ? 'Completing your profile helps workers understand your company and reliability, and can improve your chances of finding suitable people.'
-                  : 'Completing your profile helps employers understand your experience and reliability, and can improve your chances of receiving suitable opportunities.'),
+                  ? mobileStrings(dialogContext).companyProfileIntro
+                  : mobileStrings(dialogContext).workerProfileIntro),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Continue'),
+                  child: Text(mobileStrings(dialogContext).continueAction),
                 ),
               ],
             ),
@@ -2191,8 +2200,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       setState(() => loading = false);
       StroykaActionFeedback.showError(
         context,
-        message: "Could not save profile",
-        semanticLabel: "Could not save profile",
+        message: mobileStrings(context).couldNotSaveProfile,
+        semanticLabel: mobileStrings(context).couldNotSaveProfile,
       );
     }
   }
@@ -2209,9 +2218,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 16),
-        const Text(
-          "Profile header background",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        Text(
+          mobileStrings(context).profileHeaderBackground,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
         ClipRRect(
@@ -2246,8 +2255,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                     icon: const Icon(Icons.image_outlined),
                     label: Text(
                       hasHeaderImage
-                          ? "Change background"
-                          : "Choose background",
+                          ? mobileStrings(context).changeBackground
+                          : mobileStrings(context).chooseBackground,
                     ),
                   ),
                 ),
@@ -2267,17 +2276,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancel registration?'),
-        content: const Text('Unfinished registration data will be lost. '
-            'Your sign-in identity will remain available.'),
+        title: Text(mobileStrings(dialogContext).cancelRegistrationQuestion),
+        content: Text(mobileStrings(dialogContext).discardWarn),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep registering'),
+            child: Text(mobileStrings(dialogContext).keepRegistering),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Discard registration'),
+            child: Text(mobileStrings(dialogContext).discardRegistration),
           ),
         ],
       ),
@@ -2299,7 +2307,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(error is StateError
               ? error.message
-              : 'Could not discard registration. Check your connection and try again.'),
+              : mobileStrings(context).discardConnection),
         ));
       }
     }
@@ -2318,8 +2326,8 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> continueFromRegistrationDetails() async {
     if (loading) return;
     if (role == 'worker' && selectedTradeIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Select a trade from the list.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(mobileStrings(context).selectTradeList),
       ));
       return;
     }
@@ -2400,8 +2408,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     } catch (error) {
       debugPrint('REGISTRATION_DETAILS_SAVE_ERROR: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save registration details. Try again.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).saveRegDetailsError),
         ));
       }
     } finally {
@@ -2411,13 +2419,13 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Widget buildRegistrationDetailsEditor() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Review registration details',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      Text(mobileStrings(context).reviewRegistration,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 16),
       TextField(
         controller:
             role == 'employer' ? contactPersonController : nameController,
-        decoration: const InputDecoration(labelText: 'Full name'),
+        decoration: InputDecoration(labelText: mobileStrings(context).fullName),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -2425,20 +2433,22 @@ class _ProfileScreenState extends State<ProfileScreen>
             role == 'employer' ? billingEmailController : emailController,
         keyboardType: TextInputType.emailAddress,
         onChanged: handleRegistrationEmailChanged,
-        decoration: const InputDecoration(labelText: 'Email'),
+        decoration: InputDecoration(labelText: mobileStrings(context).email),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: phoneController,
         keyboardType: TextInputType.phone,
         onChanged: handleRegistrationPhoneChanged,
-        decoration: const InputDecoration(labelText: 'Phone number'),
+        decoration:
+            InputDecoration(labelText: mobileStrings(context).phoneNumber),
       ),
       const SizedBox(height: 12),
       if (role == 'employer')
         TextField(
           controller: companyController,
-          decoration: const InputDecoration(labelText: 'Company name'),
+          decoration:
+              InputDecoration(labelText: mobileStrings(context).companyName),
         )
       else
         TradeSelector(
@@ -2449,8 +2459,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       const SizedBox(height: 12),
       UkPostalAddressForm(
         controllers: profileAddressControllers(),
-        postcodeLabel: 'Postcode',
-        addressLine1Label: 'Address Line 1',
+        postcodeLabel: mobileStrings(context).postcode,
+        addressLine1Label: mobileStrings(context).addressLine1,
       ),
     ]);
   }
@@ -2640,7 +2650,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             right: 0,
                             bottom: 0,
                             child: Tooltip(
-                              message: "Choose background",
+                              message: mobileStrings(context).chooseBackground,
                               child: Material(
                                 color: AppColors.navy.withValues(alpha: 0.90),
                                 shape: const CircleBorder(),
@@ -2679,9 +2689,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              "Work gallery",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).workGallery,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             TextButton(
               onPressed: () async {
@@ -2692,7 +2702,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   ),
                 );
               },
-              child: const Text("Edit"),
+              child: Text(mobileStrings(context).edit),
             ),
           ],
         ),
@@ -2705,7 +2715,9 @@ class _ProfileScreenState extends State<ProfileScreen>
             }
 
             final photos = snapshot.data!;
-            if (photos.isEmpty) return const Text("No work photos yet");
+            if (photos.isEmpty) {
+              return Text(mobileStrings(context).noWorkPhotos);
+            }
 
             return AppPhotoGridGallery(imageUrls: photos);
           },
@@ -2723,17 +2735,19 @@ class _ProfileScreenState extends State<ProfileScreen>
         const SizedBox(height: 20),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                "Company gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).companyGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             OutlinedButton.icon(
               onPressed:
                   uploadingCompanyPhotos ? null : pickAndUploadCompanyPhotos,
               icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: Text(uploadingCompanyPhotos ? "Uploading..." : "Add"),
+              label: Text(uploadingCompanyPhotos
+                  ? mobileStrings(context).uploading
+                  : mobileStrings(context).add),
             ),
           ],
         ),
@@ -2743,7 +2757,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           const SizedBox(height: 12),
         ],
         if (companyPhotos.isEmpty)
-          const Text("No company photos yet")
+          Text(mobileStrings(context).noCompanyPhotos)
         else
           AppPhotoGridGallery(
             imageUrls: companyPhotos,
@@ -2755,7 +2769,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   color: Colors.black.withValues(alpha: 0.55),
                   shape: const CircleBorder(),
                   child: IconButton(
-                    tooltip: "Remove photo",
+                    tooltip: mobileStrings(context).removePhoto,
                     icon: const Icon(Icons.close, color: Colors.white),
                     onPressed: uploadingCompanyPhotos
                         ? null
@@ -2779,9 +2793,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            "Verification",
-            style: TextStyle(fontWeight: FontWeight.w900),
+          Text(
+            mobileStrings(context).verification,
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           Row(
@@ -2793,7 +2807,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  emailVerified ? "Email verified" : "Email not verified",
+                  emailVerified
+                      ? mobileStrings(context).emailVerified
+                      : mobileStrings(context).emailNotVerified,
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
@@ -2804,7 +2820,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                         : (emailVerified
                             ? refreshEmailVerification
                             : sendEmailVerification),
-                child: Text(emailVerified ? "Refresh" : "Send link"),
+                child: Text(emailVerified
+                    ? mobileStrings(context).refresh
+                    : mobileStrings(context).sendLink),
               ),
             ],
           ),
@@ -2819,13 +2837,17 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    phoneVerified ? "Phone verified" : "Phone not verified",
+                    phoneVerified
+                        ? mobileStrings(context).phoneVerified
+                        : mobileStrings(context).phoneNotVerified,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
                 TextButton(
                   onPressed: verifyPhoneFromDialog,
-                  child: Text(phoneVerified ? "Refresh" : "Verify"),
+                  child: Text(phoneVerified
+                      ? mobileStrings(context).refresh
+                      : mobileStrings(context).verify),
                 ),
               ],
             ),
@@ -2846,9 +2868,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       final verified = await refreshEmailVerification(silent: true);
       if (!mounted) return;
       if (!verified) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Verify your email before continuing. Check Inbox and Spam or Junk.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(mobileStrings(context).verifyBeforeContinue),
         ));
         return;
       }
@@ -2856,8 +2877,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       emailVerified: isCurrentEmailVerified(),
       phoneVerified: isCurrentPhoneVerified(),
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Verify your phone number before continuing.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(mobileStrings(context).verifyPhoneBeforeContinue),
       ));
       return;
     }
@@ -2879,7 +2900,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Step $stepNumber of $total',
+        Text(mobileStrings(context).stepOf(stepNumber, total),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         LinearProgressIndicator(value: stepNumber / total),
@@ -2892,11 +2913,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                   TextButton.icon(
                     onPressed: loading ? null : backRegistrationStep,
                     icon: const Icon(Icons.arrow_back),
-                    label: const Text('Back to details'),
+                    label: Text(mobileStrings(context).backToDetails),
                   ),
-                const Text('Verify your email',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(mobileStrings(context).verifyYourEmail,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
                 Text(currentProfileEmail()),
                 TextButton(
@@ -2905,11 +2926,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                           refreshingEmailVerification
                       ? null
                       : () => editRegistrationContact(email: true),
-                  child: const Text('Change email'),
+                  child: Text(mobileStrings(context).changeEmail),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                    'Open the verification link sent to your email. Check your Inbox and Spam or Junk folder, then return here.'),
+                Text(mobileStrings(context).openVerificationEmail),
                 buildInlineVerificationStatus(
                   verified: isCurrentEmailVerified(),
                   verifiedText: 'Email verified',
@@ -2920,11 +2940,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                   OutlinedButton(
                     onPressed:
                         sendingEmailVerification ? null : sendEmailVerification,
-                    child: const Text('Send verification link'),
+                    child: Text(mobileStrings(context).sendVerificationLink),
                   ),
                   TextButton(
                     onPressed: () => refreshEmailVerification(),
-                    child: const Text('Refresh status'),
+                    child: Text(mobileStrings(context).refreshStatus),
                   ),
                 ]),
               ],
@@ -2932,19 +2952,19 @@ class _ProfileScreenState extends State<ProfileScreen>
           ProfileCompletionStep.phoneVerification => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Verify your phone number',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(mobileStrings(context).verifyYourPhone,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
                 Text(phoneController.text.trim()),
                 TextButton(
                   onPressed: loading
                       ? null
                       : () => editRegistrationContact(email: false),
-                  child: const Text('Change phone number'),
+                  child: Text(mobileStrings(context).changePhone),
                 ),
                 const SizedBox(height: 10),
-                const Text('We will send a verification code by SMS.'),
+                Text(mobileStrings(context).smsIntro),
                 buildInlineVerificationStatus(
                   verified: isCurrentPhoneVerified(),
                   verifiedText: 'Phone verified',
@@ -2953,37 +2973,38 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: verifyPhoneFromDialog,
-                  child: const Text('Send SMS code'),
+                  child: Text(mobileStrings(context).sendSmsCode),
                 ),
               ],
             ),
           ProfileCompletionStep.optionalDetails => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Add more to your profile',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(mobileStrings(context).addProfileDetails,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text(
-                    'These details are optional. You can add them later.'),
+                Text(mobileStrings(context).optionalProfileDetails),
                 const SizedBox(height: 16),
                 if (role == 'worker') ...[
                   TextField(
                     controller: experienceController,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Experience'),
+                    decoration: InputDecoration(
+                        labelText: mobileStrings(context).experience),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: certificationsController,
                     maxLines: 2,
-                    decoration:
-                        const InputDecoration(labelText: 'Certificates'),
+                    decoration: InputDecoration(
+                        labelText: mobileStrings(context).certificates),
                   ),
                 ] else ...[
                   TextField(
                     controller: websiteController,
-                    decoration: const InputDecoration(labelText: 'Website'),
+                    decoration: InputDecoration(
+                        labelText: mobileStrings(context).website),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -2991,7 +3012,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                 TextField(
                   controller: bioController,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'About'),
+                  decoration:
+                      InputDecoration(labelText: mobileStrings(context).about),
                 ),
               ],
             ),
@@ -3013,13 +3035,16 @@ class _ProfileScreenState extends State<ProfileScreen>
 
         DropdownButtonFormField<String>(
           initialValue: role,
-          decoration: const InputDecoration(
-            labelText: "Account type",
-            border: StroykaInputBorder(),
+          decoration: InputDecoration(
+            labelText: mobileStrings(context).accountType,
+            border: const StroykaInputBorder(),
           ),
-          items: const [
-            DropdownMenuItem(value: "worker", child: Text("Worker")),
-            DropdownMenuItem(value: "employer", child: Text("Employer")),
+          items: [
+            DropdownMenuItem(
+                value: "worker", child: Text(mobileStrings(context).worker)),
+            DropdownMenuItem(
+                value: "employer",
+                child: Text(mobileStrings(context).employer)),
           ],
           onChanged: (value) => setState(() {
             role = value!;
@@ -3035,7 +3060,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           TextField(
             controller: nameController,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: "Name"),
+            decoration: InputDecoration(labelText: mobileStrings(context).name),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -3043,7 +3068,8 @@ class _ProfileScreenState extends State<ProfileScreen>
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             onChanged: handleRegistrationEmailChanged,
-            decoration: const InputDecoration(labelText: "Email"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).email),
           ),
           buildInlineVerificationStatus(
             verified: inlineEmailVerified,
@@ -3055,7 +3081,8 @@ class _ProfileScreenState extends State<ProfileScreen>
             controller: phoneController,
             keyboardType: TextInputType.phone,
             onChanged: handleRegistrationPhoneChanged,
-            decoration: const InputDecoration(labelText: "Phone"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).phone),
           ),
           buildInlineVerificationStatus(
             verified: inlinePhoneVerified,
@@ -3069,9 +3096,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         if (role == "worker") ...[
           TextField(
             controller: nicknameController,
-            decoration: const InputDecoration(
-              labelText: "Nickname",
-              hintText: "Used by teammates to add you to a team",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).nickname,
+              hintText: mobileStrings(context).nicknameHelp,
             ),
           ),
           const SizedBox(height: 12),
@@ -3087,9 +3114,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                 child: TextField(
                   controller: experienceYearsController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: "Experience years",
-                    hintText: "Years",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).experienceYears,
+                    hintText: mobileStrings(context).years,
                   ),
                 ),
               ),
@@ -3098,9 +3125,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                 child: TextField(
                   controller: experienceMonthsController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: "Months",
-                    hintText: "Months",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).months,
+                    hintText: mobileStrings(context).months,
                   ),
                 ),
               ),
@@ -3110,59 +3137,59 @@ class _ProfileScreenState extends State<ProfileScreen>
           TextField(
               controller: experienceController,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: "Experience details",
-                hintText: "Main skills, project types, responsibilities",
+              decoration: InputDecoration(
+                labelText: mobileStrings(context).experienceDetails,
+                hintText: mobileStrings(context).mainSkillsHint,
               )),
           const SizedBox(height: 12),
           TextField(
             controller: permitsController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: "Permits / licences",
-              hintText: "CSCS, right to work, driving licence, permits",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).permitsLicences,
+              hintText: mobileStrings(context).permitHint,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: qualificationsController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: "Qualifications",
-              hintText: "NVQ, trade qualifications, specialist skills",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).qualifications,
+              hintText: mobileStrings(context).qualificationHint,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: certificationsController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: "Certifications",
-              hintText: "CSCS, IPAF, PASMA, First Aid, asbestos awareness",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).certifications,
+              hintText: mobileStrings(context).certificationHint,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: educationController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: "Education (optional)",
-              hintText: "Courses, college, training",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).educationOptional,
+              hintText: mobileStrings(context).educationHint,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: previousWorkController,
             maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: "Previous work",
-              hintText: "Previous projects, employers, responsibilities",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).previousWork,
+              hintText: mobileStrings(context).previousWorkHint,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            "References (optional)",
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            mobileStrings(context).referencesOptional,
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           ...references.asMap().entries.map((entry) {
@@ -3180,9 +3207,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                 children: [
                   TextField(
                     controller: controllers["name"],
-                    decoration: const InputDecoration(
-                      labelText: "Referee name",
-                      hintText: "Name",
+                    decoration: InputDecoration(
+                      labelText: mobileStrings(context).refereeName,
+                      hintText: mobileStrings(context).name,
                     ),
                     onChanged: (value) =>
                         updateReferenceValue(index, "name", value),
@@ -3190,9 +3217,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                   const SizedBox(height: 8),
                   TextField(
                     controller: controllers["company"],
-                    decoration: const InputDecoration(
-                      labelText: "Company / role",
-                      hintText: "Company, site manager, supervisor",
+                    decoration: InputDecoration(
+                      labelText: mobileStrings(context).companyRole,
+                      hintText: mobileStrings(context).referenceHint,
                     ),
                     onChanged: (value) =>
                         updateReferenceValue(index, "company", value),
@@ -3201,9 +3228,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                   TextField(
                     controller: controllers["phone"],
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: "Phone",
-                      hintText: "Contact phone",
+                    decoration: InputDecoration(
+                      labelText: mobileStrings(context).phone,
+                      hintText: mobileStrings(context).contactPhone,
                     ),
                     onChanged: (value) =>
                         updateReferenceValue(index, "phone", value),
@@ -3215,9 +3242,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                         child: TextField(
                           controller: controllers["email"],
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: "Email",
-                            hintText: "Contact email",
+                          decoration: InputDecoration(
+                            labelText: mobileStrings(context).email,
+                            hintText: mobileStrings(context).contactEmail,
                           ),
                           onChanged: (value) =>
                               updateReferenceValue(index, "email", value),
@@ -3236,7 +3263,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           OutlinedButton.icon(
             onPressed: addReference,
             icon: const Icon(Icons.add),
-            label: const Text("Add reference"),
+            label: Text(mobileStrings(context).addReference),
           ),
         ],
 
@@ -3245,7 +3272,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           TextField(
             controller: companyController,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: "Company name"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).companyName),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -3253,10 +3281,9 @@ class _ProfileScreenState extends State<ProfileScreen>
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             onChanged: handleRegistrationEmailChanged,
-            decoration: const InputDecoration(
-              labelText: "Company billing email *",
-              helperText:
-                  "Direct Debit and billing notices will use this email.",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).companyBillingEmail,
+              helperText: mobileStrings(context).billingEmailHelp,
             ),
           ),
           buildInlineVerificationStatus(
@@ -3268,20 +3295,23 @@ class _ProfileScreenState extends State<ProfileScreen>
           const SizedBox(height: 12),
           TextField(
             controller: websiteController,
-            decoration: const InputDecoration(labelText: "Website"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).website),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: contactPersonController,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: "Contact person"),
+            decoration: InputDecoration(
+                labelText: mobileStrings(context).contactPerson),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: phoneController,
             keyboardType: TextInputType.phone,
             onChanged: handleRegistrationPhoneChanged,
-            decoration: const InputDecoration(labelText: "Main phone"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).mainPhone),
           ),
           buildInlineVerificationStatus(
             verified: inlinePhoneVerified,
@@ -3289,7 +3319,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             unverifiedText: "Not verified",
           ),
           const SizedBox(height: 12),
-          const Text("Additional phones"),
+          Text(mobileStrings(context).additionalPhones),
           const SizedBox(height: 8),
           ...extraPhoneControllers.asMap().entries.map((entry) {
             final index = entry.key;
@@ -3301,7 +3331,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                 Expanded(
                   child: TextField(
                     controller: controller,
-                    decoration: const InputDecoration(labelText: "Phone"),
+                    decoration: InputDecoration(
+                        labelText: mobileStrings(context).phone),
                     keyboardType: TextInputType.phone,
                     onChanged: (value) => updateExtraPhone(index, value),
                   ),
@@ -3315,51 +3346,56 @@ class _ProfileScreenState extends State<ProfileScreen>
           }),
           TextButton(
             onPressed: addExtraPhone,
-            child: const Text("Add phone"),
+            child: Text(mobileStrings(context).addPhone),
           ),
           const SizedBox(height: 12),
           UkPostalAddressForm(
             controllers: profileAddressControllers(),
-            postcodeLabel: "Company postcode",
-            addressLine1Label: "Company Address Line 1",
+            postcodeLabel: mobileStrings(context).companyPostcode,
+            addressLine1Label: mobileStrings(context).companyAddressLine1,
           ),
           const SizedBox(height: 12),
           TextField(
             controller: bioController,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: "About"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).about),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: companyGoalsController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: "Our goals and objectives",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).ourGoals,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: companyAdvantagesController,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: "Our advantages"),
+            decoration: InputDecoration(
+                labelText: mobileStrings(context).ourAdvantages),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: companyClientsController,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: "Our clients"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).ourClients),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: companyWhoWeAreController,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: "Who we are"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).whoWeAre),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: companyHistoryController,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: "Our history"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).ourHistory),
           ),
           buildCompanyGalleryEditor(),
         ],
@@ -3368,14 +3404,15 @@ class _ProfileScreenState extends State<ProfileScreen>
           const SizedBox(height: 12),
           UkPostalAddressForm(
             controllers: profileAddressControllers(),
-            postcodeLabel: "Postcode",
-            addressLine1Label: "Address Line 1",
+            postcodeLabel: mobileStrings(context).postcode,
+            addressLine1Label: mobileStrings(context).addressLine1,
           ),
           const SizedBox(height: 12),
           TextField(
             controller: bioController,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: "About"),
+            decoration:
+                InputDecoration(labelText: mobileStrings(context).about),
           ),
         ],
 
@@ -3392,12 +3429,14 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(firstProfileCreation ? 'Registration' : 'Profile'),
+        title: Text(firstProfileCreation
+            ? mobileStrings(context).registration
+            : mobileStrings(context).profile),
         actions: [
           if (firstProfileCreation)
             TextButton(
               onPressed: loading ? null : cancelRegistration,
-              child: const Text('Cancel'),
+              child: Text(mobileStrings(context).cancel),
             ),
           IconButton(
             icon: const Icon(Icons.logout),
@@ -3447,14 +3486,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     : kIsWeb
                                         ? () => setState(() => completionStep--)
                                         : backRegistrationStep,
-                                child: const Text('Back'),
+                                child: Text(mobileStrings(context).back),
                               ),
                             const Spacer(),
                             if (!editingRegistrationDetails &&
                                 completionSteps[completionStep].optional)
                               TextButton(
                                 onPressed: loading ? null : saveProfile,
-                                child: const Text('Skip'),
+                                child: Text(mobileStrings(context).skip),
                               ),
                             const SizedBox(width: 8),
                             Flexible(
@@ -3473,11 +3512,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       )
                                     : Text(
                                         editingRegistrationDetails
-                                            ? 'Continue to verification'
+                                            ? mobileStrings(context)
+                                                .continueVerification
                                             : completionStep ==
                                                     completionSteps.length - 1
-                                                ? 'Complete registration'
-                                                : 'Next',
+                                                ? mobileStrings(context)
+                                                    .completeRegistration
+                                                : mobileStrings(context).next,
                                         textAlign: TextAlign.center,
                                         maxLines: 2),
                               ),
@@ -3491,7 +3532,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             child: loading
                                 ? const CircularProgressIndicator(
                                     color: Colors.white)
-                                : const Text('Save profile'),
+                                : Text(mobileStrings(context).saveProfile),
                           ),
                         ),
                 ),
@@ -3575,7 +3616,7 @@ class _PhoneSmsVerificationDialogState
         if (user == null) {
           throw FirebaseAuthException(
             code: 'user-signed-out',
-            message: 'Please sign in again before verifying your phone number.',
+            message: mobileStrings(context).signInAgainVerifyPhone,
           );
         }
         verifyingUserId = user.uid;
@@ -3690,7 +3731,7 @@ class _PhoneSmsVerificationDialogState
       if (currentUser == null) {
         throw FirebaseAuthException(
           code: "user-signed-out",
-          message: "Please sign in again before verifying your phone number.",
+          message: mobileStrings(context).signInAgainVerifyPhone,
         );
       }
 
@@ -3747,7 +3788,7 @@ class _PhoneSmsVerificationDialogState
   Widget build(BuildContext context) {
     final busy = sendingCode || verifyingCode;
     return AlertDialog(
-      title: const Text("Verify your phone number"),
+      title: Text(mobileStrings(context).verifyYourPhone),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3761,8 +3802,8 @@ class _PhoneSmsVerificationDialogState
             keyboardType: TextInputType.number,
             maxLength: 6,
             enabled: !busy,
-            decoration: const InputDecoration(
-              labelText: "6-digit verification code",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).verificationCode,
               counterText: "",
             ),
           ),
@@ -3781,13 +3822,15 @@ class _PhoneSmsVerificationDialogState
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: const Text("Change phone number"),
+          child: Text(mobileStrings(context).changePhone),
         ),
         TextButton(
           onPressed:
               busy || resendSeconds > 0 ? null : () => sendCode(resend: true),
           child: Text(
-            resendSeconds > 0 ? "Resend in ${resendSeconds}s" : "Resend code",
+            resendSeconds > 0
+                ? "Resend in ${resendSeconds}s"
+                : mobileStrings(context).resendCode,
           ),
         ),
         ElevatedButton(
@@ -3798,7 +3841,7 @@ class _PhoneSmsVerificationDialogState
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text("Verify"),
+              : Text(mobileStrings(context).verify),
         ),
       ],
     );
@@ -3842,7 +3885,7 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
       if (!mounted) return;
       setState(() => processing = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not crop avatar image")),
+        SnackBar(content: Text(mobileStrings(context).couldNotCrop)),
       );
     }
   }
@@ -3853,7 +3896,7 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
     final cropSize = math.min(screenWidth - 80, 300).toDouble();
 
     return AlertDialog(
-      title: const Text("Position avatar"),
+      title: Text(mobileStrings(context).positionAvatar),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3898,10 +3941,10 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            "Drag to position. Pinch to zoom.",
+          Text(
+            mobileStrings(context).dragPinch,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.muted,
               fontWeight: FontWeight.w700,
             ),
@@ -3911,7 +3954,7 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
       actions: [
         TextButton(
           onPressed: processing ? null : () => Navigator.pop(context),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(context).cancel),
         ),
         ElevatedButton(
           onPressed: processing ? null : () => confirmCrop(cropSize),
@@ -3924,7 +3967,7 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text("Use avatar"),
+              : Text(mobileStrings(context).useAvatar),
         ),
       ],
     );

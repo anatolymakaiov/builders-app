@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
@@ -51,7 +52,7 @@ class _MapJobsScreenState extends State<MapJobsScreen> {
               onPressed: () {
                 mapController.move(LatLng(job.lat, job.lng), 14);
               },
-              child: const Text("Show on map"),
+              child: Text(mobileStrings(context).showOnMap),
             ),
           ),
         ),
@@ -63,7 +64,7 @@ class _MapJobsScreenState extends State<MapJobsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Jobs Map"),
+        title: Text(mobileStrings(context).jobsMap),
       ),
       body: StreamBuilder<List<Job>>(
         stream: jobRepository.getJobs(),

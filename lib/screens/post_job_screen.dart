@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -190,7 +191,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
           labelText: label,
           hintText: hintText,
           suffixIcon: IconButton(
-            tooltip: 'Dictate $label',
+            tooltip: mobileStrings(context).dictateField(label),
             onPressed: () => dictateInto(label, controller),
             icon: const Icon(Icons.mic_none),
           ),
@@ -237,7 +238,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       debugPrint("PICK JOB PHOTOS ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not select job photos")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSelectJobPhotos)),
       );
     } finally {
       if (mounted) setState(() => pickingPhotos = false);
@@ -300,7 +301,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Vacancy text imported")),
+        SnackBar(content: Text(mobileStrings(context).vacancyTextImported)),
       );
     } on VacancyImportException catch (e) {
       if (!mounted) return;
@@ -311,9 +312,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
       debugPrint("VACANCY IMPORT ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "Could not import this vacancy file. You can create it manually.",
+            mobileStrings(context).vacancyImportFailed,
           ),
         ),
       );
@@ -366,12 +367,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Billing required"),
+        title: Text(mobileStrings(context).billingRequired),
         content: Text(message),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Open Billing"),
+            child: Text(mobileStrings(context).openBilling),
           ),
         ],
       ),
@@ -403,6 +404,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     if (!await ModerationHoldService().ensureCurrentUserNotHeld(context)) {
       return;
     }
+    if (!mounted) return;
 
     final taxonomyRole = JobTaxonomyService.roleFor(selectedTrade);
     final title = taxonomyRole?.canonical ?? '';
@@ -412,43 +414,43 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
 
     if (!tradeWasSelected || title.isEmpty) {
-      showValidationMessage("Select a trade from the list.");
+      showValidationMessage(mobileStrings(context).selectTradeList);
       return;
     }
 
     if (postcode.isEmpty) {
-      showValidationMessage("Enter a site postcode.");
+      showValidationMessage(mobileStrings(context).enterSitePostcode);
       return;
     }
 
     if (!addressLookupService.isValidPostcode(postcode)) {
       showValidationMessage(
-        "Enter a full UK postcode, for example SW1A 1AA.",
+        mobileStrings(context).fullUkPostcode,
       );
       return;
     }
 
     postcodeController.text = postcode;
     if (streetController.text.trim().isEmpty) {
-      showValidationMessage("Enter Address Line 1.");
+      showValidationMessage(mobileStrings(context).enterStreet);
       return;
     }
     if (cityController.text.trim().isEmpty) {
-      showValidationMessage("Enter Town / City.");
+      showValidationMessage(mobileStrings(context).enterCity);
       return;
     }
     if (countryController.text.trim().isEmpty) {
-      showValidationMessage("Enter Country.");
+      showValidationMessage(mobileStrings(context).enterCountry);
       return;
     }
     if (widget.existingJob == null && selectedStartDate == null) {
-      showValidationMessage("Choose the expected start date.");
+      showValidationMessage(mobileStrings(context).selectExpectedStart);
       return;
     }
     if (widget.existingJob == null &&
         selectedStartDate != null &&
         isHistoricalJobStartDate(selectedStartDate!)) {
-      showValidationMessage("Expected start date cannot be in the past.");
+      showValidationMessage(mobileStrings(context).expectedNotPast);
       return;
     }
 
@@ -577,8 +579,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
         StroykaActionFeedback.showSuccess(
           context,
           semanticLabel: widget.existingJob != null
-              ? "Vacancy edit sent for review"
-              : "Vacancy sent for approval",
+              ? mobileStrings(context).vacancyEditReview
+              : mobileStrings(context).vacancyReview,
         );
         Navigator.pop(context);
       }
@@ -607,8 +609,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
         setState(() => loading = false);
         StroykaActionFeedback.showError(
           context,
-          message: "Could not save job",
-          semanticLabel: "Could not save job",
+          message: mobileStrings(context).couldNotSaveJob,
+          semanticLabel: mobileStrings(context).couldNotSaveJob,
         );
       }
     }
@@ -618,7 +620,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existingJob != null ? "Edit Job" : "Post Job"),
+        title: Text(widget.existingJob != null
+            ? mobileStrings(context).editJobVariant
+            : mobileStrings(context).postJob),
       ),
       body: StroykaScreenBody(
         child: SingleChildScrollView(
@@ -653,8 +657,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
                           }
                         },
                         child: Text(postingAccessLimited
-                            ? 'Open Billing'
-                            : 'Retry access check'),
+                            ? mobileStrings(context).openBilling
+                            : mobileStrings(context).retryAccess),
                       ),
                     ]),
                   ),
@@ -668,8 +672,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       icon: const Icon(Icons.upload_file_outlined),
                       label: Text(
                         importingVacancy
-                            ? "Parsing vacancy file..."
-                            : "Import Vacancy File",
+                            ? mobileStrings(context).parsingVacancy
+                            : mobileStrings(context).importVacancy,
                       ),
                     ),
                   ),
@@ -691,21 +695,22 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: siteController,
-                  decoration: const InputDecoration(labelText: "Site"),
+                  decoration:
+                      InputDecoration(labelText: mobileStrings(context).site),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: durationController,
-                  decoration: const InputDecoration(
-                    labelText: "Duration (e.g. 2 weeks)",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).durationField,
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: weeklyHoursController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: "Hours per week",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).hoursPerWeek,
                     hintText: "40",
                   ),
                 ),
@@ -714,11 +719,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   onTap: loading ? null : pickStartDate,
                   borderRadius: BorderRadius.circular(4),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: "Expected start date",
-                      helperText:
-                          "Choose the expected or approximate date the work will begin.",
-                      suffixIcon: Icon(Icons.calendar_month_outlined),
+                    decoration: InputDecoration(
+                      labelText: mobileStrings(context).expectedStartDate,
+                      helperText: mobileStrings(context).expectedStartHelp,
+                      suffixIcon: const Icon(Icons.calendar_month_outlined),
                     ),
                     child: Text(formatJobStartDate(selectedStartDate)),
                   ),
@@ -727,30 +731,37 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 TextField(
                   controller: positionsController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: "Workers needed",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).workersNeeded,
                   ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: jobType,
-                  items: const [
-                    DropdownMenuItem(value: "hourly", child: Text("Daywork")),
-                    DropdownMenuItem(value: "price", child: Text("Price")),
+                  items: [
                     DropdownMenuItem(
-                        value: "negotiable", child: Text("Negotiable")),
+                        value: "hourly",
+                        child: Text(mobileStrings(context).daywork)),
+                    DropdownMenuItem(
+                        value: "price",
+                        child: Text(mobileStrings(context).price)),
+                    DropdownMenuItem(
+                        value: "negotiable",
+                        child: Text(mobileStrings(context).negotiable)),
                   ],
                   onChanged: (v) => setState(() => jobType = v!),
-                  decoration: const InputDecoration(
-                    labelText: "Work format",
-                    hintText: "Daywork, price, negotiable",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).workFormat,
+                    hintText: mobileStrings(context).workFormatsHint,
                   ),
                 ),
                 if (jobType != "negotiable")
                   TextField(
                     controller: rateController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: "Rate (£)"),
+                    decoration: InputDecoration(
+                        labelText: mobileStrings(context).rateGbp),
                   ),
                 const SizedBox(height: 12),
                 UkPostalAddressForm(
@@ -764,7 +775,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     country: countryController,
                   ),
                   lookupService: addressLookupService,
-                  addressLine1Label: "Address Line 1",
+                  addressLine1Label: mobileStrings(context).addressLine1,
                   onLookupResult: (address) {
                     postcodeLatitude = address.latitude;
                     postcodeLongitude = address.longitude;
@@ -772,48 +783,50 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 ),
                 const SizedBox(height: 12),
                 dictationField(
-                  label: 'Description',
+                  label: mobileStrings(context).description,
                   controller: descriptionController,
                   maxLines: 4,
                 ),
                 const SizedBox(height: 12),
                 dictationField(
-                  label: 'Responsibilities',
+                  label: mobileStrings(context).responsibilities,
                   controller: responsibilitiesController,
                   maxLines: 4,
                 ),
                 const SizedBox(height: 12),
                 dictationField(
-                  label: 'Candidate requirements',
+                  label: mobileStrings(context).candidateRequirements,
                   controller: candidateRequirementsController,
                   maxLines: 3,
-                  hintText: 'Experience, skills, right to work, references',
+                  hintText: mobileStrings(context).requirementsHint,
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: requiredDocumentsController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: "Required documents / certifications",
-                    hintText: "CSCS, PPE, certifications, tools, documents",
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).requiredDocuments,
+                    hintText: mobileStrings(context).jobDocumentsHint,
                   ),
                 ),
                 const SizedBox(height: 12),
                 dictationField(
-                  label: 'Additional information',
+                  label: mobileStrings(context).additionalInformation,
                   controller: additionalInformationController,
                   maxLines: 4,
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton(
                   onPressed: loading || pickingPhotos ? null : pickJobPhotos,
-                  child:
-                      Text(pickingPhotos ? "Opening photos..." : "Add photos"),
+                  child: Text(pickingPhotos
+                      ? mobileStrings(context).openingPhotos
+                      : mobileStrings(context).addPhotos),
                 ),
                 if (jobPhotos.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text("${jobPhotos.length} new photos selected"),
+                    child: Text(mobileStrings(context)
+                        .photosSelected(jobPhotos.length)),
                   ),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -827,8 +840,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     child: loading
                         ? const CircularProgressIndicator()
                         : Text(widget.existingJob != null
-                            ? "Update Job"
-                            : "Create Job"),
+                            ? mobileStrings(context).updateJob
+                            : mobileStrings(context).createJob),
                   ),
                 ),
               ],

@@ -8,6 +8,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_options.dart';
+import 'l10n/generated/app_localizations.dart';
+import 'l10n/mobile_locale.dart';
 import 'services/app_navigation.dart';
 import 'services/notification_service.dart';
 import 'services/multi_account_service.dart';
@@ -37,7 +39,13 @@ Future<void> main() async {
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
-  runApp(const JobApp());
+  final auth = FirebaseAuth.instance;
+  final locale = MobileLocale(
+    accounts: auth.authStateChanges().map((user) => user?.uid),
+    initialAccount: auth.currentUser?.uid,
+  );
+  await locale.ready;
+  runApp(MobileLocaleScope(controller: locale, child: const JobApp()));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_initializeNotifications());
   });
@@ -57,7 +65,20 @@ class JobApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = MobileLocaleScope.maybeOf(context);
+    if (locale == null) return _app(const Locale('en'));
+    return ValueListenableBuilder<Locale>(
+      valueListenable: locale,
+      builder: (_, selected, child) => _app(selected, home: child),
+      child: const AuthGate(),
+    );
+  }
+
+  Widget _app(Locale locale, {Widget? home}) {
     return MaterialApp(
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       title: 'STROYKA',
       navigatorKey: appNavigatorKey,
       navigatorObservers: [KeyboardDismissNavigatorObserver()],
@@ -72,7 +93,7 @@ class JobApp extends StatelessWidget {
           ),
         );
       },
-      home: const AuthGate(),
+      home: home ?? const AuthGate(),
     );
   }
 }
@@ -168,6 +189,24 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         );
       },
       resolved: (context, user, resolution, refresh) {
+        final settings = resolution.profile['settings'];
+        final legacyChoice = (settings is Map ? settings['language'] : null) ??
+            resolution.profile['language'];
+        final onboarding =
+            resolution.destination == AuthSessionDestination.registration ||
+                resolution.destination == AuthSessionDestination.legal ||
+                resolution.destination == AuthSessionDestination.profile;
+        if (legacyChoice is String || onboarding) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              MobileLocaleScope.read(context)?.restoreAccountChoice(
+                user.uid,
+                legacyChoice: legacyChoice is String ? legacyChoice : null,
+                onboarding: onboarding,
+              );
+            }
+          });
+        }
         switch (resolution.destination) {
           case AuthSessionDestination.registration:
             return LoginScreen(

@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/app_photo_grid_gallery.dart';
 import '../widgets/company_profile_sections.dart';
+import '../widgets/mobile_language_menu.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/account_switcher.dart';
 import '../services/multi_account_service.dart';
@@ -55,6 +57,8 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
   final picker = ImagePicker();
   final jobRepository = JobRepository();
   final Map<String, Stream<List<Job>>> jobStreams = {};
+  (String, String?)? _profileKey;
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _profileStream;
   String viewerRole = "worker";
   bool uploadingCompanyPhotos = false;
 
@@ -171,13 +175,13 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text("Hold employer profile"),
+              title: Text(mobileStrings(context).holdEmployer),
               content: TextField(
                 controller: controller,
                 maxLines: 5,
                 decoration: InputDecoration(
-                  labelText: "Message to employer",
-                  hintText: "Explain why this profile is temporarily suspended",
+                  labelText: mobileStrings(context).messageToEmployer,
+                  hintText: mobileStrings(context).holdProfileReason,
                   errorText: errorText,
                   border: const StroykaInputBorder(),
                 ),
@@ -185,7 +189,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text("Cancel"),
+                  child: Text(mobileStrings(context).cancel),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -198,7 +202,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                     }
                     Navigator.pop(context, text);
                   },
-                  child: const Text("Hold"),
+                  child: Text(mobileStrings(context).hold),
                 ),
               ],
             );
@@ -254,7 +258,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
     await service.sendAdminHoldMessage(
       userId: widget.userId,
       role: "employer",
-      title: "Profile temporarily suspended",
+      title: 'Profile temporarily suspended',
       message: message,
       relatedTargetType: "profile_hold",
       relatedTargetId: widget.userId,
@@ -332,10 +336,15 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
   }
 
   String _companyJobStatusLabel(Job job) {
-    if (job.moderationStatus == "pending_review") return "PENDING";
-    if (job.moderationStatus == "rejected") return "REJECTED";
-    if (job.isFullyFilled) return "FILLED";
-    return job.isClosed ? "INACTIVE" : "ACTIVE";
+    final strings = mobileStrings(context);
+    if (job.moderationStatus == "pending_review") {
+      return strings.pending.toUpperCase();
+    }
+    if (job.moderationStatus == "rejected") {
+      return strings.rejected.toUpperCase();
+    }
+    if (job.isFullyFilled) return strings.filled.toUpperCase();
+    return (job.isClosed ? strings.inactive : strings.active).toUpperCase();
   }
 
   Color _companyJobStatusColor(Job job) {
@@ -381,7 +390,8 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
       debugPrint("COMPANY PHOTOS UPLOAD ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not upload company photos")),
+        SnackBar(
+            content: Text(mobileStrings(context).couldNotUploadCompanyPhotos)),
       );
     } finally {
       if (mounted) setState(() => uploadingCompanyPhotos = false);
@@ -394,6 +404,11 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
       FirebaseAuth.instance.currentUser?.uid,
       widget.userId,
     );
+    final profileKey = (widget.userId, FirebaseAuth.instance.currentUser?.uid);
+    if (_profileKey != profileKey) {
+      _profileKey = profileKey;
+      _profileStream = SafeProfileService().profile(widget.userId).snapshots();
+    }
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -421,11 +436,11 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                   },
                 ),
               )
-            : const Text("Company Profile"),
+            : Text(mobileStrings(context).companyProfile),
         actions: [
           if (isMyCompany) ...[
             IconButton(
-              tooltip: "Support",
+              tooltip: mobileStrings(context).support,
               icon: const Icon(Icons.support_agent_outlined),
               onPressed: () => SupportRequestService.showSupportDialog(context),
             ),
@@ -441,7 +456,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                 if (!context.mounted || saved != true) return;
                 StroykaActionFeedback.showSuccess(
                   context,
-                  semanticLabel: "Profile saved",
+                  semanticLabel: mobileStrings(context).profileSaved,
                 );
               },
             ),
@@ -456,7 +471,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
             ),
           ] else ...[
             IconButton(
-              tooltip: "Report company",
+              tooltip: mobileStrings(context).reportCompany,
               icon: const Icon(Icons.flag_outlined),
               onPressed: () => ReportService.showReportDialog(
                 context,
@@ -468,14 +483,14 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
         ],
       ),
       body: StreamBuilder<DocumentSnapshot>(
-        stream: SafeProfileService().profile(widget.userId).snapshots(),
+        stream: _profileStream,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (!snapshot.data!.exists) {
-            return const Center(child: Text("Company not found"));
+            return Center(child: Text(mobileStrings(context).companyNotFound));
           }
 
           final data = snapshot.data!.data() as Map<String, dynamic>;
@@ -551,21 +566,21 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
           }
 
           if (profileHeld && !isMyCompany && !isAdminViewer) {
-            return const StroykaScreenBody(
+            return StroykaScreenBody(
               child: Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: StroykaSurface(
-                    padding: EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.lock_clock_outlined, size: 42),
-                        SizedBox(height: 12),
+                        const Icon(Icons.lock_clock_outlined, size: 42),
+                        const SizedBox(height: 12),
                         Text(
-                          "This profile is temporarily unavailable.",
+                          mobileStrings(context).profileUnavailable,
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -611,8 +626,8 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                     onPressed: openAdminInbox,
                                     icon: const Icon(
                                         Icons.mark_email_unread_outlined),
-                                    label: const Text(
-                                        "View Administrator Message"),
+                                    label: Text(mobileStrings(context)
+                                        .viewAdminMessage),
                                   ),
                                 ],
                               ),
@@ -622,14 +637,16 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                       ),
                     ),
                   StroykaProfileHeader(
-                    title: name.isEmpty ? "Company" : name,
+                    leadingHeaderAction:
+                        isMyCompany ? const MobileLanguageMenu() : null,
+                    title: name.isEmpty ? mobileStrings(context).company : name,
                     avatarUrl: logo.isEmpty ? null : logo,
                     headerImageUrl: headerImage.isEmpty ? null : headerImage,
                     fallbackIcon: Icons.business,
                     rightBottomAction: !isMyCompany
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,
-                            tooltip: "Message company",
+                            tooltip: mobileStrings(context).messageCompany,
                             onPressed: () => ProfileCommunicationService
                                 .openDirectProfileChat(
                               context: context,
@@ -649,17 +666,24 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                     ? Icons.restore_outlined
                                     : Icons.pause_circle_outline),
                                 label: Text(profileHeld
-                                    ? "Restore Profile"
-                                    : "Hold Profile"),
+                                    ? mobileStrings(context).restoreProfile
+                                    : mobileStrings(context).holdProfile),
                               ),
                             ],
                           )
                         : null,
                   ),
                   StroykaTabBar(
-                    labels: showBilling
-                        ? employerOwnProfileTabs
-                        : employerPublicProfileTabs,
+                    labels: [
+                      mobileStrings(context).info,
+                      mobileStrings(context).contacts,
+                      mobileStrings(context).vacancies,
+                      mobileStrings(context).photos,
+                      if (showBilling) ...[
+                        mobileStrings(context).calendar,
+                        mobileStrings(context).billing,
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 10),
                   Expanded(
@@ -704,10 +728,11 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                             }
 
                             if (snapshot.hasError) {
-                              return const Center(
+                              return Center(
                                 child: Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: Text("Could not load vacancies"),
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(mobileStrings(context)
+                                      .couldNotLoadVacancies),
                                 ),
                               );
                             }
@@ -715,11 +740,11 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                             final jobs = snapshot.data ?? const <Job>[];
 
                             if (jobs.isEmpty) {
-                              return const Center(
+                              return Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text("No vacancies to display."),
+                                    Text(mobileStrings(context).noVacancies),
                                   ],
                                 ),
                               );
@@ -778,8 +803,9 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                         : addCompanyPhoto,
                                     icon: const Icon(Icons.add_a_photo),
                                     label: Text(uploadingCompanyPhotos
-                                        ? "Uploading..."
-                                        : "Add company photos"),
+                                        ? mobileStrings(context).uploading
+                                        : mobileStrings(context)
+                                            .addCompanyPhotos),
                                   ),
                                 ),
                               ),
@@ -789,9 +815,10 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                 child: LinearProgressIndicator(),
                               ),
                             if (photos.isEmpty)
-                              const StroykaSurface(
-                                padding: EdgeInsets.all(18),
-                                child: Text("No company photos yet"),
+                              StroykaSurface(
+                                padding: const EdgeInsets.all(18),
+                                child: Text(
+                                    mobileStrings(context).noCompanyPhotos),
                               )
                             else
                               StroykaSurface(
@@ -880,12 +907,12 @@ class _BillingSectionState extends State<_BillingSection>
           await BillingService().getAuthoritativeCompanyBillingStatus();
       if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Billing status refreshed")),
+        SnackBar(content: Text(mobileStrings(context).billingRefreshed)),
       );
     } catch (_) {
       if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not refresh billing status")),
+        SnackBar(content: Text(mobileStrings(context).couldNotRefreshBilling)),
       );
     } finally {
       if (mounted) setState(() => refreshing = false);
@@ -918,9 +945,9 @@ class _BillingSectionState extends State<_BillingSection>
       await _refreshBillingStatus(silent: true);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "Direct Debit setup opened. Return here to refresh status.",
+            mobileStrings(context).debitSetupOpened,
           ),
         ),
       );
@@ -938,7 +965,7 @@ class _BillingSectionState extends State<_BillingSection>
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not start Direct Debit setup")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSetupDebit)),
       );
     } finally {
       if (mounted) setState(() => settingUpPlanId = null);
@@ -958,7 +985,7 @@ class _BillingSectionState extends State<_BillingSection>
       }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Billing plan updated")),
+        SnackBar(content: Text(mobileStrings(context).billingPlanUpdated)),
       );
     } on FirebaseFunctionsException catch (e) {
       if (!context.mounted) return;
@@ -968,7 +995,7 @@ class _BillingSectionState extends State<_BillingSection>
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not change billing plan")),
+        SnackBar(content: Text(mobileStrings(context).couldNotChangePlan)),
       );
     } finally {
       if (mounted) setState(() => changingPlanId = null);
@@ -979,18 +1006,18 @@ class _BillingSectionState extends State<_BillingSection>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Cancel Direct Debit?"),
-        content: const Text(
-          "New vacancy publishing will pause while Direct Debit is restored. Existing live vacancies stay visible during the 3 day recovery window.",
+        title: Text(mobileStrings(dialogContext).cancelDirectDebitQuestion),
+        content: Text(
+          mobileStrings(dialogContext).billingRecovery,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Yes"),
+            child: Text(mobileStrings(dialogContext).yes),
           ),
         ],
       ),
@@ -1008,12 +1035,12 @@ class _BillingSectionState extends State<_BillingSection>
       }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Direct Debit cancellation requested")),
+        SnackBar(content: Text(mobileStrings(context).debitCancelRequested)),
       );
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not cancel Direct Debit")),
+        SnackBar(content: Text(mobileStrings(context).couldNotCancelDebit)),
       );
     } finally {
       if (mounted) setState(() => refreshing = false);
@@ -1071,9 +1098,9 @@ class _BillingSectionState extends State<_BillingSection>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Billing",
-                style: TextStyle(
+              Text(
+                mobileStrings(context).billing,
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                 ),
@@ -1089,8 +1116,8 @@ class _BillingSectionState extends State<_BillingSection>
                   ),
                   if (trialActive) ...[
                     const SizedBox(width: 8),
-                    const _BillingPill(
-                      label: "Trial active",
+                    _BillingPill(
+                      label: mobileStrings(context).trialActive,
                       active: true,
                     ),
                   ],
@@ -1098,11 +1125,11 @@ class _BillingSectionState extends State<_BillingSection>
               ),
               const SizedBox(height: 12),
               _BillingRow(
-                label: "Current plan",
+                label: mobileStrings(context).currentPlan,
                 value: planName.isEmpty ? "No plan selected" : planName,
               ),
               _BillingRow(
-                label: "Vacancy slot limit",
+                label: mobileStrings(context).vacancySlotLimit,
                 value: totalSlots.toString(),
               ),
               StreamBuilder<int>(
@@ -1115,11 +1142,11 @@ class _BillingSectionState extends State<_BillingSection>
                   return Column(
                     children: [
                       _BillingRow(
-                        label: "Used slots",
+                        label: mobileStrings(context).usedSlots,
                         value: usedJobPosts.toString(),
                       ),
                       _BillingRow(
-                        label: "Available slots",
+                        label: mobileStrings(context).availableSlots,
                         value: calculatedAvailable.toString(),
                       ),
                     ],
@@ -1127,19 +1154,19 @@ class _BillingSectionState extends State<_BillingSection>
                 },
               ),
               _BillingRow(
-                label: "Billing email",
+                label: mobileStrings(context).billingEmail,
                 value: billingEmail,
               ),
               _BillingRow(
-                label: "Billing email status",
+                label: mobileStrings(context).billingEmailStatus,
                 value: billingEmailVerified ? "Verified" : "Provided",
               ),
               _BillingRow(
-                label: "Billing status",
+                label: mobileStrings(context).billingStatus,
                 value: BillingService.formatLabel(billingStatus),
               ),
               _BillingRow(
-                label: "Subscription status",
+                label: mobileStrings(context).subscriptionStatus,
                 value: BillingService.formatLabel(subscriptionStatus),
               ),
               _BillingRow(
@@ -1147,19 +1174,19 @@ class _BillingSectionState extends State<_BillingSection>
                 value: directDebitConfigured ? "Active" : "Set up required",
               ),
               _BillingRow(
-                label: "Trial status",
+                label: mobileStrings(context).trialStatus,
                 value: BillingService.formatLabel(trialStatus),
               ),
               _BillingRow(
-                label: "Trial end date",
+                label: mobileStrings(context).trialEndDate,
                 value: BillingService.formatDate(trialEndsAt),
               ),
               _BillingRow(
-                label: "Payment status",
+                label: mobileStrings(context).paymentStatus,
                 value: paymentStatusLabel,
               ),
               _BillingRow(
-                label: "Next billing date",
+                label: mobileStrings(context).nextBillingDate,
                 value: BillingService.formatDate(
                   billing["nextChargeDate"] ??
                       billing["nextBillingDate"] ??
@@ -1168,13 +1195,13 @@ class _BillingSectionState extends State<_BillingSection>
               ),
               if (pendingPlanId.isNotEmpty)
                 _BillingRow(
-                  label: "Pending plan",
+                  label: mobileStrings(context).pendingPlan,
                   value:
                       "${BillingService.formatLabel(pendingPlanId)} from ${BillingService.formatDate(billing["pendingPlanEffectiveAt"])}",
                 ),
               if (trialActive)
                 _BillingRow(
-                  label: "Trial days left",
+                  label: mobileStrings(context).trialDaysLeft,
                   value: trialDaysLeft.toString(),
                 ),
             ],
@@ -1247,13 +1274,13 @@ class _BillingSectionState extends State<_BillingSection>
                       child: Text(
                         directDebitConfigured
                             ? changeBusy
-                                ? "Updating plan..."
+                                ? mobileStrings(context).updatingPlan
                                 : isCurrentPlan
-                                    ? "Current plan"
-                                    : "Change plan"
+                                    ? mobileStrings(context).currentPlan
+                                    : mobileStrings(context).changePlan
                             : planBusy
-                                ? "Opening Direct Debit..."
-                                : "Set up Direct Debit",
+                                ? mobileStrings(context).openingDebit
+                                : mobileStrings(context).setupDirectDebit,
                       ),
                     ),
                   ),
@@ -1273,20 +1300,20 @@ class _BillingSectionState extends State<_BillingSection>
                 OutlinedButton.icon(
                   onPressed: refreshing ? null : () => _refreshBillingStatus(),
                   icon: const Icon(Icons.refresh),
-                  label: const Text("Refresh"),
+                  label: Text(mobileStrings(context).refresh),
                 ),
                 OutlinedButton.icon(
                   onPressed: settingUpPlanId != null
                       ? null
                       : () => _setUpDirectDebit(context, currentPlanId),
                   icon: const Icon(Icons.account_balance),
-                  label: const Text("Replace Direct Debit"),
+                  label: Text(mobileStrings(context).replaceDirectDebit),
                 ),
                 OutlinedButton.icon(
                   onPressed:
                       refreshing ? null : () => _cancelDirectDebit(context),
                   icon: const Icon(Icons.cancel_outlined),
-                  label: const Text("Cancel Direct Debit"),
+                  label: Text(mobileStrings(context).cancelDirectDebit),
                 ),
               ],
             ),

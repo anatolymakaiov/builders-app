@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../services/job_taxonomy_service.dart';
@@ -98,7 +99,7 @@ class _FilterSheetState extends State<FilterSheet> {
                     foregroundColor: Colors.white,
                     backgroundColor: Colors.black87,
                   ),
-                  child: const Text("Reset"),
+                  child: Text(mobileStrings(context).reset),
                 )
               ],
             ),
@@ -107,9 +108,9 @@ class _FilterSheetState extends State<FilterSheet> {
 
             /// TRADE
 
-            const Text(
-              "Trade",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).trade,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 8),
@@ -119,7 +120,8 @@ class _FilterSheetState extends State<FilterSheet> {
               items: trades
                   .map((item) => DropdownMenuItem(
                         value: item,
-                        child: Text(item),
+                        child: Text(
+                            item == 'All' ? mobileStrings(context).all : item),
                       ))
                   .toList(),
               onChanged: (value) {
@@ -138,22 +140,26 @@ class _FilterSheetState extends State<FilterSheet> {
 
             /// JOB TYPE
 
-            const Text(
-              "Work format",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).workFormat,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 8),
 
             DropdownButtonFormField<String>(
               initialValue: jobType,
-              items: const [
-                DropdownMenuItem(value: "All", child: Text("All")),
-                DropdownMenuItem(value: "hourly", child: Text("Daywork")),
-                DropdownMenuItem(value: "price", child: Text("Price")),
+              items: [
+                DropdownMenuItem(
+                    value: "All", child: Text(mobileStrings(context).all)),
+                DropdownMenuItem(
+                    value: "hourly",
+                    child: Text(mobileStrings(context).daywork)),
+                DropdownMenuItem(
+                    value: "price", child: Text(mobileStrings(context).price)),
                 DropdownMenuItem(
                   value: "negotiable",
-                  child: Text("Negotiable"),
+                  child: Text(mobileStrings(context).negotiable),
                 ),
               ],
               onChanged: (value) {
@@ -171,9 +177,9 @@ class _FilterSheetState extends State<FilterSheet> {
             const SizedBox(height: 16),
 
             if (widget.showDistance) ...[
-              const Text(
-                "Postcode",
-                style: TextStyle(
+              Text(
+                mobileStrings(context).postcode,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -181,10 +187,10 @@ class _FilterSheetState extends State<FilterSheet> {
               TextField(
                 controller: postcodeController,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  border: StroykaInputBorder(),
+                decoration: InputDecoration(
+                  border: const StroykaInputBorder(),
                   hintText: "SW1A 1AA",
-                  helperText: "Distance is calculated from this postcode.",
+                  helperText: mobileStrings(context).distancePostcodeHelp,
                 ),
               ),
 
@@ -192,9 +198,9 @@ class _FilterSheetState extends State<FilterSheet> {
 
               /// DISTANCE
 
-              const Text(
-                "Distance",
-                style: TextStyle(
+              Text(
+                mobileStrings(context).distance,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -239,7 +245,9 @@ class _FilterSheetState extends State<FilterSheet> {
                     ),
                   );
                 },
-                child: Text(widget.actionLabel),
+                child: Text(widget.actionLabel == 'Apply filters'
+                    ? mobileStrings(context).applyFilters
+                    : widget.actionLabel),
               ),
             )
           ],

@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,6 +23,7 @@ import '../services/stroyka_action_feedback.dart';
 import '../services/support_request_service.dart';
 import 'chat_screen.dart';
 import '../widgets/mobile_offer_flow.dart';
+import '../widgets/mobile_language_menu.dart';
 import 'application_details_screen.dart';
 import '../widgets/phone_link.dart';
 import '../widgets/profile_hamburger_menu.dart';
@@ -38,7 +41,7 @@ import '../widgets/worker_review_workflow.dart';
 import '../models/worker_review.dart';
 import '../widgets/worker_rating_reviews.dart';
 
-class WorkerProfileScreen extends StatelessWidget {
+class WorkerProfileScreen extends StatefulWidget {
   final String userId;
   final String? jobId;
   final String? employerId;
@@ -53,6 +56,86 @@ class WorkerProfileScreen extends StatelessWidget {
     this.openedFrom,
     this.returnToTeamId,
   });
+
+  @override
+  State<WorkerProfileScreen> createState() => _WorkerProfileScreenState();
+}
+
+class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
+  String get userId => widget.userId;
+  String? get jobId => widget.jobId;
+  String? get employerId => widget.employerId;
+  String? get openedFrom => widget.openedFrom;
+  String? get returnToTeamId => widget.returnToTeamId;
+  (String, String?, String?, String?)? _profileKey;
+  Stream<Map<String, dynamic>>? _profileStream;
+
+  Stream<Map<String, dynamic>> _watchProfile(
+      String? viewerId, bool isMyProfile) {
+    final key = (widget.userId, widget.jobId, widget.employerId, viewerId);
+    if (key == _profileKey && _profileStream != null) return _profileStream!;
+    _profileKey = key;
+    final userId = this.userId;
+    final jobId = this.jobId;
+    final employerId = this.employerId;
+    return _profileStream = SafeProfileService()
+        .profile(userId)
+        .snapshots()
+        .asyncMap((userSnap) async {
+      final userData = userSnap.data() ?? <String, dynamic>{};
+
+      String? applicationId;
+
+      if (jobId != null && employerId != null) {
+        final workerQuery = await FirebaseFirestore.instance
+            .collection("applications")
+            .where("jobId", isEqualTo: jobId)
+            .where("employerId", isEqualTo: employerId)
+            .where("workerId", isEqualTo: userId)
+            .get();
+
+        final applicantQuery = await FirebaseFirestore.instance
+            .collection("applications")
+            .where("jobId", isEqualTo: jobId)
+            .where("employerId", isEqualTo: employerId)
+            .where("applicantId", isEqualTo: userId)
+            .get();
+
+        final appDocs = {
+          for (final doc in [...workerQuery.docs, ...applicantQuery.docs])
+            doc.id: doc,
+        }.values.toList();
+
+        appDocs.sort((a, b) {
+          final aData = a.data();
+          final bData = b.data();
+          final aTime = ApplicationActivityService.activityDate(aData);
+          final bTime = ApplicationActivityService.activityDate(bData);
+          return bTime.compareTo(aTime);
+        });
+
+        if (appDocs.isNotEmpty) {
+          final appDoc = appDocs.first;
+          applicationId = appDoc.id;
+        }
+      }
+
+      String? currentRole;
+      if (viewerId != null && !isMyProfile) {
+        final currentSnap = await FirebaseFirestore.instance
+            .collection("users")
+            .doc(viewerId)
+            .get();
+        currentRole = currentSnap.data()?["role"]?.toString().toLowerCase();
+      }
+
+      return {
+        "user": userData,
+        "applicationId": applicationId,
+        "currentRole": currentRole,
+      };
+    });
+  }
 
   bool get openedFromTeam =>
       openedFrom == "team" && (returnToTeamId?.trim().isNotEmpty ?? false);
@@ -72,8 +155,8 @@ class WorkerProfileScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Current / next work',
-                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      Text(mobileStrings(context).currentNextWork,
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
                       for (final assignment in assignments)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -106,13 +189,13 @@ class WorkerProfileScreen extends StatelessWidget {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text("Hold worker profile"),
+              title: Text(mobileStrings(context).holdWorker),
               content: TextField(
                 controller: controller,
                 maxLines: 5,
                 decoration: InputDecoration(
-                  labelText: "Message to worker",
-                  hintText: "Explain why this profile is temporarily suspended",
+                  labelText: mobileStrings(context).messageToWorker,
+                  hintText: mobileStrings(context).holdProfileReason,
                   errorText: errorText,
                   border: const StroykaInputBorder(),
                 ),
@@ -120,7 +203,7 @@ class WorkerProfileScreen extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text("Cancel"),
+                  child: Text(mobileStrings(context).cancel),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -133,7 +216,7 @@ class WorkerProfileScreen extends StatelessWidget {
                     }
                     Navigator.pop(context, text);
                   },
-                  child: const Text("Hold"),
+                  child: Text(mobileStrings(context).hold),
                 ),
               ],
             );
@@ -189,7 +272,7 @@ class WorkerProfileScreen extends StatelessWidget {
     await service.sendAdminHoldMessage(
       userId: userId,
       role: "worker",
-      title: "Profile temporarily suspended",
+      title: 'Profile temporarily suspended',
       message: message,
       relatedTargetType: "profile_hold",
       relatedTargetId: userId,
@@ -266,7 +349,7 @@ class WorkerProfileScreen extends StatelessWidget {
 
       if (!teamSnap.exists) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Team is no longer available.")),
+          SnackBar(content: Text(mobileStrings(context).teamUnavailable)),
         );
         return;
       }
@@ -283,7 +366,7 @@ class WorkerProfileScreen extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Team is no longer available.")),
+        SnackBar(content: Text(mobileStrings(context).teamUnavailable)),
       );
     }
   }
@@ -454,14 +537,23 @@ class WorkerProfileScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
+  List<Widget> buildOfferDetails(
+      BuildContext context, Map<String, dynamic> offer) {
     final rows = mobileOfferSnapshotRows(offer);
-    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    if (rows.isEmpty) return [Text(mobileStrings(context).noOfferDetails)];
     return [
       for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("${row.key}: ${row.value}"),
+          child: Text(mobileStrings(context).labelValue(
+            mobileOfferLabel(context, row.key),
+            row.key == 'Work format' &&
+                    mobileStrings(context).localeName != 'en' &&
+                    const {'hourly', 'price', 'negotiable'}
+                        .contains(offer['jobType'])
+                ? mobileWorkFormat(context, offer['jobType'] as String)
+                : row.value,
+          )),
         ),
     ];
   }
@@ -663,44 +755,44 @@ class WorkerProfileScreen extends StatelessWidget {
       stream: portfolioUrlsStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              LinearProgressIndicator(),
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
             ],
           );
         }
 
         if (snapshot.hasError) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              Text("Could not load portfolio"),
+              const SizedBox(height: 10),
+              Text(mobileStrings(context).couldNotLoadPortfolio),
             ],
           );
         }
 
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
-          return const Column(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Work gallery",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                mobileStrings(context).workGallery,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 10),
-              Text("No portfolio yet"),
+              const SizedBox(height: 10),
+              Text(mobileStrings(context).noPortfolio),
             ],
           );
         }
@@ -708,9 +800,9 @@ class WorkerProfileScreen extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Work gallery",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).workGallery,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             AppPhotoGridGallery(imageUrls: items),
@@ -738,12 +830,12 @@ class WorkerProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Expanded(
                     child: Text(
-                      "Employer reviews",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      mobileStrings(context).employerReviews,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -754,7 +846,7 @@ class WorkerProfileScreen extends StatelessWidget {
               ],
               const SizedBox(height: 8),
               if (snapshot.hasError)
-                const Text("Could not load reviews")
+                Text(mobileStrings(context).couldNotLoadReviews)
               else if (!snapshot.hasData)
                 const LinearProgressIndicator()
               else
@@ -804,24 +896,24 @@ class WorkerProfileScreen extends StatelessWidget {
                     await showCreateTeamDialog(context, userId);
                   },
                   icon: const Icon(Icons.group_add),
-                  label: const Text(
-                    "Create team",
-                    style: TextStyle(fontSize: 16),
+                  label: Text(
+                    mobileStrings(context).createTeam,
+                    style: const TextStyle(fontSize: 16),
                   ),
                 ),
               ),
             ],
             const SizedBox(height: 7),
-            const Text(
-              "Worker Teams",
-              style: TextStyle(
+            Text(
+              mobileStrings(context).workerTeams,
+              style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
               ),
             ),
             const SizedBox(height: 10),
             if (docs.isEmpty)
-              const Text("No worker teams yet")
+              Text(mobileStrings(context).noWorkerTeams)
             else
               ...docs.map((doc) {
                 final data = doc.data() as Map<String, dynamic>;
@@ -877,7 +969,8 @@ class WorkerProfileScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Text("${members.length} members"),
+                        Text(
+                            mobileStrings(context).memberCount(members.length)),
                         const SizedBox(width: 6),
                         const Icon(Icons.arrow_forward_ios, size: 14),
                       ],
@@ -916,7 +1009,7 @@ class WorkerProfileScreen extends StatelessWidget {
         }
 
         if (!snapshot.data!.exists) {
-          return const Text("Application not found");
+          return Text(mobileStrings(context).applicationNotFound);
         }
 
         final applicationData =
@@ -962,7 +1055,7 @@ class WorkerProfileScreen extends StatelessWidget {
                     ),
                   );
                 },
-                child: const Text("Message / Negotiation"),
+                child: Text(mobileStrings(context).messageNegotiation),
               ),
             ),
             if (status == "offer_sent") ...[
@@ -976,9 +1069,9 @@ class WorkerProfileScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "Offer",
-                      style: TextStyle(
+                    Text(
+                      mobileStrings(context).offer,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -986,10 +1079,11 @@ class WorkerProfileScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     if (applicationData["offer"] is Map<String, dynamic>)
                       ...buildOfferDetails(
+                        context,
                         applicationData["offer"] as Map<String, dynamic>,
                       )
                     else
-                      const Text("Offer details not provided"),
+                      Text(mobileStrings(context).noOfferDetails),
                   ],
                 ),
               ),
@@ -1003,10 +1097,10 @@ class WorkerProfileScreen extends StatelessWidget {
                   color: AppColors.green.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
-                  "Worker hired",
+                child: Text(
+                  mobileStrings(context).workerHired,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: AppColors.greenDark,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1051,7 +1145,7 @@ class WorkerProfileScreen extends StatelessWidget {
                           ),
                         );
                       },
-                      child: const Text("Reject"),
+                      child: Text(mobileStrings(context).reject),
                     ),
                   ),
                 if (status != "offer_accepted") const SizedBox(width: 10),
@@ -1067,7 +1161,7 @@ class WorkerProfileScreen extends StatelessWidget {
                         applicationId: applicationId,
                         applicationData: applicationData,
                       ),
-                      child: const Text("Make offer"),
+                      child: Text(mobileStrings(context).makeOffer),
                     ),
                   ),
               ],
@@ -1215,8 +1309,8 @@ class WorkerProfileScreen extends StatelessWidget {
             SnackBar(
               content: Text(
                 added
-                    ? "Offer added to calendar"
-                    : "Enter the start date in a calendar-readable format",
+                    ? mobileStrings(context).offerCalendarAdded
+                    : mobileStrings(context).calendarReadableDate,
               ),
             ),
           );
@@ -1238,13 +1332,13 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: false,
                 icon: Icons.chat_bubble_outline,
-                label: "Message",
+                label: mobileStrings(context).message,
                 run: () => openMessage(startNegotiation: false),
               ),
               (
                 danger: false,
                 icon: Icons.replay_outlined,
-                label: "Reopen Application",
+                label: mobileStrings(context).reopenApplication,
                 run: reopenRejectedApplication,
               ),
             ];
@@ -1255,13 +1349,13 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: false,
                 icon: Icons.forum_outlined,
-                label: "Message / Negotiation",
+                label: mobileStrings(context).messageNegotiation,
                 run: () => openMessage(startNegotiation: true),
               ),
               (
                 danger: false,
                 icon: Icons.local_offer_outlined,
-                label: "Make Offer",
+                label: mobileStrings(context).makeOfferVariant,
                 run: () => openExpandedOfferDialog(
                       context,
                       applicationId: applicationId,
@@ -1271,7 +1365,7 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: true,
                 icon: Icons.close,
-                label: "Reject",
+                label: mobileStrings(context).reject,
                 run: () => updateStatus("rejected"),
               ),
             ];
@@ -1282,13 +1376,13 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: false,
                 icon: Icons.chat_bubble_outline,
-                label: "Message",
+                label: mobileStrings(context).message,
                 run: () => openMessage(startNegotiation: false),
               ),
               (
                 danger: false,
                 icon: Icons.local_offer_outlined,
-                label: "Make Offer",
+                label: mobileStrings(context).makeOfferVariant,
                 run: () => openExpandedOfferDialog(
                       context,
                       applicationId: applicationId,
@@ -1298,7 +1392,7 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: true,
                 icon: Icons.close,
-                label: "Reject",
+                label: mobileStrings(context).reject,
                 run: () => updateStatus("rejected"),
               ),
             ];
@@ -1309,13 +1403,13 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: false,
                 icon: Icons.chat_bubble_outline,
-                label: "Message",
+                label: mobileStrings(context).message,
                 run: () => openMessage(startNegotiation: false),
               ),
               (
                 danger: true,
                 icon: Icons.undo,
-                label: "Withdraw Offer",
+                label: mobileStrings(context).withdrawOffer,
                 run: () => updateStatus("offer_withdrawn"),
               ),
             ];
@@ -1326,13 +1420,13 @@ class WorkerProfileScreen extends StatelessWidget {
               (
                 danger: false,
                 icon: Icons.chat_bubble_outline,
-                label: "Message",
+                label: mobileStrings(context).message,
                 run: () => openMessage(startNegotiation: false),
               ),
               (
                 danger: false,
                 icon: Icons.calendar_month_outlined,
-                label: "Add to Calendar",
+                label: mobileStrings(context).addToCalendar,
                 run: addAcceptedOfferToCalendar,
               ),
             ];
@@ -1342,7 +1436,7 @@ class WorkerProfileScreen extends StatelessWidget {
             (
               danger: false,
               icon: Icons.chat_bubble_outline,
-              label: "Message",
+              label: mobileStrings(context).message,
               run: () => openMessage(startNegotiation: false),
             ),
           ];
@@ -1369,7 +1463,7 @@ class WorkerProfileScreen extends StatelessWidget {
                 ],
               ),
               child: StroykaPopupMenuButton<int>(
-                tooltip: "Actions",
+                tooltip: mobileStrings(context).actions,
                 actions: [
                   for (var i = 0; i < menuActions.length; i++)
                     StroykaMenuAction<int>(
@@ -1407,7 +1501,7 @@ class WorkerProfileScreen extends StatelessWidget {
         titleSpacing: showOwnProfileControls ? 0 : null,
         leading: useTeamReturn
             ? IconButton(
-                tooltip: "Back to team",
+                tooltip: mobileStrings(context).backToTeam,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => returnToTeam(context),
               )
@@ -1429,11 +1523,11 @@ class WorkerProfileScreen extends StatelessWidget {
                   },
                 ),
               )
-            : const Text("Worker Profile"),
+            : Text(mobileStrings(context).workerProfile),
         actions: [
           if (showOwnProfileControls) ...[
             IconButton(
-              tooltip: "Support",
+              tooltip: mobileStrings(context).support,
               icon: const Icon(Icons.support_agent_outlined),
               onPressed: () => SupportRequestService.showSupportDialog(context),
             ),
@@ -1451,7 +1545,7 @@ class WorkerProfileScreen extends StatelessWidget {
                 if (!context.mounted || saved != true) return;
                 StroykaActionFeedback.showSuccess(
                   context,
-                  semanticLabel: "Profile saved",
+                  semanticLabel: mobileStrings(context).profileSaved,
                 );
               },
             ),
@@ -1465,7 +1559,7 @@ class WorkerProfileScreen extends StatelessWidget {
             ),
           ] else ...[
             IconButton(
-              tooltip: "Report worker",
+              tooltip: mobileStrings(context).reportWorker,
               icon: const Icon(Icons.flag_outlined),
               onPressed: () => ReportService.showReportDialog(
                 context,
@@ -1478,63 +1572,7 @@ class WorkerProfileScreen extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<Map<String, dynamic>>(
-        stream: SafeProfileService()
-            .profile(userId)
-            .snapshots()
-            .asyncMap((userSnap) async {
-          final userData = userSnap.data() ?? <String, dynamic>{};
-
-          String? applicationId;
-
-          if (jobId != null && employerId != null) {
-            final workerQuery = await FirebaseFirestore.instance
-                .collection("applications")
-                .where("jobId", isEqualTo: jobId)
-                .where("employerId", isEqualTo: employerId)
-                .where("workerId", isEqualTo: userId)
-                .get();
-
-            final applicantQuery = await FirebaseFirestore.instance
-                .collection("applications")
-                .where("jobId", isEqualTo: jobId)
-                .where("employerId", isEqualTo: employerId)
-                .where("applicantId", isEqualTo: userId)
-                .get();
-
-            final appDocs = {
-              for (final doc in [...workerQuery.docs, ...applicantQuery.docs])
-                doc.id: doc,
-            }.values.toList();
-
-            appDocs.sort((a, b) {
-              final aData = a.data();
-              final bData = b.data();
-              final aTime = ApplicationActivityService.activityDate(aData);
-              final bTime = ApplicationActivityService.activityDate(bData);
-              return bTime.compareTo(aTime);
-            });
-
-            if (appDocs.isNotEmpty) {
-              final appDoc = appDocs.first;
-              applicationId = appDoc.id;
-            }
-          }
-
-          String? currentRole;
-          if (currentUser != null && !isMyProfile) {
-            final currentSnap = await FirebaseFirestore.instance
-                .collection("users")
-                .doc(currentUser.uid)
-                .get();
-            currentRole = currentSnap.data()?["role"]?.toString().toLowerCase();
-          }
-
-          return {
-            "user": userData,
-            "applicationId": applicationId,
-            "currentRole": currentRole,
-          };
-        }),
+        stream: _watchProfile(currentUser?.uid, isMyProfile),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -1575,21 +1613,21 @@ class WorkerProfileScreen extends StatelessWidget {
           }
 
           if (profileHeld && !isMyProfile && !isAdminViewer) {
-            return const StroykaScreenBody(
+            return StroykaScreenBody(
               child: Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: StroykaSurface(
-                    padding: EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.lock_clock_outlined, size: 42),
-                        SizedBox(height: 12),
+                        const Icon(Icons.lock_clock_outlined, size: 42),
+                        const SizedBox(height: 12),
                         Text(
-                          "This profile is temporarily unavailable.",
+                          mobileStrings(context).profileUnavailable,
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -1634,8 +1672,8 @@ class WorkerProfileScreen extends StatelessWidget {
                                     onPressed: () => openAdminInbox(context),
                                     icon: const Icon(
                                         Icons.mark_email_unread_outlined),
-                                    label: const Text(
-                                        "View Administrator Message"),
+                                    label: Text(mobileStrings(context)
+                                        .viewAdminMessage),
                                   ),
                                 ],
                               ),
@@ -1645,15 +1683,17 @@ class WorkerProfileScreen extends StatelessWidget {
                       ),
                     ),
                   StroykaProfileHeader(
+                    leadingHeaderAction:
+                        isMyProfile ? const MobileLanguageMenu() : null,
                     title: name.toString(),
-                    subtitle: WorkerAvailabilityService.profileLabel(data),
+                    subtitle: mobileProfileAvailability(context, data),
                     avatarUrl: photo is String ? photo : null,
                     headerImageUrl: headerImage,
                     fallbackIcon: Icons.person,
                     leftBottomAction: !isMyProfile && currentRole == "employer"
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.phone,
-                            tooltip: "Call worker",
+                            tooltip: mobileStrings(context).callWorker,
                             onPressed: () =>
                                 ProfileCommunicationService.callPhone(
                               context,
@@ -1665,7 +1705,7 @@ class WorkerProfileScreen extends StatelessWidget {
                     rightBottomAction: !isMyProfile && currentUser != null
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,
-                            tooltip: "Message worker",
+                            tooltip: mobileStrings(context).messageWorker,
                             onPressed: () => ProfileCommunicationService
                                 .openDirectProfileChat(
                               context: context,
@@ -1693,8 +1733,8 @@ class WorkerProfileScreen extends StatelessWidget {
                                         ? Icons.restore_outlined
                                         : Icons.pause_circle_outline),
                                     label: Text(profileHeld
-                                        ? "Restore Profile"
-                                        : "Hold Profile"),
+                                        ? mobileStrings(context).restoreProfile
+                                        : mobileStrings(context).holdProfile),
                                   ),
                                 ],
                               )
@@ -1702,7 +1742,8 @@ class WorkerProfileScreen extends StatelessWidget {
                                 ? Align(
                                     alignment: Alignment.centerRight,
                                     child: IconButton(
-                                      tooltip: 'Edit availability',
+                                      tooltip: mobileStrings(context)
+                                          .editAvailability,
                                       onPressed: profileHeld
                                           ? null
                                           : () async {
@@ -1721,10 +1762,10 @@ class WorkerProfileScreen extends StatelessWidget {
                                               } catch (_) {
                                                 if (!context.mounted) return;
                                                 ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                        const SnackBar(
-                                                  content: Text(
-                                                      'Could not update availability.'),
+                                                    .showSnackBar(SnackBar(
+                                                  content: Text(mobileStrings(
+                                                          context)
+                                                      .couldNotUpdateAvailability),
                                                 ));
                                               }
                                             },
@@ -1735,11 +1776,11 @@ class WorkerProfileScreen extends StatelessWidget {
                   ),
                   StroykaTabBar(
                     labels: [
-                      "Info",
-                      "Contacts",
-                      "Photos",
-                      if (isMyProfile) "Calendar",
-                      "Teams",
+                      mobileStrings(context).info,
+                      mobileStrings(context).contacts,
+                      mobileStrings(context).photos,
+                      if (isMyProfile) mobileStrings(context).calendar,
+                      mobileStrings(context).teams,
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -1955,7 +1996,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
           validationError = "Team already exists";
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Team already exists")),
+          SnackBar(content: Text(mobileStrings(context).teamAlreadyExists)),
         );
         return;
       }
@@ -2013,7 +2054,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
       if (!mounted) return;
       StroykaActionFeedback.showSuccess(
         context,
-        semanticLabel: "Team created",
+        semanticLabel: mobileStrings(context).teamCreated,
       );
       Navigator.pop(context, true);
     } catch (e) {
@@ -2023,8 +2064,8 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
       setState(() => isSaving = false);
       StroykaActionFeedback.showError(
         context,
-        message: "Could not create team",
-        semanticLabel: "Could not create team",
+        message: mobileStrings(context).couldNotCreateTeam,
+        semanticLabel: mobileStrings(context).couldNotCreateTeam,
       );
     }
   }
@@ -2032,7 +2073,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("Create team"),
+      title: Text(mobileStrings(context).createTeam),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2087,7 +2128,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
                   child: OutlinedButton.icon(
                     onPressed: isSaving ? null : pickBackground,
                     icon: const Icon(Icons.image_outlined),
-                    label: const Text("Choose Background"),
+                    label: Text(mobileStrings(context).chooseBackgroundVariant),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -2095,7 +2136,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
                   child: OutlinedButton.icon(
                     onPressed: isSaving ? null : pickAvatar,
                     icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text("Choose Avatar"),
+                    label: Text(mobileStrings(context).chooseAvatarVariant),
                   ),
                 ),
               ],
@@ -2106,7 +2147,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
               enabled: !isSaving,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: "Team name",
+                labelText: mobileStrings(context).teamName,
                 errorText: validationError,
               ),
             ),
@@ -2115,9 +2156,9 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
               controller: descriptionController,
               enabled: !isSaving,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: "Team description",
-                hintText: "Trades, skills, availability, typical projects",
+              decoration: InputDecoration(
+                labelText: mobileStrings(context).teamDescription,
+                hintText: mobileStrings(context).skillsHint,
               ),
             ),
             if (isSaving) ...[
@@ -2130,7 +2171,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
       actions: [
         TextButton(
           onPressed: isSaving ? null : () => Navigator.pop(context, false),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(context).cancel),
         ),
         ElevatedButton(
           onPressed: isSaving ? null : createTeam,
@@ -2140,7 +2181,7 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text("Create"),
+              : Text(mobileStrings(context).create),
         ),
       ],
     );

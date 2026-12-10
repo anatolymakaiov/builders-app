@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -29,7 +30,9 @@ class MobileSocialAuthButtons extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          registration ? 'Register with' : 'Sign in with',
+          registration
+              ? mobileStrings(context).registerWith
+              : mobileStrings(context).signInWith,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: const Color(0xFF202B36),
                 fontWeight: FontWeight.w700,
@@ -40,8 +43,9 @@ class MobileSocialAuthButtons extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             _ProviderButton(
-              tooltip:
-                  registration ? 'Register with email' : 'Sign in with email',
+              tooltip: registration
+                  ? mobileStrings(context).registerWithEmail
+                  : mobileStrings(context).signInWithEmail,
               onPressed: enabled ? onEmail : null,
               icon: const Icon(Icons.mail_outline, size: 24),
             ),

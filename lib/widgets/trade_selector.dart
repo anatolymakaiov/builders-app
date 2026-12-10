@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../services/job_taxonomy_service.dart';
@@ -71,8 +72,10 @@ class _TradeSelectorState extends State<TradeSelector> {
                 controller: controller,
                 focusNode: focusNode,
                 decoration: InputDecoration(
-                  labelText: selected.isEmpty ? 'Primary trade' : 'Add trade',
-                  hintText: 'Search construction trades',
+                  labelText: selected.isEmpty
+                      ? mobileStrings(context).primaryTrade
+                      : mobileStrings(context).addTrade,
+                  hintText: mobileStrings(context).searchTrades,
                   prefixIcon: const Icon(Icons.search),
                   border: const OutlineInputBorder(),
                 ),

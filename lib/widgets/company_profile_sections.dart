@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -31,9 +32,9 @@ class CompanyInfoWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "About company",
-            style: TextStyle(
+          Text(
+            mobileStrings(context).aboutCompany,
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w900,
             ),
@@ -41,27 +42,27 @@ class CompanyInfoWidget extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             description.trim().isEmpty
-                ? "No company description yet"
+                ? mobileStrings(context).noCompanyDescription
                 : description,
           ),
           _CompanyInfoBlock(
-            title: "Our goals and objectives",
+            title: mobileStrings(context).ourGoals,
             text: companyGoals,
           ),
           _CompanyInfoBlock(
-            title: "Our advantages",
+            title: mobileStrings(context).ourAdvantages,
             text: companyAdvantages,
           ),
           _CompanyInfoBlock(
-            title: "Our clients",
+            title: mobileStrings(context).ourClients,
             text: companyClients,
           ),
           _CompanyInfoBlock(
-            title: "Who we are",
+            title: mobileStrings(context).whoWeAre,
             text: companyWhoWeAre,
           ),
           _CompanyInfoBlock(
-            title: "Our history",
+            title: mobileStrings(context).ourHistory,
             text: companyHistory,
           ),
           if (address.trim().isNotEmpty) ...[
@@ -155,11 +156,11 @@ class CompanyContactsWidget extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           if (!hasDirectContacts && contacts.isEmpty)
-            const Text("No contacts yet"),
+            Text(mobileStrings(context).noContacts),
           if (contacts.isNotEmpty) ...[
-            const Text(
-              "Team contacts",
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              mobileStrings(context).teamContacts,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             ...contacts.map(

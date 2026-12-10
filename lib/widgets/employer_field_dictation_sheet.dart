@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -166,19 +167,18 @@ class _EmployerFieldDictationSheetState
         padding: EdgeInsets.fromLTRB(
             20, 16, 20, MediaQuery.viewInsetsOf(context).bottom + 28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Dictate ${widget.fieldName}',
+          Text(mobileStrings(context).dictateField(widget.fieldName),
               style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
-          const Text(
-              'Hold the microphone, then release to insert editable text.',
+          Text(mobileStrings(context).dictationHelp,
               textAlign: TextAlign.center),
           const SizedBox(height: 16),
           if (_processing) const CircularProgressIndicator(),
           if (!_processing)
             Semantics(
               label: _recording
-                  ? 'Recording. Release to insert text'
-                  : 'Hold microphone to dictate',
+                  ? mobileStrings(context).dictationRecording
+                  : mobileStrings(context).holdDictation,
               button: true,
               child: Listener(
                 onPointerDown: (_) => _press(),
@@ -199,17 +199,26 @@ class _EmployerFieldDictationSheetState
             ),
           const SizedBox(height: 8),
           Text(_processing
-              ? 'Transcribing...'
+              ? mobileStrings(context).transcribing
               : _recording
-                  ? 'Recording · release to finish'
-                  : 'Up to 60 seconds'),
+                  ? mobileStrings(context).recordingRelease
+                  : mobileStrings(context).upTo60Seconds),
           if (_error != null)
-            Text(_error!,
+            Text(
+                switch (_error!) {
+                  'Allow microphone access to dictate this field.' =>
+                    mobileStrings(context).dictationPermission,
+                  'Could not start recording. Try again.' =>
+                    mobileStrings(context).recordStartTryAgain,
+                  'Could not transcribe. Try again or type it.' =>
+                    mobileStrings(context).dictationError,
+                  final unknown => unknown,
+                },
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
                 textAlign: TextAlign.center),
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: Text(mobileStrings(context).cancel)),
         ]),
       );
 }

@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -27,6 +28,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
   final searchController = TextEditingController();
   final Map<String, Future<Map<String, dynamic>?>> _profileReads = {};
   String? _profileOwnerId;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _chatListStream;
   Timer? searchDebounce;
   bool searchOpen = false;
   bool searching = false;
@@ -51,7 +53,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       return "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
     }
 
-    if (diff == 1) return "Yesterday";
+    if (diff == 1) return mobileStrings(context).yesterday;
 
     return "${dt.day}/${dt.month}";
   }
@@ -59,15 +61,15 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
   String lastMessagePreview(String type, String text) {
     switch (type) {
       case "image":
-        return "Photo";
+        return mobileStrings(context).photo;
       case "video":
-        return "Video";
+        return mobileStrings(context).video;
       case "audio":
-        return "Voice message";
+        return mobileStrings(context).voiceMessage;
       case "link":
-        return text.isEmpty ? "Link" : text;
+        return text.isEmpty ? mobileStrings(context).link : text;
       default:
-        return text.isEmpty ? "Open chat" : text;
+        return text.isEmpty ? mobileStrings(context).openChat : text;
     }
   }
 
@@ -160,17 +162,17 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete item"),
-        content: const Text("Are you sure you want to delete this item?"),
+        title: Text(mobileStrings(dialogContext).deleteItem),
+        content: Text(mobileStrings(dialogContext).deleteItemConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text("Delete"),
+            child: Text(mobileStrings(dialogContext).delete),
           ),
         ],
       ),
@@ -187,14 +189,14 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       alignment: Alignment.centerRight,
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Icon(Icons.delete_outline, color: Colors.white),
-          SizedBox(width: 8),
+          const Icon(Icons.delete_outline, color: Colors.white),
+          const SizedBox(width: 8),
           Text(
-            "Delete",
-            style: TextStyle(
+            mobileStrings(context).delete,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w900,
             ),
@@ -279,7 +281,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       if (!mounted) return;
       setState(() => searching = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not search chats.")),
+        SnackBar(content: Text(mobileStrings(context).chatSearchError)),
       );
     }
   }
@@ -452,7 +454,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       debugPrint("CHAT SEARCH OPEN ERROR: $error");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open chat.")),
+        SnackBar(content: Text(mobileStrings(context).couldNotOpenChatVariant)),
       );
     }
   }
@@ -499,7 +501,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
             autofocus: true,
             onChanged: (value) => onSearchChanged(value, uid),
             decoration: InputDecoration(
-              hintText: "Search users or teams",
+              hintText: mobileStrings(context).searchUsersTeams,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: hasQuery
                   ? IconButton(
@@ -524,9 +526,9 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
             child: CircularProgressIndicator(),
           )
         else if (hasQuery && searchResults.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text("No users found."),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Text(mobileStrings(context).noUsers),
           )
         else if (hasQuery)
           Expanded(
@@ -576,8 +578,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                         onPressed: () => openOrStartChat(result, uid),
                         child: Text(
                           result.existingChatId == null
-                              ? "Start chat"
-                              : "Open chat",
+                              ? mobileStrings(context).startChat
+                              : mobileStrings(context).openChat,
                         ),
                       ),
                     ],
@@ -669,7 +671,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
         final chats = snapshot.data ?? const <WebChatListItem>[];
         if (chats.isEmpty) {
-          return const Center(child: Text("No chats yet"));
+          return Center(child: Text(mobileStrings(context).noChats));
         }
 
         return ListView.builder(
@@ -803,7 +805,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                   Expanded(
                                     child: Text(
                                       isTyping
-                                          ? "typing..."
+                                          ? mobileStrings(context).typing
                                           : lastMessagePreview(
                                               lastMessageType,
                                               lastMessage,
@@ -862,8 +864,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text("Not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).notLoggedIn)),
       );
     }
 
@@ -871,21 +873,24 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     if (_profileOwnerId != uid) {
       _profileOwnerId = uid;
       _profileReads.clear();
+      _chatListStream = null;
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("My Chats"),
+        title: Text(mobileStrings(context).myChats),
         actions: [
           if (widget.notificationAction != null) widget.notificationAction!,
           if (widget.onOpenOpportunities != null)
             IconButton(
-              tooltip: 'Opportunities',
+              tooltip: mobileStrings(context).opportunities,
               icon: const Icon(Icons.local_offer_outlined),
               onPressed: widget.onOpenOpportunities,
             ),
           IconButton(
-            tooltip: searchOpen ? "Close search" : "Search chats",
+            tooltip: searchOpen
+                ? mobileStrings(context).closeSearch
+                : mobileStrings(context).searchChats,
             icon: Icon(searchOpen ? Icons.close : Icons.search),
             onPressed: toggleSearch,
           ),
@@ -900,7 +905,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               if (!kIsWeb)
                 Expanded(
                   child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
+                    stream: _chatListStream ??= FirebaseFirestore.instance
                         .collection("chats")
                         .snapshots(),
                     builder: (context, snapshot) {
@@ -909,7 +914,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                       }
 
                       if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                        return const Center(child: Text("No chats yet"));
+                        return Center(
+                            child: Text(mobileStrings(context).noChats));
                       }
 
                       final chats = snapshot.data!.docs.where((doc) {
@@ -918,7 +924,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                       }).toList();
 
                       if (chats.isEmpty) {
-                        return const Center(child: Text("No chats yet"));
+                        return Center(
+                            child: Text(mobileStrings(context).noChats));
                       }
 
                       /// 🔥 SORT
@@ -1138,7 +1145,9 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                         Expanded(
                                                           child: Text(
                                                             isTyping
-                                                                ? "typing..."
+                                                                ? mobileStrings(
+                                                                        context)
+                                                                    .typing
                                                                 : lastMessagePreview(
                                                                     lastMessageType,
                                                                     lastMessage,

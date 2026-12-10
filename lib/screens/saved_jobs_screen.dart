@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -47,14 +48,14 @@ class SavedJobsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (userId == null) {
-      return const Scaffold(
-        body: Center(child: Text("Not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).notLoggedIn)),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Saved Jobs"),
+        title: Text(mobileStrings(context).savedJobs),
       ),
       body: StroykaScreenBody(
         child: StreamBuilder<QuerySnapshot>(
@@ -71,16 +72,16 @@ class SavedJobsScreen extends StatelessWidget {
 
             if (snapshot.hasError) {
               debugPrint("SAVED JOBS STREAM ERROR=${snapshot.error}");
-              return const Center(
-                child: Text("Could not load saved jobs"),
+              return Center(
+                child: Text(mobileStrings(context).couldNotLoadSavedJobs),
               );
             }
 
             final savedDocs = snapshot.data!.docs;
 
             if (savedDocs.isEmpty) {
-              return const Center(
-                child: Text("No saved jobs yet"),
+              return Center(
+                child: Text(mobileStrings(context).noSavedJobsVariant),
               );
             }
 
@@ -94,16 +95,16 @@ class SavedJobsScreen extends StatelessWidget {
 
                 if (jobsSnapshot.hasError) {
                   debugPrint("SAVED JOBS LOAD ERROR=${jobsSnapshot.error}");
-                  return const Center(
-                    child: Text("Could not load saved jobs"),
+                  return Center(
+                    child: Text(mobileStrings(context).couldNotLoadSavedJobs),
                   );
                 }
 
                 final jobs = jobsSnapshot.data ?? const <Job>[];
 
                 if (jobs.isEmpty) {
-                  return const Center(
-                    child: Text("You have no saved jobs yet."),
+                  return Center(
+                    child: Text(mobileStrings(context).noSavedJobsYou),
                   );
                 }
 

@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -33,7 +34,7 @@ class JobPagination extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _NavButton(
-                label: "Previous",
+                label: mobileStrings(context).previous,
                 enabled: currentPage > 1,
                 onTap: () => onPageChanged(currentPage - 1),
               ),
@@ -59,7 +60,7 @@ class JobPagination extends StatelessWidget {
                 const SizedBox(width: 6),
               ],
               _NavButton(
-                label: "Next",
+                label: mobileStrings(context).next,
                 enabled: currentPage < totalPages,
                 onTap: () => onPageChanged(currentPage + 1),
               ),

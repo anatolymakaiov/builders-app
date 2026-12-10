@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../services/ask_stroyka_service.dart';
@@ -75,21 +76,18 @@ class _AskStroykaSheetState extends State<AskStroykaSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(children: [
-                  const Expanded(
-                      child: Text('Ask STROYKA',
-                          style: TextStyle(
+                  Expanded(
+                      child: Text(mobileStrings(context).askStroyka,
+                          style: const TextStyle(
                               fontSize: 22, fontWeight: FontWeight.w700))),
                   IconButton(
-                      tooltip: 'Close',
+                      tooltip: mobileStrings(context).close,
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close)),
                 ]),
-                const Text('Ask STROYKA helps you search jobs. '
-                    'This conversation is not saved.'),
+                Text(mobileStrings(context).askPrivacy),
                 const SizedBox(height: 12),
-                if (turn == null)
-                  const Text('Tell me what job you are looking for, '
-                      'where, and when you can start.'),
+                if (turn == null) Text(mobileStrings(context).askIntro),
                 if (turn?.question != null)
                   Text(turn!.question!,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -116,7 +114,7 @@ class _AskStroykaSheetState extends State<AskStroykaSheet> {
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(context, intent),
                     icon: const Icon(Icons.search),
-                    label: const Text('Find jobs'),
+                    label: Text(mobileStrings(context).findJobs),
                   ),
                 ],
                 if (error != null) ...[
@@ -133,15 +131,15 @@ class _AskStroykaSheetState extends State<AskStroykaSheet> {
                     maxLength: 500,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(
-                      hintText: 'Dryliner in Manchester from 14 October',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: mobileStrings(context).searchExample,
+                      border: const OutlineInputBorder(),
                       counterText: '',
                     ),
                   )),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    tooltip: 'Send request',
+                    tooltip: mobileStrings(context).sendRequest,
                     onPressed: loading ? null : _send,
                     icon: loading
                         ? const SizedBox(

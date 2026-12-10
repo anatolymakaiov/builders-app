@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'mobile_numeric_time_picker.dart';
 
 import '../theme/app_theme.dart';
+import '../l10n/mobile_strings.dart';
 
 class StroykaDateTimeValue {
   final DateTime? date;
@@ -102,10 +103,10 @@ class StroykaDateTimeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateText = value.date == null
-        ? "Date"
+        ? mobileStrings(context).date
         : StroykaDateTimeFormat.formatDate(value.date!);
     final timeText = value.time == null
-        ? "Time"
+        ? mobileStrings(context).time
         : StroykaDateTimeFormat.formatTime(value.time!);
 
     return InputDecorator(

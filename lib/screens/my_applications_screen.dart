@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -65,8 +67,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
   }
 
   String statusLabel(String status) {
-    return ApplicationStatusUtils.getStatusDisplayLabel(status, "worker")
-        .toUpperCase();
+    return mobileApplicationStatus(context, status, "worker").toUpperCase();
   }
 
   String applicationDateText(dynamic value) {
@@ -79,7 +80,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     final hour = date.hour.toString().padLeft(2, "0");
     final minute = date.minute.toString().padLeft(2, "0");
 
-    return "Applied $day/$month/$year $hour:$minute";
+    return mobileStrings(context).appliedOn("$day/$month/$year $hour:$minute");
   }
 
   String latestActivityText(Map<String, dynamic> data) {
@@ -90,7 +91,8 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     final year = date.year.toString();
     final hour = date.hour.toString().padLeft(2, "0");
     final minute = date.minute.toString().padLeft(2, "0");
-    return "Latest update $day/$month/$year $hour:$minute";
+    return mobileStrings(context)
+        .latestUpdate("$day/$month/$year $hour:$minute");
   }
 
   bool isTeamApplication(Map<String, dynamic> data) {
@@ -119,7 +121,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
             "")
         .toString()
         .trim();
-    return name.isEmpty ? "Team application" : name;
+    return name.isEmpty ? mobileStrings(context).teamApplication : name;
   }
 
   String firstNonEmpty(List<dynamic> values, {String fallback = ""}) {
@@ -444,25 +446,25 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text("User not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).userNotLoggedIn)),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Applications'),
+        title: Text(mobileStrings(context).applications),
         leading: widget.onOpenOpportunities == null
             ? null
             : IconButton(
-                tooltip: 'Opportunities',
+                tooltip: mobileStrings(context).opportunities,
                 icon: const Icon(Icons.local_offer_outlined),
                 onPressed: widget.onOpenOpportunities,
               ),
         actions: [
           if (widget.notificationAction != null) widget.notificationAction!,
           IconButton(
-            tooltip: 'Filter applications',
+            tooltip: mobileStrings(context).filterApplications,
             onPressed: openFilters,
             icon: Badge(
               isLabelVisible: statusFilter != 'all',
@@ -488,7 +490,8 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                   }
 
                   if (!snapshot.hasData) {
-                    return const Center(child: Text("Error loading"));
+                    return Center(
+                        child: Text(mobileStrings(context).loadError));
                   }
 
                   final filteredApps = snapshot.data!.where((doc) {
@@ -703,9 +706,9 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            tab(value: "single", label: "Single"),
+            tab(value: "single", label: mobileStrings(context).single),
             const SizedBox(width: 28),
-            tab(value: "team", label: "Team"),
+            tab(value: "team", label: mobileStrings(context).team),
           ],
         ),
       ),
@@ -772,12 +775,20 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
 
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
     final rows = mobileOfferSnapshotRows(offer);
-    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    if (rows.isEmpty) return [Text(mobileStrings(context).noOfferDetails)];
     return [
       for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("${row.key}: ${row.value}"),
+          child: Text(mobileStrings(context).labelValue(
+            mobileOfferLabel(context, row.key),
+            row.key == 'Work format' &&
+                    mobileStrings(context).localeName != 'en' &&
+                    const {'hourly', 'price', 'negotiable'}
+                        .contains(offer['jobType'])
+                ? mobileWorkFormat(context, offer['jobType'] as String)
+                : row.value,
+          )),
         ),
     ];
   }
@@ -938,23 +949,35 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Filter applications',
+                Text(mobileStrings(sheetContext).filterApplications,
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 filterDropdown(
-                  label: 'Status',
+                  label: mobileStrings(sheetContext).status,
                   value: pending,
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('All')),
-                    DropdownMenuItem(value: 'review', child: Text('In review')),
+                  items: [
                     DropdownMenuItem(
-                        value: 'negotiation', child: Text('Negotiation')),
-                    DropdownMenuItem(value: 'offer', child: Text('Offer')),
+                        value: 'all',
+                        child: Text(mobileStrings(sheetContext).all)),
                     DropdownMenuItem(
-                        value: 'rejected', child: Text('Rejected')),
-                    DropdownMenuItem(value: 'hired', child: Text('Hired')),
+                        value: 'review',
+                        child:
+                            Text(mobileStrings(sheetContext).inReviewVariant)),
                     DropdownMenuItem(
-                        value: 'withdrawn', child: Text('Withdrawn')),
+                        value: 'negotiation',
+                        child: Text(mobileStrings(sheetContext).negotiation)),
+                    DropdownMenuItem(
+                        value: 'offer',
+                        child: Text(mobileStrings(sheetContext).offer)),
+                    DropdownMenuItem(
+                        value: 'rejected',
+                        child: Text(mobileStrings(sheetContext).rejected)),
+                    DropdownMenuItem(
+                        value: 'hired',
+                        child: Text(mobileStrings(sheetContext).hired)),
+                    DropdownMenuItem(
+                        value: 'withdrawn',
+                        child: Text(mobileStrings(sheetContext).withdrawn)),
                   ],
                   onChanged: (value) => updateSheet(() => pending = value),
                 ),
@@ -962,7 +985,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                 Row(children: [
                   TextButton(
                     onPressed: () => updateSheet(() => pending = 'all'),
-                    child: const Text('Clear filters'),
+                    child: Text(mobileStrings(sheetContext).clearFilters),
                   ),
                   const Spacer(),
                   FilledButton(
@@ -970,7 +993,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                       setState(() => statusFilter = pending);
                       Navigator.pop(sheetContext);
                     },
-                    child: const Text('Apply'),
+                    child: Text(mobileStrings(sheetContext).apply),
                   ),
                 ]),
               ],
@@ -992,10 +1015,10 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
       initialValue: value,
       items: items,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Status',
-        border: StroykaInputBorder(),
-        contentPadding: EdgeInsets.symmetric(
+      decoration: InputDecoration(
+        labelText: mobileStrings(context).status,
+        border: const StroykaInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: 10,
           vertical: 8,
         ),

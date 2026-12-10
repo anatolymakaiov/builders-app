@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -12,27 +14,30 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
   final Map<String, dynamic> profile;
 
   String _date(BuildContext context, DateTime value) =>
-      MaterialLocalizations.of(context).formatMediumDate(value);
+      const DefaultMaterialLocalizations().formatMediumDate(value);
 
   String _effectiveLabel(Map<String, dynamic> data, BuildContext context) {
+    final strings = mobileStrings(context);
     final status =
         (data['effectiveAvailabilityStatus'] ?? 'unknown').toString();
     final from = WorkerAvailabilityService.availableFrom({
       WorkerAvailabilityService.dateField: data['effectiveAvailableFrom'],
     });
     return switch (status) {
-      'available_now' => 'Available now',
+      'available_now' => strings.availableNow,
       'available_from' => from == null
-          ? 'Available later'
-          : 'Available from ${_date(context, from)}',
+          ? strings.availableLater
+          : strings.availableFromDate(_date(context, from)),
       'busy' => from == null
-          ? 'Busy'
-          : 'Busy until ${_date(context, from.subtract(const Duration(days: 1)))}',
+          ? strings.busy
+          : strings.busyUntil(
+              _date(context, from.subtract(const Duration(days: 1)))),
       'unavailable' => from == null
-          ? 'Unavailable'
-          : 'Unavailable until ${_date(context, from.subtract(const Duration(days: 1)))}',
-      'not_looking' => 'Not looking for work',
-      _ => 'Availability not confirmed',
+          ? strings.unavailable
+          : strings.unavailableUntil(
+              _date(context, from.subtract(const Duration(days: 1)))),
+      'not_looking' => strings.notLooking,
+      _ => strings.availabilityUnconfirmed,
     };
   }
 
@@ -49,8 +54,8 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
           builder: (dialogContext) => StatefulBuilder(
               builder: (context, setDialogState) => AlertDialog(
                     title: Text(period == null
-                        ? 'Add unavailable period'
-                        : 'Edit unavailable period'),
+                        ? mobileStrings(context).addUnavailablePeriod
+                        : mobileStrings(context).editUnavailablePeriod),
                     content: SizedBox(
                         width: 400,
                         child: SingleChildScrollView(
@@ -94,20 +99,25 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
                                   label: Text('To: ${_date(context, end)}')),
                               DropdownButtonFormField<String>(
                                   initialValue: type,
-                                  decoration:
-                                      const InputDecoration(labelText: 'Type'),
-                                  items: const [
+                                  decoration: InputDecoration(
+                                      labelText: mobileStrings(context).type),
+                                  items: [
                                     DropdownMenuItem(
                                         value: 'holiday',
-                                        child: Text('Holiday')),
+                                        child: Text(
+                                            mobileStrings(context).holiday)),
                                     DropdownMenuItem(
                                         value: 'personal',
-                                        child: Text('Personal')),
+                                        child: Text(
+                                            mobileStrings(context).personal)),
                                     DropdownMenuItem(
                                         value: 'external_work',
-                                        child: Text('External work')),
+                                        child: Text(mobileStrings(context)
+                                            .externalWork)),
                                     DropdownMenuItem(
-                                        value: 'other', child: Text('Other')),
+                                        value: 'other',
+                                        child:
+                                            Text(mobileStrings(context).other)),
                                   ],
                                   onChanged: (value) {
                                     if (value != null) {
@@ -117,13 +127,14 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
                               TextField(
                                   controller: note,
                                   maxLength: 500,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Optional note')),
+                                  decoration: InputDecoration(
+                                      labelText:
+                                          mobileStrings(context).optionalNote)),
                             ]))),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Cancel')),
+                          child: Text(mobileStrings(context).cancel)),
                       FilledButton(
                           onPressed: () async {
                             try {
@@ -140,13 +151,13 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
                             } catch (_) {
                               if (dialogContext.mounted) {
                                 ScaffoldMessenger.of(dialogContext)
-                                    .showSnackBar(const SnackBar(
-                                        content: Text(
-                                            'Could not save unavailable period.')));
+                                    .showSnackBar(SnackBar(
+                                        content: Text(mobileStrings(context)
+                                            .unavailableSaveError)));
                               }
                             }
                           },
-                          child: const Text('Save')),
+                          child: Text(mobileStrings(context).save)),
                     ],
                   )));
     } finally {
@@ -158,8 +169,8 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = WorkerUnavailabilityService();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-          'Your preference: ${WorkerAvailabilityService.profileLabel(profile)}'),
+      Text(mobileStrings(context)
+          .currentPreference(mobileProfileAvailability(context, profile))),
       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
               .collection('worker_discovery')
@@ -168,28 +179,36 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
           builder: (context, snapshot) {
             final data = snapshot.data?.data();
             if (data == null) {
-              return const Text('Checking current availability...');
+              return Text(mobileStrings(context).checkingAvailability);
             }
             final source = data['effectiveAvailabilityReason'];
-            return Text('Current status: ${_effectiveLabel(data, context)}'
-                '${source == 'assignment' ? ' · Scheduled work' : ''}');
+            final strings = mobileStrings(context);
+            return Text([
+              strings.labelValue(
+                  strings.currentStatus, _effectiveLabel(data, context)),
+              if (source == 'assignment') strings.scheduledWork,
+            ].join(' · '));
           }),
       const SizedBox(height: 12),
       Row(children: [
-        const Expanded(
-            child: Text('Unavailable periods',
-                style: TextStyle(fontWeight: FontWeight.w700))),
+        Expanded(
+            child: Text(mobileStrings(context).unavailablePeriods,
+                style: const TextStyle(fontWeight: FontWeight.w700))),
         IconButton(
-            tooltip: 'Add unavailable period',
+            tooltip: mobileStrings(context).addUnavailablePeriod,
             onPressed: () => _edit(context, null),
             icon: const Icon(Icons.add)),
       ]),
       StreamBuilder<List<WorkerUnavailablePeriod>>(
           stream: service.watchOwn(workerId),
           builder: (context, snapshot) {
-            if (snapshot.hasError) return const Text('Could not load periods.');
+            if (snapshot.hasError) {
+              return Text(mobileStrings(context).couldNotLoadPeriods);
+            }
             final periods = snapshot.data ?? const <WorkerUnavailablePeriod>[];
-            if (periods.isEmpty) return const Text('No unavailable periods');
+            if (periods.isEmpty) {
+              return Text(mobileStrings(context).noUnavailablePeriods);
+            }
             return Column(children: [
               for (final period in periods)
                 ListTile(
@@ -202,27 +221,29 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
                     ].where((text) => text.isNotEmpty).join(' · ')),
                     trailing: Wrap(children: [
                       IconButton(
-                          tooltip: 'Edit period',
+                          tooltip: mobileStrings(context).editPeriod,
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () => _edit(context, period)),
                       IconButton(
-                          tooltip: 'Delete period',
+                          tooltip: mobileStrings(context).deletePeriod,
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () async {
                             final yes = await showDialog<bool>(
                                 context: context,
                                 builder: (context) => AlertDialog(
-                                        title: const Text(
-                                            'Delete unavailable period?'),
+                                        title: Text(mobileStrings(context)
+                                            .deleteUnavailablePeriod),
                                         actions: [
                                           TextButton(
                                               onPressed: () =>
                                                   Navigator.pop(context, false),
-                                              child: const Text('Cancel')),
+                                              child: Text(mobileStrings(context)
+                                                  .cancel)),
                                           FilledButton(
                                               onPressed: () =>
                                                   Navigator.pop(context, true),
-                                              child: const Text('Delete')),
+                                              child: Text(mobileStrings(context)
+                                                  .delete)),
                                         ]));
                             if (yes != true) return;
                             try {
@@ -230,9 +251,9 @@ class WorkerUnavailabilityPanel extends StatelessWidget {
                             } catch (_) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content:
-                                            Text('Could not delete period.')));
+                                    SnackBar(
+                                        content: Text(mobileStrings(context)
+                                            .couldNotDeletePeriod)));
                               }
                             }
                           }),

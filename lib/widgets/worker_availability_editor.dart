@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +22,9 @@ Future<WorkerAvailabilitySelection?> showWorkerAvailabilityEditor(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: Text(checkIn ? 'Confirm availability' : 'Availability'),
+        title: Text(checkIn
+            ? mobileStrings(context).confirmAvailability
+            : mobileStrings(context).availability),
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
@@ -34,22 +38,22 @@ Future<WorkerAvailabilitySelection?> showWorkerAvailabilityEditor(
                     child: Text(
                         WorkerAvailabilityService.fromProfile(profile) ==
                                 WorkerAvailability.availableFrom
-                            ? 'Is your planned availability date still correct?'
-                            : 'Are you still available for work?'),
+                            ? mobileStrings(context).confirmAvailabilityDate
+                            : mobileStrings(context).stillAvailable),
                   ),
                 DropdownButtonFormField<WorkerAvailability>(
                   isExpanded: true,
                   initialValue:
                       status == WorkerAvailability.unknown ? null : status,
-                  decoration: const InputDecoration(
-                    labelText: 'Work availability',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).workAvailability,
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
                     for (final choice in WorkerAvailabilityService.choices)
                       DropdownMenuItem(
                         value: choice,
-                        child: Text(WorkerAvailabilityService.label(choice)),
+                        child: Text(mobileAvailability(context, choice)),
                       ),
                   ],
                   onChanged: (next) {
@@ -74,22 +78,22 @@ Future<WorkerAvailabilitySelection?> showWorkerAvailabilityEditor(
                     },
                     icon: const Icon(Icons.calendar_today_outlined),
                     label: Text(from == null
-                        ? 'Choose available date'
-                        : WorkerAvailabilityService.label(status, from: from)),
+                        ? mobileStrings(context).chooseAvailableDate
+                        : mobileAvailability(context, status, from: from)),
                   ),
                 ],
                 const SizedBox(height: 12),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Allow verified employers to send me relevant vacancy invitations through STROYKA',
+                  title: Text(
+                    mobileStrings(context).allowInvites,
                   ),
                   value: invites,
                   onChanged: (value) => setDialogState(() => invites = value),
                 ),
-                const Text(
-                  'Invitations stay inside STROYKA. Your phone, email and exact address are not shared.',
-                  style: TextStyle(fontSize: 12),
+                Text(
+                  mobileStrings(context).invitePrivacy,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ],
             ),
@@ -98,7 +102,9 @@ Future<WorkerAvailabilitySelection?> showWorkerAvailabilityEditor(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(checkIn ? 'Later' : 'Cancel'),
+            child: Text(checkIn
+                ? mobileStrings(context).later
+                : mobileStrings(context).cancel),
           ),
           FilledButton(
             onPressed: status == WorkerAvailability.unknown ||
@@ -115,7 +121,7 @@ Future<WorkerAvailabilitySelection?> showWorkerAvailabilityEditor(
                         allowVacancyInvites: invites,
                       ),
                     ),
-            child: const Text('Save'),
+            child: Text(mobileStrings(context).save),
           ),
         ],
       ),

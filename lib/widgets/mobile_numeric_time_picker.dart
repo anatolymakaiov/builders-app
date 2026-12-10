@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -34,15 +35,16 @@ Future<TimeOfDay?> showMobileNumericTimePicker({
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                    child: Text(mobileStrings(sheetContext).cancel),
                   ),
                   const Spacer(),
-                  Text('Time', style: Theme.of(context).textTheme.titleMedium),
+                  Text(mobileStrings(sheetContext).time,
+                      style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.pop(sheetContext,
                         TimeOfDay(hour: hour, minute: minuteIndex * 5)),
-                    child: const Text('Done'),
+                    child: Text(mobileStrings(sheetContext).done),
                   ),
                 ],
               ),
@@ -54,7 +56,7 @@ Future<TimeOfDay?> showMobileNumericTimePicker({
                   SizedBox(
                     width: 96,
                     child: Semantics(
-                      label: 'Hour, 24-hour format',
+                      label: mobileStrings(sheetContext).hourAccessibility,
                       child: CupertinoPicker(
                         key: const Key('time-wheel-hour'),
                         scrollController: hourController,
@@ -74,7 +76,7 @@ Future<TimeOfDay?> showMobileNumericTimePicker({
                   SizedBox(
                     width: 96,
                     child: Semantics(
-                      label: 'Minute, five-minute increments',
+                      label: mobileStrings(sheetContext).minuteAccessibility,
                       child: CupertinoPicker(
                         key: const Key('time-wheel-minute'),
                         scrollController: minuteController,

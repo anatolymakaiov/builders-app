@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -213,14 +214,15 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Switch account',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                  mobileStrings(context).switchAccount,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w900),
                 ),
               ),
               IconButton(
-                tooltip: 'Close',
+                tooltip: mobileStrings(context).close,
                 onPressed: busy ? null : () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -240,7 +242,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       onPressed: () =>
                           setState(() => accounts = _loadAccounts()),
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Could not load accounts. Retry'),
+                      label: Text(mobileStrings(context).accountsLoadError),
                     ),
                   );
                 }
@@ -292,7 +294,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
           OutlinedButton.icon(
             onPressed: busy ? null : _showAddAccount,
             icon: const Icon(Icons.person_add_alt_1_outlined),
-            label: const Text('Add another account'),
+            label: Text(mobileStrings(context).addAnotherAccount),
           ),
         ],
       ),
@@ -323,18 +325,18 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Add another account'),
-        content: const Text(
-          'Sign in to an existing STROYKA account or create a new one.',
+        title: Text(mobileStrings(dialogContext).addAnotherAccount),
+        content: Text(
+          mobileStrings(dialogContext).accountLinkPrompt,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'existing'),
-            child: const Text('Log in to existing account'),
+            child: Text(mobileStrings(dialogContext).loginExisting),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, 'new'),
-            child: const Text('Create new account'),
+            child: Text(mobileStrings(dialogContext).createNewAccount),
           ),
         ],
       ),
@@ -373,7 +375,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Log in to existing account'),
+          title: Text(mobileStrings(context).loginExisting),
           content: SizedBox(
             width: 390,
             child: Column(
@@ -384,7 +386,8 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                   enabled: !submitting,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration:
+                      InputDecoration(labelText: mobileStrings(context).email),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -392,7 +395,8 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                   enabled: !submitting,
                   obscureText: true,
                   autofillHints: const [AutofillHints.password],
-                  decoration: const InputDecoration(labelText: 'Password'),
+                  decoration: InputDecoration(
+                      labelText: mobileStrings(context).password),
                 ),
                 if (dialogError != null) ...[
                   const SizedBox(height: 12),
@@ -407,7 +411,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
           actions: [
             TextButton(
               onPressed: submitting ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(mobileStrings(context).cancel),
             ),
             FilledButton(
               onPressed: submitting
@@ -448,7 +452,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Log in and link'),
+                  : Text(mobileStrings(context).logInAndLink),
             ),
           ],
         ),

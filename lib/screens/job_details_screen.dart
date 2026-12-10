@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -400,7 +402,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 fallbackIcon: Icons.group,
               ),
               title: Text(data["name"] ?? "Team"),
-              subtitle: Text("${members.length} members"),
+              subtitle:
+                  Text(mobileStrings(context).memberCount(members.length)),
               onTap: () {
                 Navigator.pop(context, {
                   "teamId": doc.id,
@@ -427,12 +430,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.person),
-                title: const Text("Apply as worker"),
+                title: Text(mobileStrings(context).applyAsWorker),
                 onTap: () => Navigator.pop(context, "single"),
               ),
               ListTile(
                 leading: const Icon(Icons.group),
-                title: const Text("Apply as team"),
+                title: Text(mobileStrings(context).applyAsTeam),
                 onTap: () => Navigator.pop(context, "team"),
               ),
             ],
@@ -453,7 +456,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     if (ModerationHoldService.isJobHeld(liveJobData())) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This vacancy is temporarily suspended.")),
+        SnackBar(content: Text(mobileStrings(context).vacancyTemporarilyHeld)),
       );
       return;
     }
@@ -464,8 +467,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ModerationHoldService.isProfileHeld(employerSnap.data())) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("This employer is temporarily suspended.")),
+        SnackBar(content: Text(mobileStrings(context).employerTemporarilyHeld)),
       );
       return;
     }
@@ -484,7 +486,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             currentApplicationId = existingApplication.id;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("You already applied")),
+            SnackBar(content: Text(mobileStrings(context).alreadyApplied)),
           );
         }
         return;
@@ -496,7 +498,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
       if (remainingPositions <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("No positions left")),
+          SnackBar(content: Text(mobileStrings(context).noPositionsLeft)),
         );
         setState(() => isApplying = false);
         return;
@@ -567,7 +569,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         if (members.length > remainingPositions) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Not enough spots")),
+              SnackBar(content: Text(mobileStrings(context).notEnoughSpots)),
             );
           }
           setState(() => isApplying = false);
@@ -619,7 +621,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           });
           StroykaActionFeedback.showSuccess(
             context,
-            semanticLabel: "Team application sent",
+            semanticLabel: mobileStrings(context).teamApplicationSent,
           );
         }
 
@@ -651,7 +653,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               currentApplicationId = existingSingle.first.id;
             });
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("You already applied")),
+              SnackBar(content: Text(mobileStrings(context).alreadyApplied)),
             );
           }
           return;
@@ -721,7 +723,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           });
           StroykaActionFeedback.showSuccess(
             context,
-            semanticLabel: "Application sent",
+            semanticLabel: mobileStrings(context).applicationSent,
           );
         }
 
@@ -734,7 +736,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         StroykaActionFeedback.showError(
           context,
           message: applicationErrorMessage(e, applyType: selectedApplyType),
-          semanticLabel: "Could not send application",
+          semanticLabel: mobileStrings(context).couldNotSendApplication,
         );
       }
     }
@@ -782,14 +784,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         currentApplicationId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Application withdrawn")),
+        SnackBar(content: Text(mobileStrings(context).applicationWithdrawn)),
       );
     } catch (e) {
       debugPrint("WITHDRAW APPLICATION ERROR: $e");
       if (!mounted) return;
       setState(() => isApplying = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not withdraw application")),
+        SnackBar(
+            content: Text(mobileStrings(context).couldNotWithdrawApplication)),
       );
     }
   }
@@ -1046,18 +1049,18 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Delete job"),
-        content: const Text("Are you sure you want to delete this job?"),
+        title: Text(mobileStrings(context).deleteJob),
+        content: Text(mobileStrings(context).confirmDeleteJob),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              "Delete",
-              style: TextStyle(color: Colors.red),
+            child: Text(
+              mobileStrings(context).delete,
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         ],
@@ -1075,7 +1078,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Job deleted")),
+          SnackBar(content: Text(mobileStrings(context).jobDeleted)),
         );
       }
     } catch (e) {
@@ -1093,14 +1096,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           builder: (context, setDialogState) {
             return AlertDialog(
               title: Text(ModerationHoldService.isJobHeld(liveJobData())
-                  ? "Restore vacancy"
-                  : "Hold vacancy"),
+                  ? mobileStrings(context).restoreVacancy
+                  : mobileStrings(context).holdVacancy),
               content: TextField(
                 controller: controller,
                 maxLines: 5,
                 decoration: InputDecoration(
-                  labelText: "Message to employer",
-                  hintText: "Explain why this vacancy is temporarily suspended",
+                  labelText: mobileStrings(context).messageToEmployer,
+                  hintText: mobileStrings(context).holdVacancyReason,
                   errorText: errorText,
                   border: const StroykaInputBorder(),
                 ),
@@ -1108,7 +1111,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text("Cancel"),
+                  child: Text(mobileStrings(context).cancel),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -1121,7 +1124,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     }
                     Navigator.pop(context, text);
                   },
-                  child: const Text("Hold"),
+                  child: Text(mobileStrings(context).hold),
                 ),
               ],
             );
@@ -1150,7 +1153,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     await service.sendAdminHoldMessage(
       userId: activeJob.ownerId,
       role: "employer",
-      title: "Vacancy temporarily suspended",
+      title: 'Vacancy temporarily suspended',
       message: "${activeJob.displayTitle}\n\n$message",
       relatedTargetType: "job_hold",
       relatedTargetId: activeJob.id,
@@ -1192,7 +1195,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     }
                   },
             child: Text(
-              isApplied ? "Withdraw application" : "Apply for this job",
+              isApplied
+                  ? mobileStrings(context).withdrawApplication
+                  : mobileStrings(context).applyForJob,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
           ),
@@ -1225,7 +1230,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           );
         },
         icon: const Icon(Icons.edit),
-        label: const Text("Edit job"),
+        label: Text(mobileStrings(context).editJob),
       ),
     );
   }
@@ -1243,9 +1248,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       child: OutlinedButton.icon(
         onPressed: deleteJob,
         icon: const Icon(Icons.delete, color: Colors.red),
-        label: const Text(
-          "Delete job",
-          style: TextStyle(color: Colors.red),
+        label: Text(
+          mobileStrings(context).deleteJob,
+          style: const TextStyle(color: Colors.red),
         ),
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Colors.red),
@@ -1268,13 +1273,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       builder: (context, snapshot) {
         /// ⏳ LOADING
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                CircleAvatar(radius: 28),
-                SizedBox(width: 12),
-                Text("Loading..."),
+                const CircleAvatar(radius: 28),
+                const SizedBox(width: 12),
+                Text(mobileStrings(context).loading),
               ],
             ),
           );
@@ -1309,9 +1314,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "Employer",
-                      style: TextStyle(
+                    Text(
+                      mobileStrings(context).employer,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: Colors.grey,
                       ),
@@ -1344,9 +1349,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          "Photos",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        Text(
+          mobileStrings(context).photos,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         AppPhotoGridGallery(imageUrls: activeJob.photos),
@@ -1409,14 +1414,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          "Job description",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        Text(
+          mobileStrings(context).jobDescription,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
         Text(activeJob.description.isNotEmpty
             ? activeJob.description
-            : "No description"),
+            : mobileStrings(context).noDescription),
       ],
     );
   }
@@ -1495,12 +1500,20 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   List<Widget> buildOfferDetails(Map<String, dynamic> offer) {
     final rows = mobileOfferSnapshotRows(offer);
-    if (rows.isEmpty) return [const Text("Offer details not provided")];
+    if (rows.isEmpty) return [Text(mobileStrings(context).noOfferDetails)];
     return [
       for (final row in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text("${row.key}: ${row.value}"),
+          child: Text(mobileStrings(context).labelValue(
+            mobileOfferLabel(context, row.key),
+            row.key == 'Work format' &&
+                    mobileStrings(context).localeName != 'en' &&
+                    const {'hourly', 'price', 'negotiable'}
+                        .contains(offer['jobType'])
+                ? mobileWorkFormat(context, offer['jobType'] as String)
+                : row.value,
+          )),
         ),
     ];
   }
@@ -1565,15 +1578,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       if (!mounted) return;
       StroykaActionFeedback.showSuccess(
         context,
-        semanticLabel: "Offer accepted",
+        semanticLabel: mobileStrings(context).offerAccepted,
       );
     } catch (e) {
       debugPrint("ACCEPT OFFER ERROR: $e");
       if (!mounted) return;
       StroykaActionFeedback.showError(
         context,
-        message: "Could not accept offer",
-        semanticLabel: "Could not accept offer",
+        message: mobileStrings(context).couldNotAcceptOffer,
+        semanticLabel: mobileStrings(context).couldNotAcceptOffer,
       );
     }
   }
@@ -1651,8 +1664,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       SnackBar(
         content: Text(
           added
-              ? "Offer added to calendar"
-              : "Enter the start date in a calendar-readable format",
+              ? mobileStrings(context).offerCalendarAdded
+              : mobileStrings(context).calendarReadableDate,
         ),
       ),
     );
@@ -1696,9 +1709,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Your offer",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Text(
+                mobileStrings(context).yourOffer,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               ...buildOfferDetails(offer),
@@ -1710,7 +1724,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     style: compactSecondaryActionStyle,
                     onPressed: () => addOfferToCalendar(offer),
                     icon: const Icon(Icons.calendar_month),
-                    label: const Text("Add to phone calendar"),
+                    label: Text(mobileStrings(context).addToPhoneCalendar),
                   ),
                 ),
               if (canAccept)
@@ -1721,16 +1735,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     child: ElevatedButton(
                       style: compactPrimaryActionStyle,
                       onPressed: () => acceptOffer(applicationId),
-                      child: const Text("Accept offer"),
+                      child: Text(mobileStrings(context).acceptOffer),
                     ),
                   ),
                 ),
               if (accepted)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    "Offer accepted",
-                    style: TextStyle(
+                    mobileStrings(context).offerAccepted,
+                    style: const TextStyle(
                       color: AppColors.greenDark,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1773,7 +1787,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           );
         },
         icon: const Icon(Icons.chat),
-        label: const Text("Message employer"),
+        label: Text(mobileStrings(context).messageEmployer),
       ),
     );
   }
@@ -1830,11 +1844,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Job completed")),
+                  SnackBar(content: Text(mobileStrings(context).jobCompleted)),
                 );
               },
               icon: const Icon(Icons.check_circle),
-              label: const Text("Complete job"),
+              label: Text(mobileStrings(context).completeJob),
             ),
           ),
         ],
@@ -1856,25 +1870,29 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   String workerApplicationStatusLabel(String status) {
     switch (status) {
       case "not_applied":
-        return "Not Applied";
+        return mobileStrings(context).notApplied;
       case "in_review":
-        return "In Review";
+        return mobileStrings(context).inReview;
       case "negotiation":
-        return "Negotiation";
+        return mobileStrings(context).negotiation;
       case "offer":
       case "offer_sent":
-        return "Offer Received";
+        return mobileStrings(context).offerReceived;
       case "offer_accepted":
       case "accepted":
-        return "Offer Accepted";
+        return mobileStrings(context).localeName == 'en'
+            ? 'Offer Accepted'
+            : mobileStrings(context).offerAccepted;
       case "offer_rejected":
-        return "Offer Rejected";
+        return mobileStrings(context).localeName == 'en'
+            ? 'Offer Rejected'
+            : mobileStrings(context).offerRejected;
       case "rejected":
-        return "Rejected";
+        return mobileStrings(context).rejected;
       case "withdrawn":
-        return "Withdrawn";
+        return mobileStrings(context).withdrawn;
       default:
-        return "Applied";
+        return mobileStrings(context).applied;
     }
   }
 
@@ -1974,37 +1992,37 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         <({bool danger, String label, Future<void> Function() run})>[
       (
         danger: false,
-        label: "Message employer",
+        label: mobileStrings(context).messageEmployer,
         run: openEmployerChat,
       ),
       if (!acceptedOffer)
         (
           danger: false,
-          label: "Show location on map",
+          label: mobileStrings(context).showLocationOnMap,
           run: () async => openMaps(),
         ),
       if (!activeApplication)
         (
           danger: false,
-          label: "Apply for this job",
+          label: mobileStrings(context).applyForJob,
           run: apply,
         )
       else if (canWithdrawApplication)
         (
           danger: true,
-          label: "Withdraw application",
+          label: mobileStrings(context).withdrawApplication,
           run: withdrawApplication,
         ),
       if (canHandleOffer)
         (
           danger: false,
-          label: "Accept offer",
+          label: mobileStrings(context).acceptOffer,
           run: () => acceptOffer(applicationId),
         ),
       if (canHandleOffer)
         (
           danger: true,
-          label: "Reject offer",
+          label: mobileStrings(context).rejectOffer,
           run: () => rejectOffer(applicationId, appData),
         ),
     ];
@@ -2025,7 +2043,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ),
             ),
             child: StroykaPopupMenuButton<int>(
-              tooltip: "Actions",
+              tooltip: mobileStrings(context).actions,
               enabled: !isApplying,
               icon: const Icon(Icons.more_vert, color: AppColors.ink),
               actions: [
@@ -2122,40 +2140,40 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
         final stats = [
           (
-            label: "Applied",
+            label: mobileStrings(context).applied,
             value: docs.length,
             color: AppColors.ink,
             status: "all"
           ),
           (
-            label: "Review",
+            label: mobileStrings(context).review,
             value: inReview,
             color: AppColors.greenDark,
             status: "pending"
           ),
           (
-            label: "Offers",
+            label: mobileStrings(context).offers,
             value: offer,
             color: AppColors.green,
             status: "offer_sent"
           ),
           (
-            label: "Accepted",
+            label: mobileStrings(context).accepted,
             value: acceptedSlots,
             color: Colors.green,
             status: "offer_accepted"
           ),
           (
-            label: "Rejected",
+            label: mobileStrings(context).rejected,
             value: rejected,
             color: Colors.red,
             status: "rejected"
           ),
           (
-            label: "Left",
+            label: mobileStrings(context).left,
             value: spotsLeft,
             color: Colors.deepPurple,
-            status: "all"
+            status: null
           ),
         ];
 
@@ -2166,9 +2184,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Applications",
-                  style: TextStyle(
+                Text(
+                  mobileStrings(context).applications,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -2190,9 +2208,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       label: stat.label,
                       value: stat.value,
                       color: stat.color,
-                      onTap: stat.label == "Left"
+                      onTap: stat.status == null
                           ? null
-                          : () => openApplicationsFor(stat.status),
+                          : () => openApplicationsFor(stat.status!),
                     );
                   },
                 ),
@@ -2283,7 +2301,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 runSpacing: 8,
                 children: [
                   metaPill(
-                    activeJob.workFormatText,
+                    mobileWorkFormat(context, activeJob.jobType),
                     icon: Icons.work_outline,
                     color: AppColors.ink,
                   ),
@@ -2294,7 +2312,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       color: AppColors.greenDark,
                     ),
                   metaPill(
-                    "Expected start: ${formatJobStartDate(activeJob.startDate)}",
+                    mobileStrings(context).labelValue(
+                      mobileStrings(context).expectedStart,
+                      activeJob.startDate == null
+                          ? mobileStrings(context).notSpecified
+                          : formatJobStartDate(activeJob.startDate),
+                    ),
                     icon: Icons.event_outlined,
                     color: AppColors.ink,
                   ),
@@ -2314,9 +2337,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     children: [
                       const Icon(Icons.schedule, size: 18),
                       const SizedBox(width: 6),
-                      Text(
-                        "${activeJob.weeklyHours} hours per week",
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      Flexible(
+                        child: Text(
+                          mobileStrings(context)
+                              .hoursPerWeekValue(activeJob.weeklyHours),
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
                       ),
                     ],
                   ),
@@ -2334,19 +2360,19 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             children: [
               buildDescription(),
               buildJobInfoSection(
-                "Responsibilities",
+                mobileStrings(context).responsibilities,
                 activeJob.responsibilities,
               ),
               buildJobInfoSection(
-                "Candidate requirements",
+                mobileStrings(context).candidateRequirements,
                 activeJob.candidateRequirements,
               ),
               buildJobInfoSection(
-                "Required documents / certifications",
+                mobileStrings(context).requiredDocuments,
                 activeJob.requiredDocuments,
               ),
               buildJobInfoSection(
-                "Additional information",
+                mobileStrings(context).additionalInformation,
                 activeJob.additionalInformation,
               ),
             ],
@@ -2367,7 +2393,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   Widget buildPhotosTab() {
     if (activeJob.photos.isEmpty) {
-      return const Center(child: Text("No photos yet"));
+      return Center(child: Text(mobileStrings(context).noPhotos));
     }
 
     return AppPhotoGridGallery(
@@ -2388,9 +2414,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   Widget buildEmbeddedCompanyProfile() {
     final ownerId = activeJob.ownerId;
     if (ownerId.isEmpty || ownerId == "unknown") {
-      return const StroykaSurface(
-        padding: EdgeInsets.all(18),
-        child: Text("Company details not available"),
+      return StroykaSurface(
+        padding: const EdgeInsets.all(18),
+        child: Text(mobileStrings(context).companyDetailsUnavailable),
       );
     }
 
@@ -2402,9 +2428,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         }
 
         if (!snapshot.data!.exists) {
-          return const StroykaSurface(
-            padding: EdgeInsets.all(18),
-            child: Text("Company not found"),
+          return StroykaSurface(
+            padding: const EdgeInsets.all(18),
+            child: Text(mobileStrings(context).companyNotFound),
           );
         }
 
@@ -2453,8 +2479,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 fallbackIcon: Icons.business,
                 margin: const EdgeInsets.only(bottom: 10),
               ),
-              const StroykaTabBar(
-                labels: ["Info", "Contacts", "Vacancies", "Photos"],
+              StroykaTabBar(
+                labels: [
+                  mobileStrings(context).info,
+                  mobileStrings(context).contacts,
+                  mobileStrings(context).vacancies,
+                  mobileStrings(context).photos
+                ],
                 margin: EdgeInsets.zero,
               ),
               const SizedBox(height: 10),
@@ -2514,10 +2545,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                             ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: EdgeInsets.zero,
-                              children: const [
+                              children: [
                                 StroykaSurface(
-                                  padding: EdgeInsets.all(18),
-                                  child: Text("Could not load company jobs"),
+                                  padding: const EdgeInsets.all(18),
+                                  child: Text(mobileStrings(context)
+                                      .companyJobsLoadError),
                                 ),
                               ],
                             ),
@@ -2531,10 +2563,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                             ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: EdgeInsets.zero,
-                              children: const [
+                              children: [
                                 StroykaSurface(
-                                  padding: EdgeInsets.all(18),
-                                  child: Text("No active company jobs"),
+                                  padding: const EdgeInsets.all(18),
+                                  child: Text(mobileStrings(context)
+                                      .noActiveCompanyJobs),
                                 ),
                               ],
                             ),
@@ -2583,9 +2616,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         padding: EdgeInsets.zero,
                         children: [
                           if (photos.isEmpty)
-                            const StroykaSurface(
-                              padding: EdgeInsets.all(18),
-                              child: Text("No company photos yet"),
+                            StroykaSurface(
+                              padding: const EdgeInsets.all(18),
+                              child:
+                                  Text(mobileStrings(context).noCompanyPhotos),
                             )
                           else
                             StroykaSurface(
@@ -2760,10 +2794,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   String _companyJobStatusLabel(Job job) {
-    if (job.moderationStatus == "pending_review") return "PENDING";
-    if (job.moderationStatus == "rejected") return "REJECTED";
-    if (job.isFullyFilled) return "FILLED";
-    return job.isClosed ? "INACTIVE" : "ACTIVE";
+    final strings = mobileStrings(context);
+    if (job.moderationStatus == "pending_review") {
+      return strings.pending.toUpperCase();
+    }
+    if (job.moderationStatus == "rejected") {
+      return strings.rejected.toUpperCase();
+    }
+    if (job.isFullyFilled) return strings.filled.toUpperCase();
+    return (job.isClosed ? strings.inactive : strings.active).toUpperCase();
   }
 
   Color _companyJobStatusColor(Job job) {
@@ -2817,13 +2856,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         asset: AppAssets.backgroundForkliftSite,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text("Job"),
+            title: Text(mobileStrings(context).job),
             actions: [
               if (role == "admin")
                 IconButton(
                   tooltip: ModerationHoldService.isJobHeld(liveJobData())
-                      ? "Restore vacancy"
-                      : "Hold vacancy",
+                      ? mobileStrings(context).restoreVacancy
+                      : mobileStrings(context).holdVacancy,
                   icon: Icon(ModerationHoldService.isJobHeld(liveJobData())
                       ? Icons.restore_outlined
                       : Icons.pause_circle_outline),
@@ -2832,7 +2871,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       : holdVacancy,
                 ),
               IconButton(
-                tooltip: "Report job",
+                tooltip: mobileStrings(context).reportJob,
                 icon: const Icon(Icons.flag_outlined),
                 onPressed: () => ReportService.showReportDialog(
                   context,
@@ -2850,10 +2889,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 StroykaTabBar(
                   margin: const EdgeInsets.fromLTRB(12, 12, 12, 10),
                   labels: [
-                    if (hasOffer) "Offer",
-                    "Info",
-                    "Photos",
-                    "About company",
+                    if (hasOffer) mobileStrings(context).offer,
+                    mobileStrings(context).info,
+                    mobileStrings(context).photos,
+                    mobileStrings(context).aboutCompany,
                   ],
                 ),
                 buildWorkerJobActionHeader(),

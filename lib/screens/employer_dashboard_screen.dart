@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -80,10 +82,10 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:
-            const Text('Could not refresh vacancies. Showing current results.'),
+        content: Text(mobileStrings(context).vacanciesRefreshError),
         action: SnackBarAction(
-            label: 'Retry', onPressed: () => refreshJobs(ownerId)),
+            label: mobileStrings(context).retry,
+            onPressed: () => refreshJobs(ownerId)),
       ));
     }
   }
@@ -125,7 +127,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     final chips = <Widget>[
       buildMetaChip(
         icon: Icons.work_outline,
-        label: job.workFormatText,
+        label: mobileWorkFormat(context, job.jobType),
         color: AppColors.ink,
       ),
     ];
@@ -250,7 +252,9 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(active ? "Vacancy activated" : "Vacancy made inactive"),
+        content: Text(active
+            ? mobileStrings(context).vacancyActivated
+            : mobileStrings(context).vacancyMadeInactive),
       ),
     );
   }
@@ -344,7 +348,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
           .snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Text("Applications: ...");
+          return Text(mobileStrings(context).applicationsLoading);
         }
 
         final docs = snapshot.data!.docs;
@@ -390,40 +394,40 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
 
         final stats = [
           (
-            label: "Applied",
+            label: mobileStrings(context).applied,
             value: docs.length,
             color: AppColors.ink,
             status: "all"
           ),
           (
-            label: "Review",
+            label: mobileStrings(context).review,
             value: inReview,
             color: AppColors.greenDark,
             status: "pending"
           ),
           (
-            label: "Offers",
+            label: mobileStrings(context).offers,
             value: offer,
             color: AppColors.green,
             status: "offer_sent"
           ),
           (
-            label: "Accepted",
+            label: mobileStrings(context).accepted,
             value: acceptedSlots,
             color: Colors.green,
             status: "offer_accepted"
           ),
           (
-            label: "Rejected",
+            label: mobileStrings(context).rejected,
             value: rejected,
             color: Colors.red,
             status: "rejected"
           ),
           (
-            label: "Left",
+            label: mobileStrings(context).left,
             value: spotsLeft,
             color: Colors.deepPurple,
-            status: "all"
+            status: null
           ),
         ];
 
@@ -443,9 +447,9 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
               label: stat.label,
               value: stat.value,
               color: stat.color,
-              onTap: stat.label == "Left"
+              onTap: stat.status == null
                   ? null
-                  : () => openApplicationsFor(job, stat.status),
+                  : () => openApplicationsFor(job, stat.status!),
             );
           },
         );
@@ -457,18 +461,18 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Delete vacancy"),
+        title: Text(mobileStrings(context).deleteVacancy),
         content: Text("Delete \"${job.displayTitle}\"?"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(context).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              "Delete",
-              style: TextStyle(color: Colors.red),
+            child: Text(
+              mobileStrings(context).delete,
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         ],
@@ -482,7 +486,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Vacancy deleted")),
+      SnackBar(content: Text(mobileStrings(context).vacancyDeleted)),
     );
   }
 
@@ -590,13 +594,15 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                       if (job.moderationStatus == "approved")
                         StroykaMenuAction<String>(
                           value: "toggle",
-                          label: isClosed ? "Make active" : "Make inactive",
+                          label: isClosed
+                              ? mobileStrings(context).makeActive
+                              : mobileStrings(context).makeInactive,
                           icon:
                               isClosed ? Icons.play_circle : Icons.pause_circle,
                         ),
-                      const StroykaMenuAction<String>(
+                      StroykaMenuAction<String>(
                         value: "delete",
-                        label: "Delete vacancy",
+                        label: mobileStrings(context).deleteVacancy,
                         icon: Icons.delete_outline,
                         danger: true,
                       ),
@@ -628,8 +634,8 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text("User not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).userNotLoggedIn)),
       );
     }
 
@@ -735,7 +741,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                           query: searchQuery,
                           filters: searchFilters,
                           jobs: visibleJobs,
-                          hintText: "Search jobs",
+                          hintText: mobileStrings(context).searchJobs,
                           showJobScopeToggle: false,
                           showJobScopeToggleInField: false,
                           showOnlyMyJobs: showOnlyMyJobs,

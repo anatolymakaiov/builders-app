@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -87,20 +88,18 @@ class _AskStroykaVoiceSheetState extends State<AskStroykaVoiceSheet>
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            const Expanded(
-                child: Text('Ask STROYKA',
-                    style:
-                        TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+            Expanded(
+                child: Text(mobileStrings(context).askStroyka,
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w700))),
             IconButton(
-                tooltip: 'Close voice search',
+                tooltip: mobileStrings(context).closeVoiceSearch,
                 onPressed: _close,
                 icon: const Icon(Icons.close)),
           ]),
           const SizedBox(height: 8),
           if (voice.turn == null && voice.heard == null)
-            const Text(
-                "Hi, I'm your voice assistant. I can help you find jobs. "
-                'Tell me the trade, where you want to work, and when you can start.',
+            Text(mobileStrings(context).voiceIntroLong,
                 textAlign: TextAlign.center),
           if (voice.turn?.question != null || voice.prompt != null)
             Text(voice.turn?.question ?? voice.prompt!,
@@ -108,20 +107,23 @@ class _AskStroykaVoiceSheetState extends State<AskStroykaVoiceSheet>
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           if (voice.heard != null) ...[
             const SizedBox(height: 8),
-            Text('Heard: ${voice.heard}',
+            Text(mobileStrings(context).heard(voice.heard!),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center),
           ],
           if (intent != null) ...[
             const SizedBox(height: 16),
-            Text('Trade: ${intent.trade.canonical}'),
-            Text('Location: ${intent.location}'),
+            Text(mobileStrings(context).labelValue(
+                mobileStrings(context).trade, intent.trade.canonical)),
+            Text(mobileStrings(context)
+                .labelValue(mobileStrings(context).location, intent.location)),
             if (intent.availableFrom != null)
-              Text('Available from: ${intent.availableFrom!.day}/'
-                  '${intent.availableFrom!.month}'),
+              Text(mobileStrings(context).labelValue(
+                  mobileStrings(context).availableFrom,
+                  '${intent.availableFrom!.day}/${intent.availableFrom!.month}')),
             const SizedBox(height: 8),
-            const Text('Is this correct?'),
+            Text(mobileStrings(context).voiceCorrect),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () {
@@ -129,21 +131,56 @@ class _AskStroykaVoiceSheetState extends State<AskStroykaVoiceSheet>
                 if (confirmed != null) Navigator.pop(context, confirmed);
               },
               icon: const Icon(Icons.search),
-              label: const Text('Yes, find jobs'),
+              label: Text(mobileStrings(context).voiceFindJobs),
             ),
-            TextButton(onPressed: voice.change, child: const Text('Change')),
+            TextButton(
+                onPressed: voice.change,
+                child: Text(mobileStrings(context).change)),
           ],
           if (voice.error != null) ...[
             const SizedBox(height: 12),
-            Text(voice.error!,
+            Text(
+                switch (voice.error!) {
+                  "Your session has expired. Sign in again to use voice search." =>
+                    mobileStrings(context).voiceSignIn,
+                  "Voice search is not available for this account." =>
+                    mobileStrings(context).voiceNotAvailable,
+                  "That recording could not be processed. Record it again." =>
+                    mobileStrings(context).recordingInvalid,
+                  "I could not understand that search. Try rephrasing it." =>
+                    mobileStrings(context).voiceTryRephrase,
+                  "I could not interpret that search. Try rephrasing it." =>
+                    mobileStrings(context).voiceTryInterpret,
+                  "Voice search limit reached. Try again later." =>
+                    mobileStrings(context).voiceLimitLater,
+                  "Voice transcription is temporarily unavailable. Try again later." =>
+                    mobileStrings(context).transcriptionUnavailable,
+                  "Job search interpretation is temporarily unavailable. Try again later." =>
+                    mobileStrings(context).interpretationUnavailable,
+                  "Voice search could not connect. Try again or use normal job search." =>
+                    mobileStrings(context).voiceConnection,
+                  "Microphone access is blocked. Enable it in Settings." =>
+                    mobileStrings(context).microphoneBlocked,
+                  "Allow microphone access to use voice search." =>
+                    mobileStrings(context).allowVoiceMicrophone,
+                  "Could not start recording. Try again or use normal job search." =>
+                    mobileStrings(context).voiceRecordingStartError,
+                  "Recording was too short. Hold the microphone and try again." =>
+                    mobileStrings(context).recordingTooShort,
+                  "I didn't catch that. Hold the button and try again." =>
+                    mobileStrings(context).voiceNotUnderstood,
+                  final unknown => unknown,
+                },
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
           if (voice.phase == VoicePhase.error) ...[
-            TextButton(onPressed: voice.retry, child: const Text('Try again')),
+            TextButton(
+                onPressed: voice.retry,
+                child: Text(mobileStrings(context).tryAgain)),
           ],
           if (voice.isClosed && intent == null)
-            const Text('Voice session ended. Close and reopen to try again.'),
+            Text(mobileStrings(context).voiceSessionEnded),
           const SizedBox(height: 18),
           if (busy) const CircularProgressIndicator(),
           if (!busy &&
@@ -152,8 +189,8 @@ class _AskStroykaVoiceSheetState extends State<AskStroykaVoiceSheet>
               voice.turnsRemaining > 0) ...[
             Semantics(
               label: recording
-                  ? 'Recording. Release to search'
-                  : 'Hold microphone to speak',
+                  ? mobileStrings(context).voiceRecording
+                  : mobileStrings(context).holdMicrophone,
               button: true,
               child: Listener(
                 onPointerDown: (_) => voice.press(),
@@ -182,22 +219,22 @@ class _AskStroykaVoiceSheetState extends State<AskStroykaVoiceSheet>
             ),
             const SizedBox(height: 8),
             Text(recording
-                ? 'Recording · release to finish'
-                : 'Hold to talk · max 30 sec'),
+                ? mobileStrings(context).recordingRelease
+                : mobileStrings(context).holdToTalk),
             if (recording)
               TextButton(
                   onPressed: voice.cancelTurn,
-                  child: const Text('Cancel recording')),
+                  child: Text(mobileStrings(context).cancelRecording)),
           ],
           if (voice.turnsRemaining <= 0 && intent == null)
-            const Text('Voice limit reached. Use normal job search.'),
+            Text(mobileStrings(context).voiceLimitReached),
           const SizedBox(height: 12),
-          const Text(
-              'Voice search is used only to understand your job search and is not saved.',
+          Text(mobileStrings(context).voicePrivacy,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12)),
+              style: const TextStyle(fontSize: 12)),
           TextButton(
-              onPressed: _close, child: const Text('Use normal job search')),
+              onPressed: _close,
+              child: Text(mobileStrings(context).normalSearch)),
         ]),
       ),
     );

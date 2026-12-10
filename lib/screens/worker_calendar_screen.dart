@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
 
@@ -89,8 +90,8 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
       if (mounted) await _refresh();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not save calendar entry. Try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotSaveCalendar)));
       }
     }
   }
@@ -109,8 +110,8 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
       if (mounted) await _refresh();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not update calendar entry.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotUpdateCalendar)));
       }
     }
   }
@@ -135,8 +136,8 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
       if (event != null) await _addExportEvent(event);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not add assignment to calendar.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotAddAssignment)));
       }
     }
   }
@@ -155,13 +156,13 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
             allDay: true,
           )));
       if (!added && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not open the calendar. Try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotOpenCalendar)));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not open the calendar. Try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotOpenCalendar)));
       }
     }
   }
@@ -176,7 +177,9 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
           return ListTile(
             leading: const Icon(Icons.work_outline, color: Colors.white),
             title: Text(
-                selection.current ? 'Current assignment' : 'Next assignment',
+                selection.current
+                    ? mobileStrings(context).currentAssignment
+                    : mobileStrings(context).nextAssignment,
                 style: const TextStyle(color: Colors.white)),
             subtitle: Text(
                 [assignment.siteName, assignment.tradeName]
@@ -184,7 +187,7 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
                     .join(' · '),
                 style: const TextStyle(color: Colors.white70)),
             trailing: IconButton(
-              tooltip: 'Add to Calendar',
+              tooltip: mobileStrings(context).addToCalendar,
               icon: const Icon(Icons.event_available_outlined,
                   color: Colors.white),
               onPressed: () => _addAssignment(assignment),
@@ -220,7 +223,7 @@ class _WorkerCalendarScreenState extends State<WorkerCalendarScreen> {
         ? calendar
         : Scaffold(
             backgroundColor: const Color(0xFF08293A),
-            appBar: AppBar(title: const Text('Calendar')),
+            appBar: AppBar(title: Text(mobileStrings(context).calendar)),
             body: SafeArea(child: calendar));
   }
 }

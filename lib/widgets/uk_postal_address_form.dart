@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -167,7 +168,7 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Text(
-                    "Select address",
+                    mobileStrings(sheetContext).selectAddress,
                     style: Theme.of(sheetContext).textTheme.titleMedium,
                   ),
                 ),
@@ -192,7 +193,7 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
                 TextButton.icon(
                   onPressed: () => Navigator.pop(sheetContext),
                   icon: const Icon(Icons.edit_location_alt_outlined),
-                  label: const Text("Enter address manually"),
+                  label: Text(mobileStrings(sheetContext).enterAddressManually),
                 ),
               ],
             ),
@@ -308,7 +309,7 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: "Search postcode",
+              tooltip: mobileStrings(context).searchPostcode,
               onPressed: lookupPostcode,
               icon: lookingUp
                   ? const SizedBox(
@@ -323,7 +324,15 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
         if (statusText.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            statusText,
+            switch (statusText) {
+              'Invalid UK postcode. Check it or enter address manually.' =>
+                mobileStrings(context).invalidPostcodeHelp,
+              'No address found. Enter address manually.' =>
+                mobileStrings(context).noAddressFound,
+              'Enter address manually.' =>
+                mobileStrings(context).manualAddressSentence,
+              _ => statusText,
+            },
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: statusIsError
                       ? Theme.of(context).colorScheme.error
@@ -346,7 +355,7 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
                 addressLine1Focus.requestFocus();
               },
               icon: const Icon(Icons.edit_location_alt_outlined),
-              label: const Text('Enter address manually'),
+              label: Text(mobileStrings(context).enterAddressManually),
             ),
           ),
         const SizedBox(height: 12),
@@ -358,27 +367,31 @@ class _UkPostalAddressFormState extends State<UkPostalAddressForm> {
         const SizedBox(height: 12),
         TextField(
           controller: widget.controllers.addressLine2,
-          decoration: const InputDecoration(labelText: "Address Line 2"),
+          decoration:
+              InputDecoration(labelText: mobileStrings(context).addressLine2),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: widget.controllers.addressLine3,
-          decoration: const InputDecoration(labelText: "Address Line 3"),
+          decoration:
+              InputDecoration(labelText: mobileStrings(context).addressLine3),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: widget.controllers.townCity,
-          decoration: const InputDecoration(labelText: "Town / City"),
+          decoration:
+              InputDecoration(labelText: mobileStrings(context).townCity),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: widget.controllers.county,
-          decoration: const InputDecoration(labelText: "County"),
+          decoration: InputDecoration(labelText: mobileStrings(context).county),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: widget.controllers.country,
-          decoration: const InputDecoration(labelText: "Country"),
+          decoration:
+              InputDecoration(labelText: mobileStrings(context).country),
         ),
       ],
     );

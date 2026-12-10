@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../services/operational_calendar.dart';
@@ -72,8 +73,8 @@ class _EmployerCalendarScreenState extends State<EmployerCalendarScreen> {
       if (mounted) await _refresh();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not save calendar entry. Try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotSaveCalendar)));
       }
     }
   }
@@ -97,8 +98,8 @@ class _EmployerCalendarScreenState extends State<EmployerCalendarScreen> {
       if (mounted) await _refresh();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not update calendar entry.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(mobileStrings(context).couldNotUpdateCalendar)));
       }
     }
   }
@@ -132,7 +133,7 @@ class _EmployerCalendarScreenState extends State<EmployerCalendarScreen> {
         ? calendar
         : Scaffold(
             backgroundColor: const Color(0xFF08293A),
-            appBar: AppBar(title: const Text('Calendar')),
+            appBar: AppBar(title: Text(mobileStrings(context).calendar)),
             body: SafeArea(child: calendar));
   }
 }

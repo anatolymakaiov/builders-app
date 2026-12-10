@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/job.dart';
@@ -59,16 +60,16 @@ class _ReviewWorkerScreenState extends State<ReviewWorkerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Review Worker"),
+        title: Text(mobileStrings(context).reviewWorker),
       ),
       body: StroykaScreenBody(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              const Text(
-                "Rate the worker",
-                style: TextStyle(fontSize: 20),
+              Text(
+                mobileStrings(context).rateWorker,
+                style: const TextStyle(fontSize: 20),
               ),
               const SizedBox(height: 20),
               buildStars(),
@@ -76,9 +77,9 @@ class _ReviewWorkerScreenState extends State<ReviewWorkerScreen> {
               TextField(
                 controller: reviewController,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: "Leave a review",
-                  border: StroykaInputBorder(),
+                decoration: InputDecoration(
+                  labelText: mobileStrings(context).leaveReview,
+                  border: const StroykaInputBorder(),
                 ),
               ),
               const SizedBox(height: 30),
@@ -87,7 +88,7 @@ class _ReviewWorkerScreenState extends State<ReviewWorkerScreen> {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: submitReview,
-                  child: const Text("Submit review"),
+                  child: Text(mobileStrings(context).submitReview),
                 ),
               )
             ],

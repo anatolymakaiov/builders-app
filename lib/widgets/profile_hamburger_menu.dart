@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../l10n/mobile_strings.dart';
+import 'mobile_language_menu.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 
@@ -236,7 +238,9 @@ class ProfileHamburgerMenu extends StatelessWidget {
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(
-                  role == "employer" ? "Company Menu" : "Worker Menu",
+                  role == "employer"
+                      ? mobileStrings(context).companyMenu
+                      : mobileStrings(context).workerMenu,
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 22,
@@ -251,7 +255,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                 children: [
                   _MenuTile(
                     icon: Icons.account_circle_outlined,
-                    title: "My Account",
+                    title: mobileStrings(context).myAccount,
                     onTap: () {
                       Navigator.pop(context);
                       if (uid == null) return;
@@ -268,7 +272,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   ),
                   _MenuTile(
                     icon: Icons.settings_outlined,
-                    title: "Settings",
+                    title: mobileStrings(context).settings,
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
@@ -282,7 +286,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   if (uid == null)
                     _MenuTile(
                       icon: Icons.mark_email_unread_outlined,
-                      title: "Inbox from Admin",
+                      title: mobileStrings(context).inboxAdmin,
                       onTap: () {},
                     )
                   else
@@ -293,7 +297,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                         final unread = snapshot.data ?? 0;
                         return _MenuTile(
                           icon: Icons.mark_email_unread_outlined,
-                          title: "Inbox from Admin",
+                          title: mobileStrings(context).inboxAdmin,
                           badgeCount: unread,
                           onTap: () {
                             Navigator.pop(context);
@@ -313,7 +317,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   if (role == "worker" && uid != null)
                     _MenuTile(
                       icon: Icons.notifications_active_outlined,
-                      title: "Subscribes",
+                      title: mobileStrings(context).subscriptions,
                       onTap: () {
                         Navigator.pop(context);
                         Navigator.push(
@@ -326,7 +330,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                     ),
                   _MenuTile(
                     icon: Icons.info_outline,
-                    title: "About App",
+                    title: mobileStrings(context).aboutApp,
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
@@ -340,7 +344,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   const Divider(),
                   _MenuTile(
                     icon: Icons.logout,
-                    title: "Logout",
+                    title: mobileStrings(context).logout,
                     danger: true,
                     onTap: () async {
                       Navigator.pop(context);
@@ -352,7 +356,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   ),
                   _MenuTile(
                     icon: Icons.delete_forever_outlined,
-                    title: "Delete Account",
+                    title: mobileStrings(context).deleteAccount,
                     danger: true,
                     onTap: () async {
                       final rootContext = appNavigatorKey.currentContext;
@@ -381,7 +385,7 @@ class ProfileHamburgerButton extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       return IconButton(
-        tooltip: "Menu",
+        tooltip: mobileStrings(context).menu,
         icon: const Icon(Icons.menu),
         onPressed: () => Scaffold.of(context).openDrawer(),
       );
@@ -392,7 +396,7 @@ class ProfileHamburgerButton extends StatelessWidget {
       builder: (context, snapshot) {
         final unread = snapshot.data ?? 0;
         return IconButton(
-          tooltip: "Menu",
+          tooltip: mobileStrings(context).menu,
           icon: Badge(
             isLabelVisible: unread > 0,
             label: Text(unread > 9 ? "9+" : unread.toString()),
@@ -457,7 +461,7 @@ class MyAccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("My Account")),
+      appBar: AppBar(title: Text(mobileStrings(context).myAccount)),
       body: StroykaScreenBody(
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
@@ -500,7 +504,7 @@ class MyAccountScreen extends StatelessWidget {
                         _InfoRow("Email", email),
                       if (isEmployer) ...[
                         const SizedBox(height: 12),
-                        const _SectionTitle("Billing"),
+                        _SectionTitle(mobileStrings(context).billing),
                         _InfoRow(
                           "Current plan",
                           billing["planName"] ?? billing["planId"],
@@ -537,7 +541,7 @@ class MyAccountScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.edit),
-                          label: const Text("Edit profile"),
+                          label: Text(mobileStrings(context).editProfile),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -551,7 +555,7 @@ class MyAccountScreen extends StatelessWidget {
                                 .popUntil((route) => route.isFirst);
                           },
                           icon: const Icon(Icons.logout),
-                          label: const Text("Logout"),
+                          label: Text(mobileStrings(context).logout),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -568,7 +572,8 @@ class MyAccountScreen extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.delete_forever_outlined),
-                          label: const Text("Delete account"),
+                          label:
+                              Text(mobileStrings(context).deleteAccountVariant),
                         ),
                       ),
                     ],
@@ -735,14 +740,14 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
       if (!launched) throw Exception("launch_failed");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Direct Debit setup opened. Return here to refresh."),
+        SnackBar(
+          content: Text(mobileStrings(context).debitSetupReturn),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not start Direct Debit setup")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSetupDebit)),
       );
     } finally {
       if (mounted) setState(() => settingUp = false);
@@ -757,12 +762,12 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
           await BillingService().getAuthoritativeCompanyBillingStatus();
       if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Billing status refreshed")),
+        SnackBar(content: Text(mobileStrings(context).billingRefreshed)),
       );
     } catch (_) {
       if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not refresh billing status")),
+        SnackBar(content: Text(mobileStrings(context).couldNotRefreshBilling)),
       );
     } finally {
       if (mounted) setState(() => refreshing = false);
@@ -782,12 +787,12 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Billing plan updated")),
+        SnackBar(content: Text(mobileStrings(context).billingPlanUpdated)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not change billing plan")),
+        SnackBar(content: Text(mobileStrings(context).couldNotChangePlan)),
       );
     } finally {
       if (mounted) setState(() => changingPlanId = null);
@@ -799,18 +804,18 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Cancel subscription?"),
-        content: const Text(
-          "New vacancy publishing will pause while Direct Debit is restored. Existing live vacancies stay visible during the 3 day recovery window.",
+        title: Text(mobileStrings(dialogContext).cancelSubscription),
+        content: Text(
+          mobileStrings(dialogContext).billingRecovery,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Yes"),
+            child: Text(mobileStrings(dialogContext).yes),
           ),
         ],
       ),
@@ -828,12 +833,13 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Subscription cancellation requested")),
+        SnackBar(content: Text(mobileStrings(context).cancelRequested)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not cancel subscription")),
+        SnackBar(
+            content: Text(mobileStrings(context).couldNotCancelSubscription)),
       );
     } finally {
       if (mounted) setState(() => cancelling = false);
@@ -974,10 +980,10 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
                               busy || isCurrent ? null : () => changePlan(id),
                           child: Text(
                             planBusy
-                                ? "Updating..."
+                                ? mobileStrings(context).updating
                                 : isCurrent
-                                    ? "Current"
-                                    : "Change",
+                                    ? mobileStrings(context).current
+                                    : mobileStrings(context).change,
                           ),
                         )
                       else
@@ -1004,24 +1010,24 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
                 FilledButton.icon(
                   onPressed: busy ? null : startSetup,
                   icon: const Icon(Icons.account_balance),
-                  label: const Text("Set up Direct Debit"),
+                  label: Text(mobileStrings(context).setupDirectDebit),
                 ),
               if (configured)
                 FilledButton.icon(
                   onPressed: busy ? null : startSetup,
                   icon: const Icon(Icons.account_balance),
-                  label: const Text("Replace Direct Debit"),
+                  label: Text(mobileStrings(context).replaceDirectDebit),
                 ),
               OutlinedButton.icon(
                 onPressed: busy ? null : () => refreshStatus(),
                 icon: const Icon(Icons.refresh),
-                label: const Text("Refresh status"),
+                label: Text(mobileStrings(context).refreshStatus),
               ),
               if (configured)
                 OutlinedButton.icon(
                   onPressed: busy ? null : cancelSubscription,
                   icon: const Icon(Icons.cancel_outlined),
-                  label: const Text("Cancel Direct Debit"),
+                  label: Text(mobileStrings(context).cancelDirectDebit),
                 ),
             ],
           ),
@@ -1040,49 +1046,8 @@ class ProfileSettingsScreen extends StatefulWidget {
 
 class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   final AuthPreferencesService authPreferences = AuthPreferencesService();
-  bool savingLanguage = false;
   bool savingAuthMethod = false;
   bool savingNotificationPreference = false;
-
-  String languageLabel(String value) {
-    switch (value) {
-      case "ru":
-        return "Russian";
-      case "en":
-      default:
-        return "English";
-    }
-  }
-
-  Future<void> saveLanguage(String language) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-
-    setState(() => savingLanguage = true);
-    try {
-      await FirebaseFirestore.instance.collection("users").doc(uid).set({
-        "settings.language": language,
-        "settings.updatedAt": FieldValue.serverTimestamp(),
-        "language": language,
-      }, SetOptions(merge: true));
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Language saved: ${languageLabel(language)}. Full app localization is future-ready.",
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not save language setting")),
-      );
-    } finally {
-      if (mounted) setState(() => savingLanguage = false);
-    }
-  }
 
   Widget buildAuthenticationOption({
     required IconData icon,
@@ -1133,7 +1098,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not save auth setting")),
+        SnackBar(content: Text(mobileStrings(context).couldNotSaveAuth)),
       );
     } finally {
       if (mounted) setState(() => savingAuthMethod = false);
@@ -1172,12 +1137,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Notification setting saved")),
+        SnackBar(content: Text(mobileStrings(context).notificationSaved)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not save notification setting")),
+        SnackBar(content: Text(mobileStrings(context).notificationSaveError)),
       );
     } finally {
       if (mounted) setState(() => savingNotificationPreference = false);
@@ -1212,7 +1177,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Settings")),
+      appBar: AppBar(title: Text(mobileStrings(context).settings)),
       body: StroykaScreenBody(
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: uid == null
@@ -1223,11 +1188,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   .snapshots(),
           builder: (context, snapshot) {
             final data = snapshot.data?.data() ?? {};
-            final settings = data["settings"] is Map
-                ? Map<String, dynamic>.from(data["settings"])
-                : <String, dynamic>{};
-            final language =
-                (settings["language"] ?? data["language"] ?? "en").toString();
             final activeAuthMethod = authPreferences.methodFromUserData(data);
             final notificationPreferences = notificationPrefsFromUserData(data);
 
@@ -1239,35 +1199,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _SectionTitle("App language"),
-                      Text("Current language: ${languageLabel(language)}"),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: language == "ru" ? "ru" : "en",
-                        decoration: const InputDecoration(
-                          labelText: "Change language",
-                          border: StroykaInputBorder(),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: "en",
-                            child: Text("English"),
-                          ),
-                          DropdownMenuItem(
-                            value: "ru",
-                            child: Text("Russian"),
-                          ),
+                      Row(
+                        children: [
+                          Expanded(
+                              child: _SectionTitle(
+                                  mobileStrings(context).appLanguage)),
+                          const MobileLanguageMenu(),
                         ],
-                        onChanged: savingLanguage || uid == null
-                            ? null
-                            : (value) {
-                                if (value == null || value == language) return;
-                                saveLanguage(value);
-                              },
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        "English remains active for the app interface now. Russian selection is stored for future localization support.",
                       ),
                     ],
                   ),
@@ -1278,9 +1216,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _SectionTitle("Authentication settings"),
+                      _SectionTitle(mobileStrings(context).authSettings),
                       Text(
-                        "Current method: ${AuthPreferenceMethod.label(activeAuthMethod)}",
+                        mobileStrings(context).labelValue(
+                          mobileStrings(context).currentAuthMethod,
+                          switch (activeAuthMethod) {
+                            AuthPreferenceMethod.biometric =>
+                              mobileStrings(context).biometricLogin,
+                            AuthPreferenceMethod.simpleEnter ||
+                            AuthPreferenceMethod.passwordless =>
+                              mobileStrings(context).simpleEnter,
+                            _ => mobileStrings(context).passwordLogin,
+                          },
+                        ),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       if (savingAuthMethod) ...[
@@ -1290,25 +1238,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       const SizedBox(height: 8),
                       buildAuthenticationOption(
                         icon: Icons.lock_outline,
-                        title: "Password login",
-                        subtitle:
-                            "Use Firebase email and password. This remains available as a safe fallback.",
+                        title: mobileStrings(context).passwordLogin,
+                        subtitle: mobileStrings(context).authUsePassword,
                         value: AuthPreferenceMethod.password,
                         activeMethod: activeAuthMethod,
                       ),
                       buildAuthenticationOption(
                         icon: Icons.login,
-                        title: "Simple Enter",
-                        subtitle:
-                            "Show an Enter button on launch when your Firebase session is still valid. Password remains the fallback.",
+                        title: mobileStrings(context).simpleEnter,
+                        subtitle: mobileStrings(context).authUseSession,
                         value: AuthPreferenceMethod.simpleEnter,
                         activeMethod: activeAuthMethod,
                       ),
                       buildAuthenticationOption(
                         icon: Icons.fingerprint,
-                        title: "Biometric login",
-                        subtitle:
-                            "Validates Face ID / Touch ID availability and keeps password login as fallback.",
+                        title: mobileStrings(context).biometricLogin,
+                        subtitle: mobileStrings(context).authBiometricHint,
                         value: AuthPreferenceMethod.biometric,
                         activeMethod: activeAuthMethod,
                       ),
@@ -1321,9 +1266,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _SectionTitle("Notification preferences"),
-                      const Text(
-                        "Choose which phone alerts, sounds and app badge counts are enabled for this account.",
+                      _SectionTitle(
+                          mobileStrings(context).notificationsSettings),
+                      Text(
+                        mobileStrings(context).notificationControls,
                       ),
                       if (savingNotificationPreference) ...[
                         const SizedBox(height: 10),
@@ -1331,71 +1277,69 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       ],
                       const SizedBox(height: 8),
                       buildNotificationSwitch(
-                        title: "All notifications",
-                        subtitle: "Master switch for phone push alerts.",
+                        title: mobileStrings(context).allNotifications,
+                        subtitle: mobileStrings(context).pushMaster,
                         keyName: "enabled",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Job alerts",
-                        subtitle: "New matching jobs and job updates.",
+                        title: mobileStrings(context).jobAlerts,
+                        subtitle: mobileStrings(context).jobAlertsInfo,
                         keyName: "jobAlerts",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Application updates",
-                        subtitle: "Application status changes and decisions.",
+                        title: mobileStrings(context).applicationUpdates,
+                        subtitle: mobileStrings(context).applicationUpdatesInfo,
                         keyName: "applicationUpdates",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Offers",
-                        subtitle:
-                            "New offers, accepted offers and rejected offers.",
+                        title: mobileStrings(context).offers,
+                        subtitle: mobileStrings(context).offersAlertsInfo,
                         keyName: "offers",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Messages and chats",
-                        subtitle: "Unread chat message alerts.",
+                        title: mobileStrings(context).messagesChats,
+                        subtitle: mobileStrings(context).messagesChatsInfo,
                         keyName: "messages",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Admin messages",
-                        subtitle: "Inbox from Admin and official notices.",
+                        title: mobileStrings(context).adminMessages,
+                        subtitle: mobileStrings(context).adminMessagesInfo,
                         keyName: "adminMessages",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Billing notifications",
+                        title: mobileStrings(context).billingNotifications,
                         subtitle:
-                            "Invoices, payment reminders and plan updates.",
+                            mobileStrings(context).billingNotificationsInfo,
                         keyName: "billing",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Support replies",
-                        subtitle: "Replies and updates for support requests.",
+                        title: mobileStrings(context).supportReplies,
+                        subtitle: mobileStrings(context).supportRepliesInfo,
                         keyName: "supportReplies",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Policy/document updates",
-                        subtitle: "Required legal document and policy updates.",
+                        title: mobileStrings(context).policyUpdates,
+                        subtitle: mobileStrings(context).policyUpdatesInfo,
                         keyName: "policyUpdates",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Sound",
-                        subtitle: "Play sound for eligible push notifications.",
+                        title: mobileStrings(context).sound,
+                        subtitle: mobileStrings(context).soundInfo,
                         keyName: "sound",
                         preferences: notificationPreferences,
                       ),
                       buildNotificationSwitch(
-                        title: "Badge counts",
-                        subtitle:
-                            "Show unread count on the app icon when supported.",
+                        title: mobileStrings(context).badgeCounts,
+                        subtitle: mobileStrings(context).badgeCountsInfo,
                         keyName: "badges",
                         preferences: notificationPreferences,
                       ),
@@ -1445,18 +1389,18 @@ class JobSubscribesScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete subscription?"),
-        content: const Text(
-          "This job subscription will stop sending matching job alerts.",
+        title: Text(mobileStrings(dialogContext).deleteSubscriptionQuestion),
+        content: Text(
+          mobileStrings(dialogContext).subscriptionStops,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Delete"),
+            child: Text(mobileStrings(dialogContext).delete),
           ),
         ],
       ),
@@ -1470,14 +1414,14 @@ class JobSubscribesScreen extends StatelessWidget {
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Subscription deleted")),
+      SnackBar(content: Text(mobileStrings(context).subscriptionDeleted)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Subscribes")),
+      appBar: AppBar(title: Text(mobileStrings(context).subscriptions)),
       body: StroykaScreenBody(
         child: StroykaSurface(
           margin: const EdgeInsets.all(12),
@@ -1486,8 +1430,8 @@ class JobSubscribesScreen extends StatelessWidget {
             stream: JobAlertService().workerAlertsStream(userId),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(
-                  child: Text("Could not load subscriptions"),
+                return Center(
+                  child: Text(mobileStrings(context).subscriptionsLoadError),
                 );
               }
               if (!snapshot.hasData) {
@@ -1506,10 +1450,10 @@ class JobSubscribesScreen extends StatelessWidget {
                 });
 
               if (docs.isEmpty) {
-                return const Center(
+                return Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text("No job subscriptions yet"),
+                    padding: const EdgeInsets.all(24),
+                    child: Text(mobileStrings(context).noSubscriptions),
                   ),
                 );
               }
@@ -1540,7 +1484,7 @@ class JobSubscribesScreen extends StatelessWidget {
                     ),
                     subtitle: Text(subscriptionSubtitle(data)),
                     trailing: IconButton(
-                      tooltip: "Delete subscription",
+                      tooltip: mobileStrings(context).deleteSubscription,
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: () => deleteSubscription(context, doc.id),
                     ),
@@ -1607,10 +1551,10 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
         return Center(
           child: Text(
             mailbox == "incoming"
-                ? "No incoming admin mail yet"
+                ? mobileStrings(context).noIncomingAdmin
                 : mailbox == "sent"
-                    ? "No sent admin mail yet"
-                    : "No deleted admin mail",
+                    ? mobileStrings(context).noSentAdmin
+                    : mobileStrings(context).noDeletedAdmin,
           ),
         );
       }
@@ -1642,8 +1586,8 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
                   .snapshots(),
               builder: (context, receivedSnapshot) {
                 if (receivedSnapshot.hasError) {
-                  return const Center(
-                    child: Text("Could not load inbox messages"),
+                  return Center(
+                    child: Text(mobileStrings(context).couldNotLoadInbox),
                   );
                 }
                 if (!receivedSnapshot.hasData) {
@@ -1656,8 +1600,8 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
                       .snapshots(),
                   builder: (context, sentSnapshot) {
                     if (sentSnapshot.hasError) {
-                      return const Center(
-                        child: Text("Could not load inbox messages"),
+                      return Center(
+                        child: Text(mobileStrings(context).couldNotLoadInbox),
                       );
                     }
                     if (!sentSnapshot.hasData) {
@@ -1680,8 +1624,8 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
               stream: streamFor(mailbox),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text("Could not load inbox messages"),
+                  return Center(
+                    child: Text(mobileStrings(context).couldNotLoadInbox),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -1697,7 +1641,7 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Inbox from Admin"),
+        title: Text(mobileStrings(context).inboxAdmin),
         bottom: TabBar(
           controller: tabController,
           isScrollable: true,
@@ -1717,7 +1661,7 @@ class _AdminInboxScreenState extends State<AdminInboxScreen>
                   return Badge(
                     isLabelVisible: count > 0,
                     label: Text(count > 9 ? "9+" : count.toString()),
-                    child: const Text("Incoming"),
+                    child: Text(mobileStrings(context).incoming),
                   );
                 },
               ),
@@ -2081,8 +2025,8 @@ class AdminInboxMessageScreen extends StatelessWidget {
   Future<void> reply(BuildContext context, Map<String, dynamic> source) async {
     if (source["canReply"] == false) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Informational message. Reply is not available."),
+        SnackBar(
+          content: Text(mobileStrings(context).adminInfoOnly),
         ),
       );
       return;
@@ -2161,14 +2105,14 @@ class AdminInboxMessageScreen extends StatelessWidget {
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Reply sent")),
+      SnackBar(content: Text(mobileStrings(context).replySent)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Admin mail")),
+      appBar: AppBar(title: Text(mobileStrings(context).adminMail)),
       body: StroykaScreenBody(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
@@ -2178,7 +2122,8 @@ class AdminInboxMessageScreen extends StatelessWidget {
               .snapshots(),
           builder: (context, incomingSnapshot) {
             if (incomingSnapshot.hasError) {
-              return const Center(child: Text("Could not load message thread"));
+              return Center(
+                  child: Text(mobileStrings(context).couldNotLoadThread));
             }
             if (!incomingSnapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -2191,8 +2136,8 @@ class AdminInboxMessageScreen extends StatelessWidget {
                   .snapshots(),
               builder: (context, sentSnapshot) {
                 if (sentSnapshot.hasError) {
-                  return const Center(
-                    child: Text("Could not load message thread"),
+                  return Center(
+                    child: Text(mobileStrings(context).couldNotLoadThread),
                   );
                 }
                 if (!sentSnapshot.hasData) {
@@ -2208,7 +2153,8 @@ class AdminInboxMessageScreen extends StatelessWidget {
                   ),
                 ]..sort(_compareUserAdminMailDocs);
                 if (docs.isEmpty) {
-                  return const Center(child: Text("Message thread not found"));
+                  return Center(
+                      child: Text(mobileStrings(context).messageThreadMissing));
                 }
                 final first = docs.first.data();
                 var selectedDoc = docs.last;
@@ -2290,11 +2236,11 @@ class AdminInboxMessageScreen extends StatelessWidget {
                     ),
                     if (!canReply) ...[
                       const SizedBox(height: 10),
-                      const StroykaSurface(
-                        padding: EdgeInsets.all(12),
+                      StroykaSurface(
+                        padding: const EdgeInsets.all(12),
                         child: Text(
-                          "Informational message. Reply is not available.",
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          mobileStrings(context).adminInfoOnly,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ],
@@ -2390,7 +2336,7 @@ class _UserAdminMailMessageCard extends StatelessWidget {
           ),
           if (selected) ...[
             const SizedBox(height: 8),
-            const Chip(label: Text("Opened")),
+            Chip(label: Text(mobileStrings(context).opened)),
           ],
           const SizedBox(height: 12),
           SelectableText(message),
@@ -2455,7 +2401,7 @@ class _UserAdminMailThreadMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final canReply = source["canReply"] != false;
     return PopupMenuButton<String>(
-      tooltip: "Mail actions",
+      tooltip: mobileStrings(context).mailActions,
       icon: const Icon(Icons.more_horiz, color: AppColors.ink),
       onSelected: (value) async {
         if (value == "reply") {
@@ -2479,35 +2425,35 @@ class _UserAdminMailThreadMenu extends StatelessWidget {
       },
       itemBuilder: (context) => [
         if (canReply)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: "reply",
             child: ListTile(
-              leading: Icon(Icons.reply),
-              title: Text("Reply"),
+              leading: const Icon(Icons.reply),
+              title: Text(mobileStrings(context).reply),
               dense: true,
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: "forward",
           child: ListTile(
-            leading: Icon(Icons.forward),
-            title: Text("Forward"),
+            leading: const Icon(Icons.forward),
+            title: Text(mobileStrings(context).forward),
             dense: true,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: "unread",
           child: ListTile(
-            leading: Icon(Icons.mark_email_unread_outlined),
-            title: Text("Mark unread"),
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: Text(mobileStrings(context).markUnread),
             dense: true,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: "delete",
           child: ListTile(
-            leading: Icon(Icons.delete_outline),
-            title: Text("Delete"),
+            leading: const Icon(Icons.delete_outline),
+            title: Text(mobileStrings(context).delete),
             dense: true,
           ),
         ),
@@ -2585,7 +2531,7 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
     final message = messageController.text.trim();
     if (message.isEmpty && attachments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Write a message or attach a file")),
+        SnackBar(content: Text(mobileStrings(context).writeOrAttach)),
       );
       return;
     }
@@ -2604,7 +2550,7 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not upload attachments")),
+        SnackBar(content: Text(mobileStrings(context).attachmentsUploadError)),
       );
     } finally {
       if (mounted) setState(() => sending = false);
@@ -2619,9 +2565,9 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            "Reply to Admin",
-            style: TextStyle(
+          Text(
+            mobileStrings(context).replyToAdmin,
+            style: const TextStyle(
               color: AppColors.ink,
               fontSize: 18,
               fontWeight: FontWeight.w900,
@@ -2633,9 +2579,9 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
             enabled: !sending,
             minLines: 3,
             maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: "Message",
-              hintText: "Write your reply",
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).message,
+              hintText: mobileStrings(context).writeReply,
             ),
           ),
           const SizedBox(height: 10),
@@ -2647,7 +2593,7 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
               OutlinedButton.icon(
                 onPressed: sending ? null : pickAttachments,
                 icon: const Icon(Icons.attach_file),
-                label: const Text("Attach files"),
+                label: Text(mobileStrings(context).attachFiles),
               ),
               ...attachments.map(
                 (file) => InputChip(
@@ -2668,7 +2614,7 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: sending ? null : () => Navigator.pop(context),
-                  child: const Text("Cancel"),
+                  child: Text(mobileStrings(context).cancel),
                 ),
               ),
               const SizedBox(width: 10),
@@ -2682,7 +2628,9 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.send),
-                  label: Text(sending ? "Sending..." : "Send"),
+                  label: Text(sending
+                      ? mobileStrings(context).sending
+                      : mobileStrings(context).send),
                 ),
               ),
             ],
@@ -2748,7 +2696,9 @@ Future<void> _showUserAdminMailActions(
                 leading: Icon(unread
                     ? Icons.mark_email_read_outlined
                     : Icons.mark_email_unread_outlined),
-                title: Text(unread ? "Mark as read" : "Mark unread"),
+                title: Text(unread
+                    ? mobileStrings(context).markRead
+                    : mobileStrings(context).markUnread),
                 onTap: () async {
                   Navigator.pop(context);
                   if (unread) {
@@ -2762,7 +2712,9 @@ Future<void> _showUserAdminMailActions(
               ListTile(
                 leading:
                     Icon(important ? Icons.star_border : Icons.star_outline),
-                title: Text(important ? "Remove important" : "Mark important"),
+                title: Text(important
+                    ? mobileStrings(context).removeImportant
+                    : mobileStrings(context).markImportant),
                 onTap: () async {
                   Navigator.pop(context);
                   await _toggleUserAdminMailImportant(ref, important);
@@ -2771,7 +2723,7 @@ Future<void> _showUserAdminMailActions(
             if (!deleted)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text("Delete"),
+                title: Text(mobileStrings(context).delete),
                 onTap: () async {
                   Navigator.pop(context);
                   final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2841,16 +2793,16 @@ Future<bool> _confirmUserAdminMailDelete(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text("Delete"),
-      content: const Text("Are you sure you want to delete this item?"),
+      title: Text(mobileStrings(dialogContext).delete),
+      content: Text(mobileStrings(dialogContext).deleteItemConfirm),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(dialogContext).cancel),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text("Delete"),
+          child: Text(mobileStrings(dialogContext).delete),
         ),
       ],
     ),
@@ -2903,7 +2855,7 @@ class AboutAppScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("About App")),
+      appBar: AppBar(title: Text(mobileStrings(context).aboutApp)),
       body: StroykaScreenBody(
         child: ListView.builder(
           padding: const EdgeInsets.all(12),

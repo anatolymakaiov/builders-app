@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -112,7 +113,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(context).cancel),
           ),
           ElevatedButton(
             style: destructive
@@ -138,24 +139,24 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text("Team description"),
+          title: Text(mobileStrings(context).teamDescription),
           content: TextField(
             controller: controller,
             maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: "Description",
-              hintText: "Team skills, trades, availability, typical projects",
-              border: StroykaInputBorder(),
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).description,
+              hintText: mobileStrings(context).teamSkillsHint,
+              border: const StroykaInputBorder(),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
+              child: Text(mobileStrings(context).cancel),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text("Save"),
+              child: Text(mobileStrings(context).save),
             ),
           ],
         );
@@ -234,7 +235,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       debugPrint("TEAM BACKGROUND UPDATE FAILED: $error");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not update team background.")),
+        SnackBar(content: Text(mobileStrings(context).teamBackgroundError)),
       );
     }
   }
@@ -272,7 +273,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       debugPrint("TEAM PORTFOLIO UPLOAD ERROR: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not upload team photos")),
+        SnackBar(content: Text(mobileStrings(context).teamPhotosError)),
       );
     } finally {
       if (mounted) setState(() => uploadingTeamPortfolio = false);
@@ -314,7 +315,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
 
       if (worker == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Worker not found")),
+          SnackBar(content: Text(mobileStrings(context).workerNotFound)),
         );
         return;
       }
@@ -323,7 +324,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       final workerData = worker["data"] as Map<String, dynamic>? ?? {};
       if (workerId.isEmpty || workerData["role"] != "worker") {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Only workers can be added")),
+          SnackBar(content: Text(mobileStrings(context).onlyWorkers)),
         );
         return;
       }
@@ -339,7 +340,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
 
       if (latestMembers.contains(workerId)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Worker is already in this team")),
+          SnackBar(content: Text(mobileStrings(context).alreadyInTeam)),
         );
         return;
       }
@@ -352,15 +353,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       if (!mounted) return;
       StroykaActionFeedback.showSuccess(
         context,
-        semanticLabel: "Team member added",
+        semanticLabel: mobileStrings(context).teamMemberAdded,
       );
     } catch (e) {
       debugPrint("ADD TEAM MEMBER ERROR: $e");
       if (!mounted) return;
       StroykaActionFeedback.showError(
         context,
-        message: "Could not add team member",
-        semanticLabel: "Could not add team member",
+        message: mobileStrings(context).couldNotAddTeamMember,
+        semanticLabel: mobileStrings(context).couldNotAddTeamMember,
       );
     } finally {
       if (mounted) setState(() => addingMember = false);
@@ -379,15 +380,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     final uid = currentUserId;
     if (uid == null || uid.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Sign in again to manage this team")),
+        SnackBar(content: Text(mobileStrings(context).couldNotManageTeam)),
       );
       return;
     }
 
     if (uid == userId) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Team leader cannot remove themselves here."),
+        SnackBar(
+          content: Text(mobileStrings(context).leaderCannotRemoveSelf),
         ),
       );
       return;
@@ -400,7 +401,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
 
     if (!snap.exists) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Team is no longer available.")),
+        SnackBar(content: Text(mobileStrings(context).teamUnavailable)),
       );
       return;
     }
@@ -408,8 +409,8 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     final data = snap.data() ?? <String, dynamic>{};
     if (!isTeamLeader(data)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Only the team leader can manage team members."),
+        SnackBar(
+          content: Text(mobileStrings(context).onlyLeaderManages),
         ),
       );
       return;
@@ -418,15 +419,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     final latestMembers = memberIdsFrom(data["members"]);
     if (!latestMembers.contains(userId)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This worker is no longer in the team.")),
+        SnackBar(content: Text(mobileStrings(context).workerNotInTeam)),
       );
       return;
     }
 
     final confirmed = await confirmAction(
-      title: "Remove from team",
-      message: "Are you sure you want to remove this worker from the team?",
-      confirmText: "Yes",
+      title: mobileStrings(context).removeFromTeam,
+      message: mobileStrings(context).removeWorkerConfirm,
+      confirmText: mobileStrings(context).yes,
     );
     if (!confirmed) return;
     if (!mounted) return;
@@ -446,7 +447,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       if (!mounted) return;
       StroykaActionFeedback.showSuccess(
         context,
-        semanticLabel: "Worker removed from team",
+        semanticLabel: mobileStrings(context).workerRemoved,
       );
     } on FirebaseException catch (e) {
       if (!mounted) return;
@@ -456,14 +457,14 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       StroykaActionFeedback.showError(
         context,
         message: message,
-        semanticLabel: "Could not remove worker from team",
+        semanticLabel: mobileStrings(context).couldNotRemoveWorker,
       );
     } catch (_) {
       if (!mounted) return;
       StroykaActionFeedback.showError(
         context,
-        message: "Could not remove worker from team.",
-        semanticLabel: "Could not remove worker from team",
+        message: mobileStrings(context).couldNotRemoveWorkerVariant,
+        semanticLabel: mobileStrings(context).couldNotRemoveWorker,
       );
     }
   }
@@ -473,24 +474,24 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     final uid = currentUserId;
     if (uid == null || uid.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Sign in again to manage this team")),
+        SnackBar(content: Text(mobileStrings(context).couldNotManageTeam)),
       );
       return;
     }
 
     if (isTeamLeader(team)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Team leader should delete the team instead"),
+        SnackBar(
+          content: Text(mobileStrings(context).leaderShouldDelete),
         ),
       );
       return;
     }
 
     final confirmed = await confirmAction(
-      title: "Leave team",
-      message: "Are you sure you want to leave this team?",
-      confirmText: "Leave",
+      title: mobileStrings(context).leaveTeam,
+      message: mobileStrings(context).leaveTeamConfirm,
+      confirmText: mobileStrings(context).leave,
     );
     if (!confirmed) return;
 
@@ -510,7 +511,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text("You left the team")),
+      SnackBar(content: Text(mobileStrings(context).youLeftTeam)),
     );
   }
 
@@ -518,10 +519,9 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
     if (deletingTeam) return;
 
     final confirmed = await confirmAction(
-      title: "Delete team",
-      message:
-          "Delete this team permanently? This cannot be undone, but existing applications and chats will not be automatically deleted.",
-      confirmText: "Delete",
+      title: mobileStrings(context).deleteTeam,
+      message: mobileStrings(context).deleteTeamConfirm,
+      confirmText: mobileStrings(context).delete,
     );
     if (!confirmed) return;
 
@@ -546,14 +546,14 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop(true);
       messenger.showSnackBar(
-        const SnackBar(content: Text("Team deleted")),
+        SnackBar(content: Text(mobileStrings(context).teamDeleted)),
       );
     } catch (e) {
       debugPrint("DELETE TEAM ERROR: $e");
       if (!mounted) return;
       setState(() => deletingTeam = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not delete team")),
+        SnackBar(content: Text(mobileStrings(context).couldNotDeleteTeam)),
       );
     }
   }
@@ -594,15 +594,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    "Team portfolio",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    mobileStrings(context).teamPortfolio,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
                 if (canEdit)
                   IconButton(
-                    tooltip: "Add photo",
+                    tooltip: mobileStrings(context).addPhoto,
                     icon: const Icon(Icons.add_a_photo),
                     onPressed:
                         uploadingTeamPortfolio ? null : addTeamPortfolioImages,
@@ -615,7 +615,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
             else if (!snapshot.hasData)
               const LinearProgressIndicator()
             else if (photos.isEmpty)
-              const Text("No team portfolio yet")
+              Text(mobileStrings(context).noTeamPortfolio)
             else
               AppPhotoGridGallery(
                 imageUrls: photos
@@ -640,7 +640,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       future: SafeProfileService().profile(memberId).get(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const ListTile(title: Text("Loading..."));
+          return ListTile(title: Text(mobileStrings(context).loading));
         }
 
         final user = snapshot.data!.data() as Map<String, dynamic>?;
@@ -689,7 +689,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
             ),
             trailing: canRemove
                 ? PopupMenuButton<String>(
-                    tooltip: "Member actions",
+                    tooltip: mobileStrings(context).memberActions,
                     icon: const Icon(Icons.more_vert),
                     onSelected: (value) {
                       if (value == "message") {
@@ -699,14 +699,14 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                         removeMember(memberId, userName.toString());
                       }
                     },
-                    itemBuilder: (context) => const [
+                    itemBuilder: (context) => [
                       PopupMenuItem(
                         value: "message",
                         child: Row(
                           children: [
-                            Icon(Icons.chat_bubble_outline),
-                            SizedBox(width: 10),
-                            Text("Message"),
+                            const Icon(Icons.chat_bubble_outline),
+                            const SizedBox(width: 10),
+                            Text(mobileStrings(context).message),
                           ],
                         ),
                       ),
@@ -714,16 +714,16 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                         value: "remove",
                         child: Row(
                           children: [
-                            Icon(Icons.person_remove_outlined),
-                            SizedBox(width: 10),
-                            Text("Remove from team"),
+                            const Icon(Icons.person_remove_outlined),
+                            const SizedBox(width: 10),
+                            Text(mobileStrings(context).removeFromTeam),
                           ],
                         ),
                       ),
                     ],
                   )
                 : isLeader
-                    ? const Chip(label: Text("Leader"))
+                    ? Chip(label: Text(mobileStrings(context).teamLeader))
                     : null,
             onTap: () {
               Navigator.push(
@@ -757,8 +757,8 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
               Navigator.pop(context, true);
             }
           });
-          return const Scaffold(
-            body: Center(child: Text("Team deleted")),
+          return Scaffold(
+            body: Center(child: Text(mobileStrings(context).teamDeleted)),
           );
         }
 
@@ -785,17 +785,17 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
           asset: AppAssets.backgroundCranesYard,
           child: Scaffold(
             appBar: AppBar(
-              title: const Text("Team"),
+              title: Text(mobileStrings(context).team),
               actions: [
                 if (canEdit)
                   IconButton(
-                    tooltip: "Add member",
+                    tooltip: mobileStrings(context).addMember,
                     icon: const Icon(Icons.person_add_alt),
                     onPressed: addingMember ? null : () => addMember(members),
                   ),
                 if (canEdit)
                   IconButton(
-                    tooltip: "Delete team",
+                    tooltip: mobileStrings(context).deleteTeam,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: deletingTeam ? null : deleteTeam,
                   ),
@@ -822,13 +822,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                                   children: [
                                     ProfileCommunicationService.circleAction(
                                       icon: Icons.image_outlined,
-                                      tooltip: "Choose background",
+                                      tooltip: mobileStrings(context)
+                                          .chooseBackground,
                                       onPressed: updateTeamBackground,
                                     ),
                                     const Spacer(),
                                     ProfileCommunicationService.circleAction(
                                       icon: Icons.photo_camera_outlined,
-                                      tooltip: "Choose avatar",
+                                      tooltip:
+                                          mobileStrings(context).chooseAvatar,
                                       onPressed: updateTeamAvatar,
                                     ),
                                   ],
@@ -837,7 +839,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                           leftBottomAction: viewerRole == "employer"
                               ? ProfileCommunicationService.circleAction(
                                   icon: Icons.phone,
-                                  tooltip: "Call team",
+                                  tooltip: mobileStrings(context).callTeam,
                                   onPressed: () async {
                                     final phone =
                                         await ProfileCommunicationService
@@ -854,7 +856,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                           rightBottomAction: currentUserId != null
                               ? ProfileCommunicationService.circleAction(
                                   icon: Icons.chat_bubble_outline,
-                                  tooltip: "Message team",
+                                  tooltip: mobileStrings(context).messageTeam,
                                   onPressed: () => ProfileCommunicationService
                                       .openTeamProfileChat(
                                     context: context,
@@ -906,7 +908,9 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                canEdit ? "Delete team" : "Leave team",
+                                canEdit
+                                    ? mobileStrings(context).deleteTeam
+                                    : mobileStrings(context).leaveTeam,
                                 style: const TextStyle(
                                   color: Colors.red,
                                   fontWeight: FontWeight.w800,
@@ -926,15 +930,16 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                "Team description",
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                mobileStrings(context).teamDescription,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                             if (canEdit)
                               IconButton(
-                                tooltip: "Edit description",
+                                tooltip: mobileStrings(context).editDescription,
                                 icon: const Icon(Icons.edit),
                                 onPressed: () =>
                                     updateTeamDescription(description),
@@ -942,7 +947,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                           ],
                         ),
                         if (description.isEmpty)
-                          const Text("No team description yet")
+                          Text(mobileStrings(context).noTeamDescription)
                         else
                           Text(description),
                       ],
@@ -960,10 +965,11 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                "Team members",
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                mobileStrings(context).teamMembers,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                             if (canEdit)
@@ -972,13 +978,13 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                                     ? null
                                     : () => addMember(members),
                                 icon: const Icon(Icons.person_add_alt),
-                                label: const Text("Add"),
+                                label: Text(mobileStrings(context).add),
                               ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         if (members.isEmpty)
-                          const Text("No members yet")
+                          Text(mobileStrings(context).noMembers)
                         else
                           ...members.map((memberId) {
                             return Padding(
@@ -1029,12 +1035,12 @@ class _AddTeamMemberDialogState extends State<_AddTeamMemberDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("Add team member"),
+      title: Text(mobileStrings(context).addTeamMember),
       content: TextField(
         controller: controller,
-        decoration: const InputDecoration(
-          labelText: "Nickname or phone",
-          hintText: "Worker nickname or phone number",
+        decoration: InputDecoration(
+          labelText: mobileStrings(context).nicknameOrPhone,
+          hintText: mobileStrings(context).workerNicknameOrPhone,
         ),
         autofocus: true,
         textInputAction: TextInputAction.search,
@@ -1043,11 +1049,11 @@ class _AddTeamMemberDialogState extends State<_AddTeamMemberDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(context).cancel),
         ),
         ElevatedButton(
           onPressed: submit,
-          child: const Text("Add"),
+          child: Text(mobileStrings(context).add),
         ),
       ],
     );
@@ -1092,7 +1098,7 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
       if (!mounted) return;
       setState(() => processing = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not crop avatar image")),
+        SnackBar(content: Text(mobileStrings(context).couldNotCrop)),
       );
     }
   }
@@ -1103,7 +1109,7 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
     final cropSize = math.min(screenWidth - 80, 300).toDouble();
 
     return AlertDialog(
-      title: const Text("Position team avatar"),
+      title: Text(mobileStrings(context).positionTeamAvatar),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1148,10 +1154,10 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            "Drag to position. Pinch to zoom.",
+          Text(
+            mobileStrings(context).dragPinch,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.muted,
               fontWeight: FontWeight.w700,
             ),
@@ -1161,7 +1167,7 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
       actions: [
         TextButton(
           onPressed: processing ? null : () => Navigator.pop(context),
-          child: const Text("Cancel"),
+          child: Text(mobileStrings(context).cancel),
         ),
         ElevatedButton(
           onPressed: processing ? null : () => confirmCrop(cropSize),
@@ -1174,7 +1180,7 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text("Use avatar"),
+              : Text(mobileStrings(context).useAvatar),
         ),
       ],
     );

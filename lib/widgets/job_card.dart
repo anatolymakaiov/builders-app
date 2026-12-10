@@ -1,3 +1,5 @@
+import '../l10n/mobile_strings.dart';
+import '../l10n/mobile_labels.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/safe_profile_service.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +107,9 @@ class JobCard extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  workerApplied! ? 'Applied' : 'Not Applied',
+                                  workerApplied!
+                                      ? mobileStrings(context).applied
+                                      : mobileStrings(context).notApplied,
                                   maxLines: 1,
                                   style: const TextStyle(
                                     color: AppColors.greenDark,
@@ -147,12 +151,18 @@ class JobCard extends StatelessWidget {
                 children: [
                   if (job.workFormatText.trim().isNotEmpty)
                     AppChip(
-                        icon: Icons.work_outline, label: job.workFormatText),
+                        icon: Icons.work_outline,
+                        label: mobileWorkFormat(context, job.jobType)),
                   if (job.duration.trim().isNotEmpty)
                     AppChip(icon: Icons.schedule, label: job.duration.trim()),
                   AppChip(
                     icon: Icons.event_outlined,
-                    label: "Start: ${formatJobStartDate(job.startDate)}",
+                    label: mobileStrings(context).labelValue(
+                      mobileStrings(context).start,
+                      job.startDate == null
+                          ? mobileStrings(context).notSpecified
+                          : formatJobStartDate(job.startDate),
+                    ),
                   ),
                   if (job.listRateText.isNotEmpty)
                     AppChip(

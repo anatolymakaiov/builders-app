@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -62,7 +63,7 @@ class _WorkerReviewRequestsPanelState extends State<WorkerReviewRequestsPanel> {
               }
             },
             icon: const Icon(Icons.add_comment_outlined),
-            label: const Text('Request a review'),
+            label: Text(mobileStrings(context).requestReview),
           ),
         ),
         FutureBuilder<List<EmployerReviewRequest>>(
@@ -77,7 +78,7 @@ class _WorkerReviewRequestsPanelState extends State<WorkerReviewRequestsPanel> {
             if (snapshot.hasError) {
               return TextButton(
                 onPressed: reload,
-                child: const Text('Could not load review requests. Retry'),
+                child: Text(mobileStrings(context).couldNotLoadReviewRequests),
               );
             }
             final items = snapshot.data ?? const <EmployerReviewRequest>[];
@@ -139,7 +140,7 @@ class _RequestEmployerReviewDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Request a review'),
+      title: Text(mobileStrings(context).requestReview),
       content: SizedBox(
         width: 520,
         child: FutureBuilder<List<ReviewEngagement>>(
@@ -156,8 +157,8 @@ class _RequestEmployerReviewDialogState
             }
             final items = snapshot.data ?? const <ReviewEngagement>[];
             if (items.isEmpty) {
-              return const Text(
-                'No eligible completed or accepted work relationships were found.',
+              return Text(
+                mobileStrings(context).noEligibleReview,
               );
             }
             return ConstrainedBox(
@@ -165,8 +166,8 @@ class _RequestEmployerReviewDialogState
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  const Text(
-                    'Choose a company from confirmed work engagements.',
+                  Text(
+                    mobileStrings(context).chooseReviewCompany,
                   ),
                   const SizedBox(height: 8),
                   for (final item in items)
@@ -202,7 +203,7 @@ class _RequestEmployerReviewDialogState
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(mobileStrings(context).cancel),
         ),
         FilledButton(
           onPressed:
@@ -213,7 +214,7 @@ class _RequestEmployerReviewDialogState
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Send request'),
+              : Text(mobileStrings(context).sendRequest),
         ),
       ],
     );
@@ -268,7 +269,7 @@ class _EmployerReviewRequestDialogState
       builder: (context, snapshot) {
         final item = snapshot.data;
         return AlertDialog(
-          title: const Text('Employer review'),
+          title: Text(mobileStrings(context).employerReview),
           content: SizedBox(
             width: 520,
             child: snapshot.connectionState == ConnectionState.waiting
@@ -283,7 +284,7 @@ class _EmployerReviewRequestDialogState
           actions: [
             TextButton(
               onPressed: busy ? null : () => Navigator.pop(context, false),
-              child: const Text('Close'),
+              child: Text(mobileStrings(context).close),
             ),
             if (item != null) ..._actions(item),
           ],
@@ -325,9 +326,9 @@ class _EmployerReviewRequestDialogState
               controller: reviewController,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Written review',
-                hintText: 'Quality of work, reliability and communication',
+              decoration: InputDecoration(
+                labelText: mobileStrings(context).writtenReview,
+                hintText: mobileStrings(context).reviewHint,
               ),
             ),
           ] else if (item.rating > 0) ...[
@@ -344,8 +345,8 @@ class _EmployerReviewRequestDialogState
             Text(item.review),
             if (item.awaitingWorker) ...[
               const SizedBox(height: 16),
-              const Text(
-                'This review is private until you choose Publish on my profile.',
+              Text(
+                mobileStrings(context).reviewPrivacy,
               ),
             ],
           ] else
@@ -365,7 +366,7 @@ class _EmployerReviewRequestDialogState
       return [
         FilledButton(
           onPressed: busy ? null : () => _respond(item),
-          child: const Text('Submit review'),
+          child: Text(mobileStrings(context).submitReview),
         ),
       ];
     }
@@ -373,11 +374,11 @@ class _EmployerReviewRequestDialogState
       return [
         OutlinedButton(
           onPressed: busy ? null : () => _decide(item, false),
-          child: const Text('Decline'),
+          child: Text(mobileStrings(context).decline),
         ),
         FilledButton(
           onPressed: busy ? null : () => _decide(item, true),
-          child: const Text('Publish on my profile'),
+          child: Text(mobileStrings(context).publishReview),
         ),
       ];
     }

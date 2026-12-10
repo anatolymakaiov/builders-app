@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -253,8 +254,8 @@ class _HomeScreenState extends State<HomeScreen> {
       legalPromptShown = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please accept required legal documents to continue"),
+        SnackBar(
+          content: Text(mobileStrings(context).acceptLegalContinue),
         ),
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -276,8 +277,8 @@ class _HomeScreenState extends State<HomeScreen> {
       legalPromptShown = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not save legal acceptance. Please try again."),
+        SnackBar(
+          content: Text(mobileStrings(context).couldNotSaveConsent),
         ),
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -674,69 +675,62 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<_GuidedTourStep> _tourSteps() {
+    final s = mobileStrings(context);
     if (role == "employer") {
-      return const [
+      return [
         _GuidedTourStep(
           tabIndex: 0,
-          title: "Jobs",
-          description:
-              "Here you can manage your vacancies and view active vacancies published by other employers.",
+          title: s.jobs,
+          description: s.tourEmployerJobs,
         ),
         _GuidedTourStep(
           tabIndex: 1,
-          title: "Map",
-          description: "Here you can view active vacancies on the UK map.",
+          title: s.map,
+          description: s.tourMap,
         ),
         _GuidedTourStep(
           tabIndex: 2,
-          title: "Applications",
-          description:
-              "Here you can view applications from workers and teams, communicate with applicants, and manage offers.",
+          title: s.applications,
+          description: s.tourEmployerApplications,
         ),
         _GuidedTourStep(
           tabIndex: 3,
-          title: "Chat",
-          description:
-              "Here you can communicate with workers, teams, and applicants.",
+          title: s.chat,
+          description: s.tourEmployerChat,
         ),
         _GuidedTourStep(
           tabIndex: 4,
-          title: "Profile / My Account",
-          description:
-              "Here you can manage your company profile, billing plan, support requests, admin inbox, and account settings.",
+          title: s.profileMyAccount,
+          description: s.tourEmployerProfile,
         ),
       ];
     }
 
-    return const [
+    return [
       _GuidedTourStep(
         tabIndex: 0,
-        title: "Jobs",
-        description:
-            "Here you can view active vacancies published by employers.",
+        title: s.jobs,
+        description: s.tourWorkerJobs,
       ),
       _GuidedTourStep(
         tabIndex: 1,
-        title: "Map",
-        description: "Here you can view active vacancies on the UK map.",
+        title: s.map,
+        description: s.tourMap,
       ),
       _GuidedTourStep(
         tabIndex: 2,
-        title: "Applications",
-        description:
-            "Here you can track your applications, offers, and status changes.",
+        title: s.applications,
+        description: s.tourWorkerApplications,
       ),
       _GuidedTourStep(
         tabIndex: 3,
-        title: "Chat",
-        description:
-            "Here you can communicate with employers, teams, and the admin team.",
+        title: s.chat,
+        description: s.tourWorkerChat,
       ),
       _GuidedTourStep(
         tabIndex: 4,
-        title: "Profile / My Account",
-        description:
-            "Here you can manage your profile, teams, photos, support requests, admin inbox, and account settings.",
+        title: s.profileMyAccount,
+        description: s.tourWorkerProfile,
       ),
     ];
   }
@@ -886,13 +880,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: _savingTourCompletion
                               ? null
                               : () => unawaited(_completeOnboardingTour()),
-                          child: const Text("Skip"),
+                          child: Text(mobileStrings(context).skip),
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
                           onPressed:
                               _savingTourCompletion ? null : _goToNextTourStep,
-                          child: Text(isLast ? "Finish" : "Next"),
+                          child: Text(isLast
+                              ? mobileStrings(context).finish
+                              : mobileStrings(context).next),
                         ),
                       ],
                     ),
@@ -959,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
           height: kToolbarHeight,
           child: Center(
             child: IconButton(
-              tooltip: "Notifications",
+              tooltip: mobileStrings(context).notifications,
               iconSize: 24,
               onPressed: openNotifications,
               icon: IconTheme(
@@ -987,7 +983,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget workerNotificationAction() => IconButton(
-        tooltip: 'Notifications',
+        tooltip: mobileStrings(context).notifications,
         onPressed: openNotifications,
         icon: buildBadgeIcon(
             Icons.notifications_outlined, _lastNotificationCount),
@@ -1000,59 +996,59 @@ class _HomeScreenState extends State<HomeScreen> {
     int profileCount,
   ) {
     if (role == "admin") {
-      return const [
+      return [
         BottomNavigationBarItem(
-          icon: Icon(Icons.admin_panel_settings),
-          label: "Admin",
+          icon: const Icon(Icons.admin_panel_settings),
+          label: mobileStrings(context).admin,
         ),
       ];
     }
 
     if (role == "employer") {
       return [
-        const BottomNavigationBarItem(
-          icon: Icon(Icons.work),
-          label: "Jobs",
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.work),
+          label: mobileStrings(context).jobs,
         ),
-        const BottomNavigationBarItem(
-          icon: Icon(Icons.map),
-          label: "Map",
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.map),
+          label: mobileStrings(context).map,
         ),
         BottomNavigationBarItem(
           icon: buildBadgeIcon(Icons.assignment, applicationCount),
-          label: "Applications",
+          label: mobileStrings(context).applications,
         ),
         BottomNavigationBarItem(
           icon: buildBadgeIcon(Icons.chat, chatCount),
-          label: "Chat",
+          label: mobileStrings(context).chat,
         ),
         BottomNavigationBarItem(
           icon: buildBadgeIcon(Icons.person, profileCount),
-          label: "Profile",
+          label: mobileStrings(context).profile,
         ),
       ];
     }
 
     return [
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.work),
-        label: "Jobs",
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.work),
+        label: mobileStrings(context).jobs,
       ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.map),
-        label: "Map",
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.map),
+        label: mobileStrings(context).map,
       ),
       BottomNavigationBarItem(
         icon: buildBadgeIcon(Icons.assignment, applicationCount),
-        label: "Applications",
+        label: mobileStrings(context).applications,
       ),
       BottomNavigationBarItem(
         icon: buildBadgeIcon(Icons.chat, chatCount),
-        label: "Chat",
+        label: mobileStrings(context).chat,
       ),
       BottomNavigationBarItem(
         icon: buildBadgeIcon(Icons.person, profileCount),
-        label: "Profile",
+        label: mobileStrings(context).profile,
       ),
     ];
   }

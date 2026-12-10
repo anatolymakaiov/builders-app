@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -60,55 +61,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return text;
   }
 
-  String notificationTitle(Map<String, dynamic> data) {
-    final type = data["type"] ?? "";
-    final title = data["title"]?.toString();
-    if (title != null && title.isNotEmpty) return title;
-
-    switch (type) {
-      case "application":
-        return "New application received";
-      case "accepted":
-        return "You got accepted";
-      case "rejected":
-        return "Application rejected";
-      case "message":
-        return "New message";
-      case "job_alert":
-        return "New matching job";
-      case "application_status":
-        return "Application status updated";
-      case "offer":
-        return "New offer received";
-      case "offer_accepted":
-        return "Offer accepted";
-      case "offer_rejected":
-        return "Offer rejected";
-      case "offer_expiry":
-        return "Offer expiry reminder";
-      case "work_start":
-        return "Work start reminder";
-      case "job_status":
-        return "Job status updated";
-      case "billing":
-        return "Billing update";
-      case "report":
-        return "Complaint update";
-      case "admin_message":
-        return "Admin message";
-      case "package_approval":
-        return "Package approval update";
-      case "worker_review_requested":
-        return "Review requested";
-      case "worker_review_responded":
-        return "Review response received";
-      case "worker_review_published":
-      case "worker_review_declined":
-        return "Review request updated";
-      default:
-        return "Notification";
-    }
-  }
+  String notificationTitle(Map<String, dynamic> data) =>
+      mobileNotificationTitle(context, data);
 
   Future<void> openJobNotification(
     BuildContext context, {
@@ -121,7 +75,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!jobDoc.exists) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This job is no longer available")),
+        SnackBar(content: Text(mobileStrings(context).jobUnavailable)),
       );
       return;
     }
@@ -130,7 +84,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (job.isClosed || jobDoc.data()?["deleted"] == true) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This item is no longer available.")),
+        SnackBar(content: Text(mobileStrings(context).itemUnavailable)),
       );
       return;
     }
@@ -162,8 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!appDoc.exists || appDoc.data() == null) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("This application is no longer available")),
+        SnackBar(content: Text(mobileStrings(context).applicationUnavailable)),
       );
       return;
     }
@@ -176,8 +129,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (jobId == null) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("This offer is missing the related job details"),
+          SnackBar(
+            content: Text(mobileStrings(context).missingOfferJob),
           ),
         );
         return;
@@ -353,7 +306,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!chatDoc.exists) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("This chat is no longer available")),
+          SnackBar(content: Text(mobileStrings(context).chatUnavailable)),
         );
         return;
       }
@@ -382,7 +335,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     if (chatQuery.docs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This chat is no longer available")),
+        SnackBar(content: Text(mobileStrings(context).chatUnavailable)),
       );
       return;
     }
@@ -697,8 +650,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   String notificationBody(Map<String, dynamic> data) {
-    return (data["body"] ?? data["message"] ?? "Tap to read")?.toString() ??
-        "Tap to read";
+    return (data["body"] ?? data["message"])?.toString() ??
+        mobileStrings(context).tapToRead;
   }
 
   String notificationTimeLabel(dynamic value) {
@@ -722,17 +675,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Delete item"),
-        content: const Text("Are you sure you want to delete this item?"),
+        title: Text(mobileStrings(dialogContext).deleteItem),
+        content: Text(mobileStrings(dialogContext).deleteItemConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: Text(mobileStrings(dialogContext).cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text("Delete"),
+            child: Text(mobileStrings(dialogContext).delete),
           ),
         ],
       ),
@@ -749,14 +702,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       alignment: Alignment.centerRight,
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Icon(Icons.delete_outline, color: Colors.white),
-          SizedBox(width: 8),
+          const Icon(Icons.delete_outline, color: Colors.white),
+          const SizedBox(width: 8),
           Text(
-            "Delete",
-            style: TextStyle(
+            mobileStrings(context).delete,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w900,
             ),
@@ -906,12 +859,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             {...data, "read": true},
                           ),
                           icon: const Icon(Icons.expand_less, size: 18),
-                          label: const Text("Collapse"),
+                          label: Text(mobileStrings(context).collapse),
                         ),
                         const Spacer(),
                         if (canAddCalendar)
                           IconButton(
-                            tooltip: "Add to calendar",
+                            tooltip:
+                                mobileStrings(context).addToCalendarVariant,
                             icon: const Icon(Icons.calendar_month),
                             onPressed: () => addNotificationOfferToCalendar(
                               context,
@@ -925,7 +879,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             data,
                           ),
                           icon: const Icon(Icons.open_in_new, size: 17),
-                          label: const Text("Open"),
+                          label: Text(mobileStrings(context).open),
                         ),
                       ],
                     ),
@@ -967,8 +921,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       SnackBar(
         content: Text(
           added
-              ? "Offer added to calendar"
-              : "Enter the start date in a calendar-readable format",
+              ? mobileStrings(context).offerCalendarAdded
+              : mobileStrings(context).calendarReadableDate,
         ),
       ),
     );
@@ -977,14 +931,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     if (userId == null) {
-      return const Scaffold(
-        body: Center(child: Text("Not logged in")),
+      return Scaffold(
+        body: Center(child: Text(mobileStrings(context).notLoggedIn)),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Notifications"),
+        title: Text(mobileStrings(context).notifications),
       ),
       body: StroykaScreenBody(
         child: StreamBuilder<QuerySnapshot>(
@@ -1012,9 +966,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 onRefresh: refreshNotifications,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    SizedBox(height: 220),
-                    Center(child: Text("No notifications")),
+                  children: [
+                    const SizedBox(height: 220),
+                    Center(child: Text(mobileStrings(context).noNotifications)),
                   ],
                 ),
               );
@@ -1044,6 +998,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 }
 
+String mobileNotificationTitle(
+    BuildContext context, Map<String, dynamic> data) {
+  final s = mobileStrings(context);
+  final (original, local) = switch (data['type']) {
+    'application' => ('New application received', s.newApplicationNotice),
+    'accepted' => ('You got accepted', s.acceptedNotice),
+    'rejected' => ('Application rejected', s.rejectedNotice),
+    'message' => ('New message', s.newMessageNotice),
+    'job_alert' => ('New matching job', s.matchingJobNotice),
+    'application_status' => (
+        'Application status updated',
+        s.applicationStatusNotice
+      ),
+    'offer' => ('New offer received', s.newOfferNotice),
+    'offer_accepted' => ('Offer accepted', s.offerAccepted),
+    'offer_rejected' => ('Offer rejected', s.offerRejected),
+    'offer_expiry' => ('Offer expiry reminder', s.offerExpiryNotice),
+    'work_start' => ('Work start reminder', s.workStartNotice),
+    'job_status' => ('Job status updated', s.jobStatusNotice),
+    'billing' => ('Billing update', s.billingNotice),
+    'report' => ('Complaint update', s.complaintNotice),
+    'admin_message' => ('Admin message', s.adminNotice),
+    'package_approval' => ('Package approval update', s.packageNotice),
+    'worker_review_requested' => ('Review requested', s.reviewRequestedNotice),
+    'worker_review_responded' => (
+        'Review response received',
+        s.reviewResponseNotice
+      ),
+    'worker_review_published' || 'worker_review_declined' => (
+        'Review request updated',
+        s.reviewUpdatedNotice
+      ),
+    _ => ('Notification', s.notification),
+  };
+  final title = data['title']?.toString();
+  return title == null || title.isEmpty || title == original ? local : title;
+}
+
 class NotificationDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> data;
 
@@ -1061,13 +1053,16 @@ class NotificationDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = data["title"]?.toString() ?? "Notification";
+    final title = mobileNotificationTitle(context, data);
     final message = (data["message"] ?? data["body"])?.toString() ?? "";
     final rows = [
-      ("Type", data["type"]),
-      ("Status", data["status"]),
-      ("Job", data["jobId"] ?? data["relatedJobId"]),
-      ("Application", data["applicationId"] ?? data["relatedApplicationId"]),
+      (mobileStrings(context).type, data["type"]),
+      (mobileStrings(context).status, data["status"]),
+      (mobileStrings(context).job, data["jobId"] ?? data["relatedJobId"]),
+      (
+        mobileStrings(context).application,
+        data["applicationId"] ?? data["relatedApplicationId"]
+      ),
       ("Payment request", data["relatedPaymentRequestId"]),
       ("Support request", data["relatedSupportRequestId"]),
       ("Report", data["relatedReportId"]),
@@ -1075,7 +1070,7 @@ class NotificationDetailsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Notification")),
+      appBar: AppBar(title: Text(mobileStrings(context).notification)),
       body: StroykaScreenBody(
         child: ListView(
           padding: const EdgeInsets.all(12),

@@ -1,3 +1,4 @@
+import '../l10n/mobile_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -184,7 +185,7 @@ class _JobListScreenState extends State<JobListScreen> {
       isScrollControlled: true,
       builder: (_) => FilterSheet(
         current: filters,
-        title: "Job subscription",
+        title: mobileStrings(context).jobSubscription,
         actionLabel: "Subscribe",
         showDistance: true,
       ),
@@ -197,7 +198,7 @@ class _JobListScreenState extends State<JobListScreen> {
 
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please log in first")),
+        SnackBar(content: Text(mobileStrings(context).pleaseLogIn)),
       );
       return;
     }
@@ -205,8 +206,8 @@ class _JobListScreenState extends State<JobListScreen> {
     final postcode = alertFilters.postcode.trim();
     if (postcode.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Enter a postcode for this job subscription"),
+        SnackBar(
+          content: Text(mobileStrings(context).jobAlertPostcode),
         ),
       );
       return;
@@ -216,8 +217,8 @@ class _JobListScreenState extends State<JobListScreen> {
     if (center == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not find that postcode"),
+        SnackBar(
+          content: Text(mobileStrings(context).postcodeNotFound),
         ),
       );
       return;
@@ -236,18 +237,18 @@ class _JobListScreenState extends State<JobListScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Job alert saved")),
+      SnackBar(content: Text(mobileStrings(context).jobAlertSaved)),
     );
   }
 
   String sortLabel() {
     switch (sortType) {
       case SortType.nearest:
-        return "Nearest";
+        return mobileStrings(context).nearest;
       case SortType.highestPay:
-        return "Highest pay";
+        return mobileStrings(context).highestPay;
       case SortType.newest:
-        return "Newest";
+        return mobileStrings(context).newest;
     }
   }
 
@@ -265,8 +266,9 @@ class _JobListScreenState extends State<JobListScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Could not refresh jobs. Showing current results.'),
-        action: SnackBarAction(label: 'Retry', onPressed: refreshJobs),
+        content: Text(mobileStrings(context).jobsRefreshError),
+        action: SnackBarAction(
+            label: mobileStrings(context).retry, onPressed: refreshJobs),
       ));
     }
   }
@@ -283,7 +285,9 @@ class _JobListScreenState extends State<JobListScreen> {
           ? null
           : "${distance.toStringAsFixed(1)} miles away",
       trailingAction: IconButton(
-        tooltip: isSaved ? "Remove from saved" : "Save job",
+        tooltip: isSaved
+            ? mobileStrings(context).removeSaved
+            : mobileStrings(context).saveJob,
         icon: Icon(
           isSaved ? Icons.favorite : Icons.favorite_border,
           color: isSaved ? Colors.red : Colors.grey,
@@ -314,7 +318,7 @@ class _JobListScreenState extends State<JobListScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: const Text('Jobs'),
+        title: Text(mobileStrings(context).jobs),
         leadingWidth: widget.onOpenOpportunities == null
             ? null
             : (AskStroykaFeature.enabled ? 112 : 56),
@@ -322,33 +326,35 @@ class _JobListScreenState extends State<JobListScreen> {
             ? (AskStroykaFeature.enabled
                 ? IconButton(
                     key: const Key('ask-stroyka-mobile'),
-                    tooltip: 'Ask STROYKA',
+                    tooltip: mobileStrings(context).askStroyka,
                     icon: const Icon(Icons.auto_awesome_outlined),
                     onPressed: _openAskStroyka,
                   )
                 : null)
             : Row(children: [
                 IconButton(
-                  tooltip: 'Opportunities',
+                  tooltip: mobileStrings(context).opportunities,
                   icon: const Icon(Icons.local_offer_outlined),
                   onPressed: widget.onOpenOpportunities,
                 ),
                 if (AskStroykaFeature.enabled)
                   IconButton(
                     key: const Key('ask-stroyka-mobile'),
-                    tooltip: 'Ask STROYKA',
+                    tooltip: mobileStrings(context).askStroyka,
                     icon: const Icon(Icons.auto_awesome_outlined),
                     onPressed: _openAskStroyka,
                   ),
               ]),
         actions: [
           IconButton(
-            tooltip: "Subscribe to jobs",
+            tooltip: mobileStrings(context).subscribeJobs,
             icon: const Icon(Icons.business_center_outlined),
             onPressed: saveJobAlert,
           ),
           IconButton(
-            tooltip: showSavedOnly ? "Show all jobs" : "Show saved jobs",
+            tooltip: showSavedOnly
+                ? mobileStrings(context).showAllJobs
+                : mobileStrings(context).showSaved,
             icon: Icon(
               showSavedOnly ? Icons.favorite : Icons.favorite_border,
               color: showSavedOnly ? Colors.red : null,
@@ -383,7 +389,7 @@ class _JobListScreenState extends State<JobListScreen> {
                             child: TextButton(
                           onPressed: () => setState(() => jobsStream =
                               widget.jobsStream ?? jobRepository.getJobs()),
-                          child: const Text('Could not load jobs. Retry'),
+                          child: Text(mobileStrings(context).jobsLoadError),
                         ));
                       }
                       if (!snapshot.hasData) {
@@ -403,8 +409,8 @@ class _JobListScreenState extends State<JobListScreen> {
                                 onPressed: () => setState(() {
                                   appliedJobsStream = null;
                                 }),
-                                child: const Text(
-                                    'Could not load applications. Retry'),
+                                child: Text(mobileStrings(context)
+                                    .applicationsLoadError),
                               ),
                             );
                           }
@@ -504,7 +510,8 @@ class _JobListScreenState extends State<JobListScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12),
                                   child: Text(
-                                      'No best matches. Found ${filteredJobs.length} similar jobs.',
+                                      mobileStrings(context)
+                                          .similarJobs(filteredJobs.length),
                                       style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -520,8 +527,11 @@ class _JobListScreenState extends State<JobListScreen> {
                                           WrapCrossAlignment.center,
                                       children: [
                                         InputChip(
-                                            label: Text('Location: '
-                                                '${searchFilters.city}'),
+                                            label: Text(mobileStrings(context)
+                                                .labelValue(
+                                                    mobileStrings(context)
+                                                        .location,
+                                                    searchFilters.city)),
                                             onDeleted: () => setState(() {
                                                   searchFilters = searchFilters
                                                       .copyWith(city: '');
@@ -529,9 +539,11 @@ class _JobListScreenState extends State<JobListScreen> {
                                                 })),
                                         if (searchFilters.availableFrom != null)
                                           InputChip(
-                                              label: Text('Available from: '
-                                                  '${searchFilters.availableFrom!.day}/'
-                                                  '${searchFilters.availableFrom!.month}'),
+                                              label: Text(mobileStrings(context)
+                                                  .labelValue(
+                                                      mobileStrings(context)
+                                                          .availableFrom,
+                                                      '${searchFilters.availableFrom!.day}/${searchFilters.availableFrom!.month}')),
                                               onDeleted: () => setState(() {
                                                     searchFilters =
                                                         searchFilters.copyWith(
@@ -539,8 +551,8 @@ class _JobListScreenState extends State<JobListScreen> {
                                                                 true);
                                                     aiSearch = null;
                                                   })),
-                                        Text(
-                                            '${filteredJobs.length} matching jobs'),
+                                        Text(mobileStrings(context)
+                                            .matchingJobs(filteredJobs.length)),
                                       ]),
                                 ),
                               if (effectiveAi != null && filteredJobs.isEmpty)
@@ -548,7 +560,7 @@ class _JobListScreenState extends State<JobListScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12),
                                   child: Wrap(spacing: 8, children: [
-                                    const Text('No matching jobs found.'),
+                                    Text(mobileStrings(context).noMatchingJobs),
                                     TextButton(
                                         onPressed: () => setState(() {
                                               searchFilters = searchFilters
@@ -556,16 +568,18 @@ class _JobListScreenState extends State<JobListScreen> {
                                               aiSearch = null;
                                               currentPage = 1;
                                             }),
-                                        child: const Text('Expand location')),
+                                        child: Text(mobileStrings(context)
+                                            .expandLocation)),
                                     TextButton(
                                         onPressed: _openAskStroyka,
-                                        child: const Text('Change trade')),
+                                        child: Text(mobileStrings(context)
+                                            .changeTrade)),
                                     if (effectiveAi.availableFrom != null)
                                       TextButton(
                                           onPressed: () =>
                                               setState(() => aiSearch = null),
-                                          child: const Text(
-                                              'Remove date preference')),
+                                          child: Text(mobileStrings(context)
+                                              .removeDatePreference)),
                                   ]),
                                 ),
                               Expanded(
@@ -586,8 +600,10 @@ class _JobListScreenState extends State<JobListScreen> {
                                                       MainAxisSize.min,
                                                   children: [
                                                     Text(showSavedOnly
-                                                        ? 'No saved jobs yet.'
-                                                        : 'No jobs found.'),
+                                                        ? mobileStrings(context)
+                                                            .noSavedJobs
+                                                        : mobileStrings(context)
+                                                            .noJobs),
                                                     if (!showSavedOnly)
                                                       TextButton(
                                                         onPressed: () =>
@@ -599,8 +615,9 @@ class _JobListScreenState extends State<JobListScreen> {
                                                           aiSearch = null;
                                                           currentPage = 1;
                                                         }),
-                                                        child: const Text(
-                                                            'Clear search filters'),
+                                                        child: Text(mobileStrings(
+                                                                context)
+                                                            .clearSearchFilters),
                                                       ),
                                                   ],
                                                 ),
