@@ -1,5 +1,11 @@
 # STROYKA Services architecture
 
+## Phase 05: reviews and provider statistics
+
+See the [review publication policy and operating notes](stroyka_services_review_policy.md)
+for lifecycle, abuse safeguards, privacy, event definitions and rollout checks.
+Services does not write employment ratings or review records.
+
 ## Phase 04: directory and discovery
 
 Services is available in the signed-in Worker and Employer's own profile.

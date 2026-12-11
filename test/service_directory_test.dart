@@ -236,7 +236,7 @@ void main() {
     }
     expect(opened.map((uri) => uri.scheme), ['tel', 'mailto', 'https']);
     expect(actions, DirectoryContact.values);
-    await tester.ensureVisible(find.text('Report provider'));
+    await tester.scrollUntilVisible(find.text('Report provider'), 150);
     await tester.tap(find.text('Report provider'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>));

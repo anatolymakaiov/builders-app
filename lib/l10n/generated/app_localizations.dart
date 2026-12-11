@@ -102,6 +102,264 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @serviceReviewWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a review'**
+  String get serviceReviewWrite;
+
+  /// No description provided for @serviceReviewEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit your review'**
+  String get serviceReviewEdit;
+
+  /// No description provided for @serviceReviewService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service received'**
+  String get serviceReviewService;
+
+  /// No description provided for @serviceReviewRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get serviceReviewRating;
+
+  /// No description provided for @serviceReviewText.
+  ///
+  /// In en, this message translates to:
+  /// **'Written review'**
+  String get serviceReviewText;
+
+  /// No description provided for @serviceReviewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I received this service and this review reflects my own experience.'**
+  String get serviceReviewConfirm;
+
+  /// No description provided for @serviceReviewIncentive.
+  ///
+  /// In en, this message translates to:
+  /// **'I was not paid, rewarded or offered a benefit for this review.'**
+  String get serviceReviewIncentive;
+
+  /// No description provided for @serviceReviewPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews must be genuine and relevant. Fake or incentivised reviews and private information are not allowed. STROYKA has not verified the service transaction. Positive and negative reviews follow the same rules.'**
+  String get serviceReviewPolicy;
+
+  /// No description provided for @serviceReviewPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not include addresses, account details or confidential documents.'**
+  String get serviceReviewPrivacy;
+
+  /// No description provided for @serviceReviewRespond.
+  ///
+  /// In en, this message translates to:
+  /// **'Respond to review'**
+  String get serviceReviewRespond;
+
+  /// No description provided for @serviceReviewResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider response'**
+  String get serviceReviewResponse;
+
+  /// No description provided for @serviceReviewClarify.
+  ///
+  /// In en, this message translates to:
+  /// **'Clarification requested'**
+  String get serviceReviewClarify;
+
+  /// No description provided for @serviceReviewClarifyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Request clarification'**
+  String get serviceReviewClarifyAction;
+
+  /// No description provided for @serviceReviewRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get serviceReviewRemoved;
+
+  /// No description provided for @serviceReviewReviewReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report review'**
+  String get serviceReviewReviewReport;
+
+  /// No description provided for @serviceReviewResponseReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report response'**
+  String get serviceReviewResponseReport;
+
+  /// No description provided for @serviceReviewFake.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspected fake content'**
+  String get serviceReviewFake;
+
+  /// No description provided for @serviceReviewReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Incentivised content'**
+  String get serviceReviewReward;
+
+  /// No description provided for @serviceReviewPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private information'**
+  String get serviceReviewPrivate;
+
+  /// No description provided for @serviceReviewAbuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Abuse or inappropriate content'**
+  String get serviceReviewAbuse;
+
+  /// No description provided for @serviceReviewUnrelated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrelated to the service'**
+  String get serviceReviewUnrelated;
+
+  /// No description provided for @serviceReviewOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other policy issue'**
+  String get serviceReviewOther;
+
+  /// No description provided for @serviceReviewModeration.
+  ///
+  /// In en, this message translates to:
+  /// **'Services review moderation'**
+  String get serviceReviewModeration;
+
+  /// No description provided for @serviceReviewEmptyQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'No cases awaiting moderation'**
+  String get serviceReviewEmptyQueue;
+
+  /// No description provided for @serviceReviewDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss report'**
+  String get serviceReviewDismiss;
+
+  /// No description provided for @serviceReviewStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The reported version is no longer public.'**
+  String get serviceReviewStale;
+
+  /// No description provided for @serviceReviewSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted for moderation'**
+  String get serviceReviewSubmitted;
+
+  /// No description provided for @serviceReviewReviewError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the review action. Check your account and try again.'**
+  String get serviceReviewReviewError;
+
+  /// No description provided for @serviceReviewStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile statistics'**
+  String get serviceReviewStats;
+
+  /// No description provided for @serviceReviewWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get serviceReviewWeek;
+
+  /// No description provided for @serviceReviewMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get serviceReviewMonth;
+
+  /// No description provided for @serviceReviewAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get serviceReviewAllTime;
+
+  /// No description provided for @serviceReviewViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile views'**
+  String get serviceReviewViews;
+
+  /// No description provided for @serviceReviewCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Call link taps'**
+  String get serviceReviewCalls;
+
+  /// No description provided for @serviceReviewEmails.
+  ///
+  /// In en, this message translates to:
+  /// **'Email link taps'**
+  String get serviceReviewEmails;
+
+  /// No description provided for @serviceReviewWebsites.
+  ///
+  /// In en, this message translates to:
+  /// **'Website link taps'**
+  String get serviceReviewWebsites;
+
+  /// No description provided for @serviceReviewStatsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Link taps do not indicate completed calls, delivered emails or sales.'**
+  String get serviceReviewStatsNote;
+
+  /// No description provided for @serviceReviewContinueReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Open review'**
+  String get serviceReviewContinueReview;
+
+  /// No description provided for @serviceReviewSecureEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your sign-in email to submit a review.'**
+  String get serviceReviewSecureEmail;
+
+  /// No description provided for @serviceReviewPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get serviceReviewPublish;
+
+  /// No description provided for @serviceReviewReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get serviceReviewReject;
+
+  /// No description provided for @serviceReviewReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get serviceReviewReason;
+
+  /// No description provided for @serviceReviewCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer review'**
+  String get serviceReviewCustomer;
+
   /// No description provided for @servicesDirectory.
   ///
   /// In en, this message translates to:

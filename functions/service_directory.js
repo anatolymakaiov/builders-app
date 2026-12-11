@@ -52,7 +52,10 @@ function publicReview(value) {
   if (value?.publicationState !== "published") return null;
   const rating = Number.isInteger(value.rating) && value.rating >= 1 && value.rating <= 5 ? value.rating : null;
   if (!rating) return null;
-  return {rating, author: tidy(value.authorDisplayName, 80), text: tidy(value.text, 1200)};
+  return {rating, author: tidy(value.authorDisplayName, 80), text: tidy(value.text, 1200),
+    ...(validId(value.serviceId) ? {serviceId: value.serviceId} : {}),
+    ...(value.serviceName ? {serviceName: tidy(value.serviceName, 120)} : {}),
+    ...(typeof value.response === "string" ? {response: tidy(value.response, 1200)} : {})};
 }
 
 function publicMedia(value, entitlement, now) {
@@ -290,8 +293,35 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       JSON.stringify([sig, sortKey(items.at(-1))])).toString("base64url") : null;
     return {items, nextCursor};
   }
-  async function profile(request) {
+  async function reviewPage(db, id, cursor) {
+    const collection = db.collection("service_provider_published_reviews").doc(id).collection("entries");
+    let query = collection.where("publicationState", "==", "published")
+      .orderBy("publishedAt", "desc").limit(21);
+    if (cursor != null) {
+      if (!validProvider(cursor)) invalid();
+      const doc = await collection.doc(cursor).get();
+      if (!doc.exists || !doc.get("publishedAt")) {
+        throw error("aborted", "Review page changed. Reload the profile.");
+      }
+      query = query.startAfter(doc);
+    }
+    const page = (await query.get()).docs;
+    return {items: page.slice(0, 20).flatMap((doc) => {
+      const result = publicReview(doc.data());
+      return result ? [{...result, reviewId: doc.id}] : [];
+    }), nextCursor: page.length > 20 ? page[19].id : null};
+  }
+  async function listReviews(request) {
     const {db} = await viewer(request);
+    const {providerId, cursor} = request.data || {};
+    if (!validProvider(providerId)) invalid();
+    if (!(await details(db, [providerId], clock())).length) {
+      throw error("not-found", "Profile unavailable.");
+    }
+    return reviewPage(db, providerId, cursor);
+  }
+  async function profile(request, onView) {
+    const {db, uid} = await viewer(request);
     const id = request.data?.providerId;
     if (!validProvider(id)) invalid();
     const [row] = await details(db, [id], clock());
@@ -299,13 +329,13 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const catalogue = await loadTaxonomy(db, row.profile.serviceIds);
     const services = row.profile.serviceIds.map((key) => catalogue.get(key)).filter(taxonomyLeaf).map(brief);
     if (!services.length) throw error("not-found", "Profile unavailable.");
-    const reviews = await db.collection("service_provider_published_reviews").doc(id)
-      .collection("entries").where("publicationState", "==", "published").limit(20).get();
+    const reviews = await reviewPage(db, id);
+    if (onView) await onView(db, uid, id, "view").catch(() => {});
     const {displayName, bio, location, spokenLanguages, online, inPerson, contacts} = row.profile;
     return {providerId: id, displayName, bio, townCity: location?.townCity ?? "",
       spokenLanguages: spokenLanguages ?? "", online: online === true, inPerson: inPerson === true,
       contacts: contacts ?? {}, services, rating: row.rating, reviewCount: row.count,
-      media: row.media, reviews: reviews.docs.map((doc) => publicReview(doc.data())).filter(Boolean)};
+      media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};
   }
   async function image(request) {
     const {db} = await viewer(request);
@@ -347,7 +377,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     });
     return {submitted: true};
   }
-  return {availability, locality, sync, search, profile, image, report};
+  return {availability, viewer, locality, sync, search, profile, listReviews, image, report};
 }
 
-module.exports = {createDirectory, listing, namePrefixes, order, sortKey};
+module.exports = {createDirectory, listing, namePrefixes, order, sortKey, validProvider};

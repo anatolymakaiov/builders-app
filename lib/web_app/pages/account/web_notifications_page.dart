@@ -8,6 +8,7 @@ import '../../widgets/web_design_components.dart';
 import '../../widgets/web_page_container.dart';
 import '../../widgets/web_panel.dart';
 import '../../../widgets/worker_review_workflow.dart';
+import '../../../widgets/service_review_views.dart';
 
 class WebNotificationsPage extends StatefulWidget {
   const WebNotificationsPage({
@@ -152,6 +153,11 @@ class _WebNotificationsPageState extends State<WebNotificationsPage> {
       await service.markNotificationRead(widget.userId, item.id);
     }
     if (!mounted) return;
+    final reviewId = item.data['targetId'];
+    if (item.data['targetType'] == 'service_review' && reviewId is String) {
+      await showServiceReviewNotice(context, reviewId);
+      return;
+    }
     if (item.type.startsWith('worker_review_')) {
       final requestId =
           (item.data['reviewRequestId'] ?? item.data['targetId'] ?? '')

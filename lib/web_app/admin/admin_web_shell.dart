@@ -7,6 +7,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/job.dart';
+import '../../l10n/mobile_strings.dart';
+import '../../widgets/service_review_views.dart';
 import '../../services/moderation_hold_service.dart';
 import '../pages/jobs/web_job_details_panel.dart';
 import '../pages/jobs/web_worker_vacancy_card.dart';
@@ -31,6 +33,7 @@ enum AdminWorkspace {
   employers,
   operations,
   requests,
+  serviceReviews,
   search,
   view
 }
@@ -177,6 +180,11 @@ class _AdminWebShellState extends State<AdminWebShell> {
       (AdminWorkspace.employers, Icons.business_outlined, 'Employers'),
       (AdminWorkspace.operations, Icons.account_tree_outlined, 'Operations'),
       (AdminWorkspace.requests, Icons.inbox_outlined, 'Requests'),
+      (
+        AdminWorkspace.serviceReviews,
+        Icons.rate_review_outlined,
+        mobileStrings(context).serviceReviewModeration
+      ),
       (AdminWorkspace.search, Icons.search, 'Search'),
       (AdminWorkspace.view, Icons.visibility_outlined, 'Diagnostics'),
     ];
@@ -258,6 +266,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
     final heading = switch (section) {
       AdminWorkspace.overview => 'Overview',
       AdminWorkspace.requests => 'Requests',
+      AdminWorkspace.serviceReviews =>
+        mobileStrings(context).serviceReviewModeration,
       AdminWorkspace.workers => 'Workers',
       AdminWorkspace.employers => 'Employers',
       AdminWorkspace.operations => 'Operations',
@@ -292,6 +302,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
           child: switch (section) {
         AdminWorkspace.overview => _overview(),
         AdminWorkspace.requests => _requests(),
+        AdminWorkspace.serviceReviews => const ServiceReviewModerationPanel(),
         AdminWorkspace.workers => AdminDirectoryPage(
             key: const ValueKey('admin-workers-directory'),
             role: 'worker',

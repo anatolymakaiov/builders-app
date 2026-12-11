@@ -618,7 +618,9 @@ service cloud.firestore {
       match /notifications/{notificationId} {
         allow create: if employmentSession()
           && request.resource.data.get("type", "") != "vacancy_invitation"
-          && request.resource.data.get("targetType", "") != "vacancy_invitation";
+          && request.resource.data.get("targetType", "") != "vacancy_invitation"
+          && request.resource.data.get("targetType", "") != "service_review"
+          && !request.resource.data.get("type", "").matches("service_review_.*");
         allow read, update, delete: if isAdmin() || isSelf(userId);
       }
 
@@ -779,6 +781,16 @@ service cloud.firestore {
     match /service_provider_review_summaries/{providerId} {
       allow read, write: if false;
     }
+
+    match /service_reviews/{id} { allow read, write: if false; }
+    match /service_review_author_claims/{id} { allow read, write: if false; }
+    match /service_review_text_claims/{id} { allow read, write: if false; }
+    match /service_review_limits/{id} { allow read, write: if false; }
+    match /service_review_moderation_cases/{id} { allow read, write: if false; }
+    match /service_review_audit/{id} { allow read, write: if false; }
+    match /service_provider_statistics/{document=**} { allow read, write: if false; }
+    match /service_provider_stat_dedup/{id} { allow read, write: if false; }
+    match /service_provider_stat_limits/{id} { allow read, write: if false; }
 
     match /service_provider_directory_index/{providerId} {
       allow read, write: if false;

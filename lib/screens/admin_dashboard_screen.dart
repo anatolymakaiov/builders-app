@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 
 import '../models/job.dart';
+import '../l10n/mobile_strings.dart';
+import '../widgets/service_review_views.dart';
 import '../services/billing_service.dart';
 import '../services/job_alert_service.dart';
 import '../services/moderation_hold_service.dart';
@@ -419,6 +421,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       appBar: AppBar(
         title: const Text("Admin"),
         actions: [
+          IconButton(
+            tooltip: mobileStrings(context).serviceReviewModeration,
+            icon: const Icon(Icons.rate_review_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (context) => Scaffold(
+                appBar: AppBar(
+                    title:
+                        Text(mobileStrings(context).serviceReviewModeration)),
+                body: const ServiceReviewModerationPanel(),
+              ),
+            )),
+          ),
           IconButton(
             tooltip: "Logout",
             icon: const Icon(Icons.logout),

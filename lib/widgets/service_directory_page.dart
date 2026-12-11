@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -10,8 +11,10 @@ import '../l10n/mobile_strings.dart';
 import '../models/service_taxonomy_entry.dart';
 import '../services/address_lookup_service.dart';
 import '../services/service_directory_repository.dart';
+import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_profile_widgets.dart';
+import 'service_review_views.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
   const ServiceDirectoryEntry(
@@ -541,7 +544,8 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                       builder: (_) {
                         final profile = ServiceDirectoryProfilePage(
                             repository: widget.repository,
-                            providerId: row['providerId'] as String);
+                            providerId: row['providerId'] as String,
+                            reviews: ServiceReviewRepository());
                         final uid = widget.uid;
                         final ids = widget.authIds;
                         return uid == null || ids == null
@@ -641,10 +645,12 @@ class ServiceDirectoryProfilePage extends StatefulWidget {
       {super.key,
       required this.repository,
       required this.providerId,
+      this.reviews,
       this.contactOpened,
       this.openUrl});
   final ServiceDirectoryRepository repository;
   final String providerId;
+  final ServiceReviewRepository? reviews;
   final void Function(String providerId, DirectoryContact contact)?
       contactOpened;
   final Future<bool> Function(Uri)? openUrl;
@@ -666,6 +672,10 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
 
   Future<void> _open(DirectoryContact action, Uri target) async {
     final s = mobileStrings(context);
+    final repo = widget.reviews;
+    if (repo != null) {
+      unawaited(repo.contact(widget.providerId, action).onError((_, __) {}));
+    }
     try {
       final open = widget.openUrl ??
           (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -724,8 +734,6 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
             final gallery =
                 (media['gallery'] as List? ?? const []).whereType<String>();
             final contacts = directoryContacts(row['contacts'] as Map?);
-            final reviews = directoryList(row['reviews']);
-            final locale = Localizations.localeOf(context).languageCode;
             return Center(
                 child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
@@ -796,18 +804,13 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                     ),
                 ],
                 const Divider(),
-                Text(s.servicesReviews,
-                    style: Theme.of(context).textTheme.titleMedium),
-                if (row['rating'] case final num rating)
-                  Text(
-                      '★ ${NumberFormat('0.#', locale).format(rating)} (${row['reviewCount']})'),
-                if (reviews.isEmpty) Text(s.servicesReviewsEmpty),
-                for (final review in reviews)
-                  ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(_text(review, 'author')),
-                      subtitle: Text(_text(review, 'text')),
-                      trailing: Text('★ ${review['rating']}')),
+                ServicePublicReviews(
+                    profile: row,
+                    repository: widget.reviews,
+                    onChanged: () {
+                      setState(() => _profile =
+                          widget.repository.profile(widget.providerId));
+                    }),
                 Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(

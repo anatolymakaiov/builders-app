@@ -23,6 +23,7 @@ void main() {
       'employers',
       'operations',
       'requests',
+      'serviceReviews',
       'search',
       'view'
     ]);

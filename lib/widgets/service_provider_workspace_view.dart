@@ -12,6 +12,7 @@ import '../services/service_taxonomy_repository.dart';
 import '../theme/app_profile_widgets.dart';
 import 'mobile_language_menu.dart';
 import 'service_provider_picker.dart';
+import 'service_review_views.dart';
 
 class ServiceProviderWorkspaceView extends StatefulWidget {
   const ServiceProviderWorkspaceView({
@@ -711,10 +712,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
               : !complete
                   ? _onboarding(s, workspace.step)
                   : switch (_tab) {
-                      1 => _column([
-                          _heading(s.servicesReviews),
-                          Text(s.servicesReviewsEmpty)
-                        ]),
+                      1 => const ServiceProviderReviewsPanel(),
                       2 => _column(
                           [_heading(s.billing), Text(s.servicesNoPayment)]),
                       3 => _profile(s, workspace),
@@ -724,6 +722,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                             _action(s.editProfile, _openProfile,
                                 icon: Icons.edit_outlined)
                           ]),
+                          const ServiceProviderStatsPanel(),
                         ]),
                     };
       return Scaffold(
@@ -732,6 +731,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
           actions: [
             if (!complete) const MobileLanguageMenu(),
+            if (complete) ServiceReviewInboxButton(uid: widget.uid),
             IconButton(
                 onPressed: _busy || _mediaBusy ? null : widget.onSignOut,
                 tooltip: s.servicesSignOut,

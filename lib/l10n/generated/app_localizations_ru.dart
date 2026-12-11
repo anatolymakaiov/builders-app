@@ -9,6 +9,143 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceReviewWrite => 'Написать отзыв';
+
+  @override
+  String get serviceReviewEdit => 'Изменить свой отзыв';
+
+  @override
+  String get serviceReviewService => 'Полученная услуга';
+
+  @override
+  String get serviceReviewRating => 'Оценка';
+
+  @override
+  String get serviceReviewText => 'Текст отзыва';
+
+  @override
+  String get serviceReviewConfirm =>
+      'Я получил эту услугу и описываю собственный опыт.';
+
+  @override
+  String get serviceReviewIncentive =>
+      'Мне не платили и не предлагали вознаграждение за отзыв.';
+
+  @override
+  String get serviceReviewPolicy =>
+      'Публикуются только отзывы о реальном опыте. Поддельные отзывы, отзывы за вознаграждение и личные данные запрещены. STROYKA не подтверждала сделку. Правила одинаковы для положительных и отрицательных отзывов.';
+
+  @override
+  String get serviceReviewPrivacy =>
+      'Не указывайте адреса, данные счетов и конфиденциальные документы.';
+
+  @override
+  String get serviceReviewRespond => 'Ответить на отзыв';
+
+  @override
+  String get serviceReviewResponse => 'Ответ поставщика';
+
+  @override
+  String get serviceReviewClarify => 'Запрошено уточнение';
+
+  @override
+  String get serviceReviewClarifyAction => 'Запросить уточнение';
+
+  @override
+  String get serviceReviewRemoved => 'Снят с публикации';
+
+  @override
+  String get serviceReviewReviewReport => 'Пожаловаться на отзыв';
+
+  @override
+  String get serviceReviewResponseReport => 'Пожаловаться на ответ';
+
+  @override
+  String get serviceReviewFake => 'Подозрение на подделку';
+
+  @override
+  String get serviceReviewReward => 'Материал за вознаграждение';
+
+  @override
+  String get serviceReviewPrivate => 'Личные данные';
+
+  @override
+  String get serviceReviewAbuse => 'Оскорбления или недопустимый материал';
+
+  @override
+  String get serviceReviewUnrelated => 'Не относится к услуге';
+
+  @override
+  String get serviceReviewOther => 'Другое нарушение правил';
+
+  @override
+  String get serviceReviewModeration => 'Модерация отзывов об услугах';
+
+  @override
+  String get serviceReviewEmptyQueue => 'Нет дел на модерации';
+
+  @override
+  String get serviceReviewDismiss => 'Отклонить жалобу';
+
+  @override
+  String get serviceReviewStale =>
+      'Версия, на которую пожаловались, больше не видна.';
+
+  @override
+  String get serviceReviewSubmitted => 'Отправлено на модерацию';
+
+  @override
+  String get serviceReviewReviewError =>
+      'Не удалось выполнить действие с отзывом. Проверьте аккаунт и попробуйте снова.';
+
+  @override
+  String get serviceReviewStats => 'Статистика профиля';
+
+  @override
+  String get serviceReviewWeek => 'Последние 7 дней';
+
+  @override
+  String get serviceReviewMonth => 'Последние 30 дней';
+
+  @override
+  String get serviceReviewAllTime => 'За всё время';
+
+  @override
+  String get serviceReviewViews => 'Просмотры профиля';
+
+  @override
+  String get serviceReviewCalls => 'Нажатия «Позвонить»';
+
+  @override
+  String get serviceReviewEmails => 'Нажатия ссылки email';
+
+  @override
+  String get serviceReviewWebsites => 'Нажатия ссылки на сайт';
+
+  @override
+  String get serviceReviewStatsNote =>
+      'Нажатия не означают состоявшиеся звонки, доставленные письма или продажи.';
+
+  @override
+  String get serviceReviewContinueReview => 'Открыть отзыв';
+
+  @override
+  String get serviceReviewSecureEmail =>
+      'Подтвердите email для входа, чтобы отправить отзыв.';
+
+  @override
+  String get serviceReviewPublish => 'Опубликовать';
+
+  @override
+  String get serviceReviewReject => 'Отклонить';
+
+  @override
+  String get serviceReviewReason => 'Причина';
+
+  @override
+  String get serviceReviewCustomer => 'Отзыв клиента';
+
+  @override
   String get servicesDirectory => 'Услуги';
 
   @override

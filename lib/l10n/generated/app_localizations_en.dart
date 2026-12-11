@@ -9,6 +9,142 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get serviceReviewWrite => 'Write a review';
+
+  @override
+  String get serviceReviewEdit => 'Edit your review';
+
+  @override
+  String get serviceReviewService => 'Service received';
+
+  @override
+  String get serviceReviewRating => 'Rating';
+
+  @override
+  String get serviceReviewText => 'Written review';
+
+  @override
+  String get serviceReviewConfirm =>
+      'I received this service and this review reflects my own experience.';
+
+  @override
+  String get serviceReviewIncentive =>
+      'I was not paid, rewarded or offered a benefit for this review.';
+
+  @override
+  String get serviceReviewPolicy =>
+      'Reviews must be genuine and relevant. Fake or incentivised reviews and private information are not allowed. STROYKA has not verified the service transaction. Positive and negative reviews follow the same rules.';
+
+  @override
+  String get serviceReviewPrivacy =>
+      'Do not include addresses, account details or confidential documents.';
+
+  @override
+  String get serviceReviewRespond => 'Respond to review';
+
+  @override
+  String get serviceReviewResponse => 'Provider response';
+
+  @override
+  String get serviceReviewClarify => 'Clarification requested';
+
+  @override
+  String get serviceReviewClarifyAction => 'Request clarification';
+
+  @override
+  String get serviceReviewRemoved => 'Removed';
+
+  @override
+  String get serviceReviewReviewReport => 'Report review';
+
+  @override
+  String get serviceReviewResponseReport => 'Report response';
+
+  @override
+  String get serviceReviewFake => 'Suspected fake content';
+
+  @override
+  String get serviceReviewReward => 'Incentivised content';
+
+  @override
+  String get serviceReviewPrivate => 'Private information';
+
+  @override
+  String get serviceReviewAbuse => 'Abuse or inappropriate content';
+
+  @override
+  String get serviceReviewUnrelated => 'Unrelated to the service';
+
+  @override
+  String get serviceReviewOther => 'Other policy issue';
+
+  @override
+  String get serviceReviewModeration => 'Services review moderation';
+
+  @override
+  String get serviceReviewEmptyQueue => 'No cases awaiting moderation';
+
+  @override
+  String get serviceReviewDismiss => 'Dismiss report';
+
+  @override
+  String get serviceReviewStale => 'The reported version is no longer public.';
+
+  @override
+  String get serviceReviewSubmitted => 'Submitted for moderation';
+
+  @override
+  String get serviceReviewReviewError =>
+      'Could not complete the review action. Check your account and try again.';
+
+  @override
+  String get serviceReviewStats => 'Profile statistics';
+
+  @override
+  String get serviceReviewWeek => 'Last 7 days';
+
+  @override
+  String get serviceReviewMonth => 'Last 30 days';
+
+  @override
+  String get serviceReviewAllTime => 'All time';
+
+  @override
+  String get serviceReviewViews => 'Profile views';
+
+  @override
+  String get serviceReviewCalls => 'Call link taps';
+
+  @override
+  String get serviceReviewEmails => 'Email link taps';
+
+  @override
+  String get serviceReviewWebsites => 'Website link taps';
+
+  @override
+  String get serviceReviewStatsNote =>
+      'Link taps do not indicate completed calls, delivered emails or sales.';
+
+  @override
+  String get serviceReviewContinueReview => 'Open review';
+
+  @override
+  String get serviceReviewSecureEmail =>
+      'Verify your sign-in email to submit a review.';
+
+  @override
+  String get serviceReviewPublish => 'Publish';
+
+  @override
+  String get serviceReviewReject => 'Reject';
+
+  @override
+  String get serviceReviewReason => 'Reason';
+
+  @override
+  String get serviceReviewCustomer => 'Customer review';
+
+  @override
   String get servicesDirectory => 'Services';
 
   @override

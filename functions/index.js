@@ -29,6 +29,8 @@ const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {createProviderWorkspace} = require("./service_provider_workspace");
 const {createProviderMedia} = require("./service_provider_media");
 const {createDirectory} = require("./service_directory");
+const {createServiceReviews} = require("./service_reviews");
+const {createProviderStats} = require("./service_provider_stats");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -88,7 +90,37 @@ const serviceDirectory = createDirectory({
 exports.serviceDirectoryAvailable = onCall(serviceDirectory.availability);
 exports.findServiceDirectoryLocalities = onCall(serviceDirectory.locality);
 exports.searchServiceDirectory = onCall(serviceDirectory.search);
-exports.getServiceDirectoryProfile = onCall(serviceDirectory.profile);
+const serviceReviewError = (code, message) => new HttpsError(code, message);
+const serviceReviewStamp = (time) => admin.firestore.Timestamp.fromMillis(time);
+const providerStats = createProviderStats({
+  db: () => admin.firestore(), directory: serviceDirectory, error: serviceReviewError,
+  timestamp: serviceReviewStamp, increment: (amount) => admin.firestore.FieldValue.increment(amount),
+});
+exports.getServiceDirectoryProfile = onCall((request) =>
+  serviceDirectory.profile(request, providerStats.record));
+exports.listPublicServiceReviews = onCall(serviceDirectory.listReviews);
+exports.recordServiceProviderContact = onCall(providerStats.interaction);
+exports.getServiceProviderStatistics = onCall(providerStats.dashboard);
+const serviceReviews = createServiceReviews({
+  db: () => admin.firestore(), error: serviceReviewError, active: isActiveUserDocument,
+  notify: reviewNotification, stamp: serviceReviewStamp,
+  identityEmail: async (uid) => {
+    try {
+      return (await admin.auth().getUser(uid)).email;
+    } catch (error) {
+      if (error.code === "auth/user-not-found") return null;
+      throw error;
+    }
+  },
+});
+exports.submitServiceReview = onCall(serviceReviews.submit);
+exports.getOwnServiceReview = onCall(serviceReviews.mine);
+exports.getServiceReviewNotice = onCall(serviceReviews.notice);
+exports.listProviderServiceReviews = onCall(serviceReviews.owned);
+exports.respondToServiceReview = onCall(serviceReviews.respond);
+exports.reportServiceReview = onCall(serviceReviews.report);
+exports.listServiceReviewModeration = onCall(serviceReviews.queue);
+exports.moderateServiceReview = onCall(serviceReviews.moderate);
 exports.getServiceDirectoryImage = onCall({memory: "256MiB", concurrency: 6, maxInstances: 8},
   serviceDirectory.image);
 exports.reportServiceDirectoryProvider = onCall(serviceDirectory.report);

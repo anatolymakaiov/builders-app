@@ -18,6 +18,7 @@ import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/worker_review_workflow.dart';
+import '../widgets/service_review_views.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -434,6 +435,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final targetType = targetTypeFor(data);
     final targetId = cleanId(data["targetId"]);
+    if (targetType == 'service_review' && targetId != null) {
+      await showServiceReviewNotice(context, targetId);
+      return;
+    }
     final applicationId = cleanId(
       data["relatedApplicationId"] ?? data["applicationId"],
     );

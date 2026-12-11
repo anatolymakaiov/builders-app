@@ -9,6 +9,142 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get serviceReviewWrite => 'Napisz opinię';
+
+  @override
+  String get serviceReviewEdit => 'Edytuj swoją opinię';
+
+  @override
+  String get serviceReviewService => 'Otrzymana usługa';
+
+  @override
+  String get serviceReviewRating => 'Ocena';
+
+  @override
+  String get serviceReviewText => 'Treść opinii';
+
+  @override
+  String get serviceReviewConfirm =>
+      'Otrzymałem tę usługę i opisuję własne doświadczenie.';
+
+  @override
+  String get serviceReviewIncentive =>
+      'Nie otrzymałem ani nie zaoferowano mi wynagrodzenia za opinię.';
+
+  @override
+  String get serviceReviewPolicy =>
+      'Dopuszczamy tylko opinie o rzeczywistych doświadczeniach. Fałszywe i wynagradzane opinie oraz dane prywatne są zabronione. STROYKA nie zweryfikowała transakcji. Te same zasady dotyczą opinii pozytywnych i negatywnych.';
+
+  @override
+  String get serviceReviewPrivacy =>
+      'Nie podawaj adresów, danych rachunków ani poufnych dokumentów.';
+
+  @override
+  String get serviceReviewRespond => 'Odpowiedz na opinię';
+
+  @override
+  String get serviceReviewResponse => 'Odpowiedź usługodawcy';
+
+  @override
+  String get serviceReviewClarify => 'Poproszono o wyjaśnienie';
+
+  @override
+  String get serviceReviewClarifyAction => 'Poproś o wyjaśnienie';
+
+  @override
+  String get serviceReviewRemoved => 'Usunięto';
+
+  @override
+  String get serviceReviewReviewReport => 'Zgłoś opinię';
+
+  @override
+  String get serviceReviewResponseReport => 'Zgłoś odpowiedź';
+
+  @override
+  String get serviceReviewFake => 'Podejrzenie fałszywej treści';
+
+  @override
+  String get serviceReviewReward => 'Treść za wynagrodzenie';
+
+  @override
+  String get serviceReviewPrivate => 'Dane prywatne';
+
+  @override
+  String get serviceReviewAbuse => 'Nadużycie lub nieodpowiednia treść';
+
+  @override
+  String get serviceReviewUnrelated => 'Nie dotyczy usługi';
+
+  @override
+  String get serviceReviewOther => 'Inne naruszenie zasad';
+
+  @override
+  String get serviceReviewModeration => 'Moderacja opinii o usługach';
+
+  @override
+  String get serviceReviewEmptyQueue => 'Brak spraw do moderacji';
+
+  @override
+  String get serviceReviewDismiss => 'Oddal zgłoszenie';
+
+  @override
+  String get serviceReviewStale => 'Zgłoszona wersja nie jest już publiczna.';
+
+  @override
+  String get serviceReviewSubmitted => 'Przesłano do moderacji';
+
+  @override
+  String get serviceReviewReviewError =>
+      'Nie udało się wykonać działania. Sprawdź konto i spróbuj ponownie.';
+
+  @override
+  String get serviceReviewStats => 'Statystyki profilu';
+
+  @override
+  String get serviceReviewWeek => 'Ostatnie 7 dni';
+
+  @override
+  String get serviceReviewMonth => 'Ostatnie 30 dni';
+
+  @override
+  String get serviceReviewAllTime => 'Cały okres';
+
+  @override
+  String get serviceReviewViews => 'Wyświetlenia profilu';
+
+  @override
+  String get serviceReviewCalls => 'Kliknięcia linku telefonu';
+
+  @override
+  String get serviceReviewEmails => 'Kliknięcia linku e-mail';
+
+  @override
+  String get serviceReviewWebsites => 'Kliknięcia linku witryny';
+
+  @override
+  String get serviceReviewStatsNote =>
+      'Kliknięcia nie oznaczają połączeń, dostarczonych wiadomości ani sprzedaży.';
+
+  @override
+  String get serviceReviewContinueReview => 'Otwórz opinię';
+
+  @override
+  String get serviceReviewSecureEmail =>
+      'Aby przesłać opinię, zweryfikuj adres e-mail logowania.';
+
+  @override
+  String get serviceReviewPublish => 'Opublikuj';
+
+  @override
+  String get serviceReviewReject => 'Odrzuć';
+
+  @override
+  String get serviceReviewReason => 'Powód';
+
+  @override
+  String get serviceReviewCustomer => 'Opinia klienta';
+
+  @override
   String get servicesDirectory => 'Usługi';
 
   @override

@@ -148,13 +148,24 @@ test("directory uses indexed geography, relevancy, live grants and safe projecti
       publishedCount: 2, hiddenReviewerId: "not public"});
     await db.doc("service_provider_published_reviews/normal/entries/good").set({
       publicationState: "published", rating: 4, authorDisplayName: "Customer", text: "Good job",
-      email: "private@example.test", authorId: "unpublished-uid"});
+      email: "private@example.test", authorId: "unpublished-uid", publishedAt: stamp(NOW)});
     await db.doc("service_provider_published_reviews/normal/entries/hidden").set({
       publicationState: "pending", rating: 1, text: "Secret review"});
     const profile = await call("profile", "worker", {providerId: "normal"});
     assert.deepEqual(profile.contacts, {telephone: "0121 123 4567"});
     assert.deepEqual(profile.media, {logo, cover: null, gallery: []});
-    assert.deepEqual(profile.reviews, [{rating: 4, author: "Customer", text: "Good job"}]);
+    assert.deepEqual(profile.reviews, [{reviewId: "good", rating: 4, author: "Customer", text: "Good job"}]);
+    await Promise.all(Array.from({length: 20}, (_, i) =>
+      db.doc("service_provider_published_reviews/normal/entries/page_" + i).set({
+        publicationState: "published", rating: 4, text: "Published",
+        publishedAt: stamp(NOW + (i + 1) * 1000),
+      })));
+    const firstPage = await call("profile", "worker", {providerId: "normal"});
+    assert.ok(firstPage.reviewCursor);
+    const rest = await call("listReviews", "employer",
+      {providerId: "normal", cursor: firstPage.reviewCursor});
+    assert.equal(rest.items.length, 1);
+    assert.equal(rest.items[0].reviewId, "good");
     assert.doesNotMatch(JSON.stringify(profile), /Secret|private@|B1 1AB|unpublished|hiddenReviewer/);
     await assert.rejects(call("image", "worker", {providerId: "normal", id: gallery}), {code: "not-found"});
     await call("image", "worker", {providerId: "normal", id: logo});
