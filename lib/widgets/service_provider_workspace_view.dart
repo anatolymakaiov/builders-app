@@ -625,6 +625,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       Text(switch (workspace.visibility) {
         'published' => s.servicesPublished,
         'pending' => s.pending,
+        'suspended' => s.serviceBillingSuspended,
         _ => s.servicesHidden,
       }),
       _notices(s),
@@ -731,7 +732,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
           actions: [
             if (!complete) const MobileLanguageMenu(),
-            if (complete) ServiceReviewInboxButton(uid: widget.uid),
+            if (complete)
+              ServiceReviewInboxButton(uid: widget.uid, catalogue: _catalogue),
             IconButton(
                 onPressed: _busy || _mediaBusy ? null : widget.onSignOut,
                 tooltip: s.servicesSignOut,

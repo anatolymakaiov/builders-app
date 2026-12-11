@@ -18,15 +18,21 @@ function only(input, allowed) {
     Object.keys(input).every((key) => allowed.includes(key));
 }
 
-function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date()) {
+function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(), notify) {
   function uid(request) {
     if (!request.auth?.uid) throw error("unauthenticated", "Sign in required.");
     return request.auth.uid;
   }
 
   async function isAdmin(db, user) {
-    return (await db.collection("users").doc(user).get()).get("role") === "admin";
+    return administrator((await db.collection("users").doc(user).get()).data());
   }
+  const administrator = (person) => person?.role === "admin" && person.active !== false &&
+    !["deleted", "accountDeleted", "anonymised", "profileHold", "accountOnHold", "profileSuspended",
+      "suspended", "isSuspended", "isBlocked", "onHold", "moderationHold", "profileHeld", "held"].some((key) => person[key] === true) &&
+    !["suspended", "on_hold"].includes(String(person.status || "").trim().toLowerCase());
+  const audit = (db, tx, user, action, fields) => tx.create(db.collection("service_admin_audit").doc(),
+    {actorUid: user, action, ...fields, createdAt: timestamp(clock())});
 
   async function requireRead(db, user, includeInactive) {
     const flags = await db.doc(FLAGS).get();
@@ -136,9 +142,10 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
   async function review(request) {
     const user = uid(request);
     const data = request.data;
-    if (!only(data, ["requestId", "status", "entry", "targetId"]) ||
+    if (!only(data, ["requestId", "status", "entry", "targetId", "reason"]) ||
         typeof data.requestId !== "string" || !/^[a-f0-9]{64}$/.test(data.requestId) ||
-        !["approved", "merged", "rejected"].includes(data.status) ||
+        !["approved", "merged", "rejected", "clarification"].includes(data.status) ||
+        (["rejected", "clarification"].includes(data.status) && !plain(data.reason, 300)) ||
         (data.status === "merged" ? !validId(data.targetId) : data.targetId !== undefined) ||
         (data.status === "approved" ? !data.entry : data.entry !== undefined)) {
       throw error("invalid-argument", "Invalid proposal decision.");
@@ -147,9 +154,13 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
     return db.runTransaction(async (tx) => {
       const proposal = db.collection(REQUESTS).doc(data.requestId);
       const [moderator, pending] = await tx.getAll(db.collection("users").doc(user), proposal);
-      if (moderator.get("role") !== "admin") throw error("permission-denied", "Administrator access required.");
+      if (!administrator(moderator.data())) throw error("permission-denied", "Administrator access required.");
       if (!pending.exists) throw error("not-found", "Proposal not found.");
-      if (pending.get("status") !== "pending") throw error("failed-precondition", "Proposal already reviewed.");
+      if (!["pending", "clarification"].includes(pending.get("status"))) {
+        throw error("failed-precondition", "Proposal already reviewed.");
+      }
+      const owner = pending.get("providerId");
+      const person = await tx.get(db.doc("users/" + owner));
       let entryId = null;
       const rootId = pending.get("rootId");
       if (data.status === "merged") {
@@ -175,8 +186,11 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
         }
         entryId = entry.id;
       }
-      tx.update(proposal, {status: data.status, catalogEntryId: entryId,
+      const reason = plain(data.reason, 300) ? data.reason : null;
+      tx.update(proposal, {status: data.status, catalogEntryId: entryId, moderatorNote: reason,
         reviewedAt: timestamp(clock()), reviewedBy: user});
+      audit(db, tx, user, "taxonomyProposal:" + data.status, {recordId: pending.id, entryId, reason});
+      if (notify && person.exists) await notify(tx, owner, pending.id, data.status, person.data());
       return {id: pending.id, status: data.status, catalogEntryId: entryId};
     });
   }
@@ -190,13 +204,18 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
     const db = getDb();
     return db.runTransaction(async (tx) => {
       const admin = await tx.get(db.collection("users").doc(user));
-      if (admin.get("role") !== "admin") throw error("permission-denied", "Administrator access required.");
+      if (!administrator(admin.data())) throw error("permission-denied", "Administrator access required.");
       try {
         const entry = validateEntry(data.entry);
         if (entry.rootId === "legal_support" && LEAF.has(entry.type) && !entry.policy) {
           throw Error("Invalid legal activity policy");
         }
-        await saveEntry(db, tx, entry, {expectMissing: data.createOnly});
+        if (!data.createOnly && !(await tx.get(db.collection(COLLECTION).doc(entry.id))).exists) {
+          throw error("not-found", "Catalogue entry unavailable.");
+        }
+        await saveEntry(db, tx, entry, {expectMissing: data.createOnly, adminEdit: true});
+        audit(db, tx, user, data.createOnly ? "catalogueCreate" : "catalogueUpdate",
+          {recordId: entry.id, active: entry.active, replacementId: entry.replacementId ?? null});
         return {item: entry};
       } catch (cause) {
         if (/duplicate|already exists/i.test(cause.message)) throw error("already-exists", "An entry already exists.");
@@ -205,7 +224,38 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
       }
     });
   }
-  return {browse, get, propose, review, put};
+
+  async function ownerRequests(request) {
+    const user = uid(request);
+    const {cursor, requestId, reply} = request.data || {};
+    const db = getDb();
+    const person = db.doc("users/" + user);
+    if (requestId != null) {
+      if (typeof requestId !== "string" || !/^[a-f0-9]{64}$/.test(requestId) || !plain(reply, 1000)) {
+        throw error("invalid-argument", "Invalid proposal reply.");
+      }
+      return db.runTransaction(async (tx) => {
+        const [identity, row] = await tx.getAll(person, db.collection(REQUESTS).doc(requestId));
+        if (!eligibleProvider(identity.data()) || row.get("providerId") !== user) {
+          throw error("permission-denied", "Proposal unavailable.");
+        }
+        if (row.get("status") !== "clarification") throw error("failed-precondition", "No clarification requested.");
+        tx.update(row.ref, {status: "pending", clarificationReply: reply, repliedAt: timestamp(clock())});
+        return {saved: true};
+      });
+    }
+    if (!eligibleProvider((await person.get()).data())) throw error("permission-denied", "Services account required.");
+    let query = db.collection(REQUESTS).where("providerId", "==", user).orderBy("__name__").limit(16);
+    if (cursor != null) {
+      if (typeof cursor !== "string" || !/^[a-f0-9]{64}$/.test(cursor)) throw error("invalid-argument", "Invalid proposal page.");
+      query = query.startAfter(cursor);
+    }
+    const docs = (await query.get()).docs;
+    return {items: docs.slice(0, 15).map((row) => ({id: row.id, name: row.get("name"),
+      status: row.get("status"), note: row.get("moderatorNote") ?? null,
+      catalogEntryId: row.get("catalogEntryId") ?? null})), nextCursor: docs.length > 15 ? docs[14].id : null};
+  }
+  return {browse, get, propose, review, put, ownerRequests};
 }
 
 module.exports = {createTaxonomyHandlers};

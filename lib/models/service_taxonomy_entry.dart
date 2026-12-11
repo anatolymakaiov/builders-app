@@ -37,7 +37,8 @@ class ServiceTaxonomyEntry {
         sourceUrl = data['sourceUrl'] as String?,
         lastChecked = data['lastChecked'] as String?,
         replacementId = data['replacementId'] as String?,
-        policy = data['policy'] as String?;
+        policy = data['policy'] as String?,
+        icon = data['icon'] as String?;
 
   final String id;
   final String? parentId;
@@ -56,6 +57,7 @@ class ServiceTaxonomyEntry {
   final String? lastChecked;
   final String? replacementId;
   final String? policy;
+  final String? icon;
 
   String label(String locale) {
     if (type != ServiceTaxonomyType.category &&
@@ -77,7 +79,13 @@ class ServiceTaxonomyPage {
   final String? nextCursor;
 }
 
-enum ServiceTaxonomyProposalStatus { pending, approved, merged, rejected }
+enum ServiceTaxonomyProposalStatus {
+  pending,
+  approved,
+  merged,
+  rejected,
+  clarification
+}
 
 class ServiceTaxonomyProposal {
   const ServiceTaxonomyProposal({

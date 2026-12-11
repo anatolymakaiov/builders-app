@@ -32,6 +32,8 @@ const {createDirectory} = require("./service_directory");
 const {createServiceReviews} = require("./service_reviews");
 const {createProviderStats} = require("./service_provider_stats");
 const {createServiceBilling} = require("./service_billing");
+const {createServiceAdmin} = require("./service_admin");
+const {createServiceAdminMedia} = require("./service_admin_media");
 const {stageOrigin} = require("./service_billing_environment");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
@@ -75,12 +77,24 @@ exports.removeServiceProviderMedia = onCall(providerMedia.remove);
 
 const serviceTaxonomy = createTaxonomyHandlers(() => admin.firestore(),
   (code, message) => new HttpsError(code, message),
-  (date) => admin.firestore.Timestamp.fromDate(date));
+  (date) => admin.firestore.Timestamp.fromDate(date), undefined, async (tx, owner, id, status, person) => {
+    const locale = String(person.settings?.language || person.language || "en").split(/[-_]/)[0];
+    const labels = {
+      approved: ["Service request approved", "Запрос услуги одобрен", "Запит послуги схвалено", "Zatwierdzono prośbę o usługę"],
+      merged: ["Service request matched to an existing entry", "Запрос связан с существующей услугой", "Запит пов’язано з наявною послугою", "Połączono prośbę z istniejącą usługą"],
+      rejected: ["Service request declined", "Запрос услуги отклонён", "Запит послуги відхилено", "Odrzucono prośbę o usługę"],
+      clarification: ["Clarification requested for a service", "Нужно уточнение по услуге", "Потрібне уточнення послуги", "Potrzebne jest wyjaśnienie usługi"],
+    };
+    const title = labels[status][Math.max(0, ["en", "ru", "uk", "pl"].indexOf(locale))];
+    await reviewNotification(tx, owner, "service-proposal-" + id, {type: "service_proposal_" + status,
+      category: "system", title, body: "STROYKA Services", targetType: "service_proposal", targetId: id});
+  });
 exports.browseServiceTaxonomy = onCall(serviceTaxonomy.browse);
 exports.getServiceTaxonomyEntry = onCall(serviceTaxonomy.get);
 exports.proposeServiceTaxonomyEntry = onCall(serviceTaxonomy.propose);
 exports.reviewServiceTaxonomyProposal = onCall(serviceTaxonomy.review);
 exports.putServiceTaxonomyEntry = onCall(serviceTaxonomy.put);
+exports.manageOwnServiceProposals = onCall(serviceTaxonomy.ownerRequests);
 
 const serviceDirectory = createDirectory({
   db: () => admin.firestore(),
@@ -94,6 +108,13 @@ exports.findServiceDirectoryLocalities = onCall(serviceDirectory.locality);
 exports.searchServiceDirectory = onCall(serviceDirectory.search);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
 const serviceReviewStamp = (time) => admin.firestore.Timestamp.fromMillis(time);
+const serviceAdmin = createServiceAdmin({db: () => admin.firestore(), error: serviceReviewError,
+  active: isActiveUserDocument, stamp: serviceReviewStamp});
+exports.readServiceManagement = onCall(serviceAdmin.read);
+exports.updateServiceManagement = onCall(serviceAdmin.act);
+exports.manageServiceProviderPhotos = onCall({memory: "256MiB", concurrency: 2, maxInstances: 5, timeoutSeconds: 120},
+  createServiceAdminMedia({db: () => admin.firestore(), bucket: () => admin.storage().bucket(),
+    active: isActiveUserDocument, error: serviceReviewError, stamp: serviceReviewStamp}));
 const providerStats = createProviderStats({
   db: () => admin.firestore(), directory: serviceDirectory, error: serviceReviewError,
   timestamp: serviceReviewStamp, increment: (amount) => admin.firestore.FieldValue.increment(amount),

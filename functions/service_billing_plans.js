@@ -19,9 +19,17 @@ const dateKey = (value) => new Date(value).toISOString().slice(0, 10);
 function plans(data) {
   return PLAN_IDS.map((id) => {
     const amount = data?.prices?.[id];
+    const features = data?.features?.[id];
     return {...DEFAULTS[id], ...(validAmount(amount) ?
-      {amountPence: amount, version: data.revisions?.[id] ?? data.version} : {})};
+      {amountPence: amount} : {}), ...(validFeatures(id, features) ? {features} : {}),
+    version: data?.revisions?.[id] ?? (validAmount(amount) ? data.version ?? version : version)};
   });
+}
+
+function validFeatures(id, value) {
+  return PLAN_IDS.includes(id) && value && typeof value === "object" && Object.keys(value).length === 4 &&
+    value.listing === true && ["statistics", "gallery", "sponsored"].every((key) =>
+      typeof value[key] === "boolean" && (DEFAULTS[id].features[key] || !value[key]));
 }
 
 function calendarMonth(date) {
@@ -40,5 +48,5 @@ function entitlement({contract, start, end, source}, stamp) {
     featured: features.sponsored, featuredStartsAt: from, featuredExpiresAt: until};
 }
 
-module.exports = {PATH, PLAN_IDS, DEFAULTS, plans, validAmount, DAY, ms,
+module.exports = {PATH, PLAN_IDS, DEFAULTS, plans, validAmount, validFeatures, DAY, ms,
   validDate, dateKey, calendarMonth, entitlement};

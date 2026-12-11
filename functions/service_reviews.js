@@ -1,7 +1,7 @@
 "use strict";
 
 const {COLLECTION, ID, hash, normalize} = require("./service_taxonomy");
-const {validProvider, listing} = require("./service_directory");
+const {validProvider, listing, serviceAllowed} = require("./service_directory");
 const {PRIVATE, eligibleProvider, publicProviderProjection} = require("./service_provider_profiles");
 const {reviewNotice} = require("./service_review_notices");
 const REVIEWS = "service_reviews";
@@ -44,7 +44,8 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
   const provider = (person, account) => eligibleProvider(person.data()) &&
     account.get("providerId") === person.id && account.get("publicationState") !== "suspended";
   const enabled = (doc) => doc.get("publicDirectoryEnabled") === true && doc.get("catalogueEnabled") === true;
-  const admin = (person) => active(person.data()) && person.get("role") === "admin";
+  const admin = (person) => active(person.data()) && person.get("role") === "admin" &&
+    person.get("profileHold") !== true && person.get("accountOnHold") !== true;
   const accountEmail = (value) => text(value, 3, 254)?.toLowerCase();
   const say = (tx, recipient, event, providerId, id, revision, person) =>
     notify(tx, recipient, "services-" + hash([id, event, revision, recipient].join("|")),
@@ -58,7 +59,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
     tx.set(doc.ref, {count: count + 1, expiresAt: stamp(now() + 2 * DAYS)});
   };
   const pending = (id, item, subject, revision, openedAt) => ({reviewId: id,
-    providerId: item.providerId, subject, revision, state: "open", openedAt});
+    providerId: item.providerId, subject, revision, kind: "submission", state: "open", openedAt});
 
   function authorView(doc) {
     const data = doc.data();
@@ -108,7 +109,12 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
           !listing(entitlement.data(), now()) || sameGroup(myLink, theirLink) ||
           email === ownerEmail || email === accountEmail(owner.get("email"))) denied();
       const projection = publicProviderProjection(providerId, owner.data(), account.data());
-      if (!projection?.serviceIds.includes(serviceId) || service.get("active") !== true ||
+      const sources = projection && !projection.serviceIds.includes(serviceId) ?
+        await tx.get(db.collection(COLLECTION).where("replacementId", "==", serviceId).limit(61)) : null;
+      if ((!projection?.serviceIds.includes(serviceId) && !sources?.docs.some((doc) =>
+        projection.serviceIds.includes(doc.id) && doc.get("policy") === service.get("policy"))) ||
+        !serviceAllowed({...service.data(), id: serviceId}, account.get("authorizedServices"), now()) ||
+        service.get("active") !== true ||
           ["category", "subcategory"].includes(service.get("type"))) invalid();
       if (author.exists && author.get("reviewId") !== id) denied();
       if (repeated.exists && repeated.get("reviewId") !== id) {
@@ -231,9 +237,22 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
     const uid = auth(request);
     const db = getDb();
     const cursor = request.data?.cursor;
-    if (cursor != null && !idPattern.test(cursor)) invalid();
+    const filter = request.data?.filter ?? (request.data?.published === true ? "published" : "open");
+    if (!["open", "pending", "published", "reported", "rejected", "removed"].includes(filter)) invalid();
+    const archive = filter === "rejected" || filter === "removed";
+    if (cursor != null && (typeof cursor !== "string" || !(archive ? /^[A-Za-z0-9]{20}$/ : idPattern).test(cursor))) invalid();
     if (!admin(await user(db, uid).get())) denied();
-    if (request.data?.published === true) {
+    if (archive) {
+      let query = db.collection("service_review_audit").where("action", "==", filter === "rejected" ? "reject" : "remove")
+        .orderBy("__name__").limit(16);
+      if (cursor) query = query.startAfter(cursor);
+      const docs = (await query.get()).docs;
+      return {items: docs.slice(0, 15).map((doc) => ({caseId: doc.id, archive: true,
+        revision: doc.get("revision"), subject: doc.get("subject"), reason: doc.get("reason") ?? "",
+        note: doc.get("note") ?? "", text: doc.get("moderatedText") ?? ""})),
+      nextCursor: docs.length > 15 ? docs[14].id : null};
+    }
+    if (filter === "published") {
       let query = db.collection(REVIEWS).where("visible", "==", true)
         .orderBy("__name__").limit(16);
       if (cursor) query = query.startAfter(cursor);
@@ -250,7 +269,10 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       });
       return {items, nextCursor: rows.length > 15 ? rows[14].id : null};
     }
-    let query = db.collection(CASES).where("state", "==", "open").orderBy("__name__").limit(16);
+    let query = db.collection(CASES).where("state", "==", "open");
+    if (filter === "reported") query = query.where("kind", "==", "report");
+    // Older submission cases predate the kind field. Filter them after paging.
+    query = query.orderBy("__name__").limit(16);
     if (cursor) query = query.startAfter(cursor);
     const cases = (await query.get()).docs;
     const rows = cases.slice(0, 15);
@@ -260,6 +282,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       if (!entry) return [];
       const data = item.data();
       const report = data.kind === "report";
+      if (filter === "pending" && report) return [];
       const target = report ? entry.published : data.subject === "review" ? entry.draft : entry.response;
       const version = report ? (data.subject === "review" ? target?.revision : target?.responseRevision) :
         (data.subject === "review" ? entry.revision : target?.revision);
@@ -337,16 +360,25 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       if (action === "approve" && (!customer(author) || !provider(owner, account) ||
           sameGroup(myLink, theirLink) || (isResponse && !entry.visible))) denied();
       if (action === "approve" && !isResponse) {
-        const service = await tx.get(db.collection(COLLECTION).doc(entry.draft.serviceId));
+        const serviceId = entry.draft.serviceId;
+        const service = await tx.get(db.collection(COLLECTION).doc(serviceId));
+        const ids = account.get("serviceIds") || [];
+        const sources = !ids.includes(serviceId) ? await tx.get(db.collection(COLLECTION)
+          .where("replacementId", "==", serviceId).limit(61)) : null;
         if (service.get("active") !== true ||
-            !(account.get("serviceIds") || []).includes(entry.draft.serviceId)) denied();
+            !serviceAllowed({...service.data(), id: serviceId}, account.get("authorizedServices"), now()) ||
+            (!ids.includes(serviceId) && !sources?.docs.some((doc) =>
+              ids.includes(doc.id) && doc.get("policy") === service.get("policy")))) denied();
       }
       const at = stamp(now());
       const status = {approve: "published", reject: "rejected", remove: "removed",
         clarify: "pending", dismiss: "dismissed"}[action];
       const audit = db.collection("service_review_audit").doc();
       tx.create(audit, {caseId, reviewId: rec.id, moderatorUid: uid, revision,
-        action, subject: data.subject, ...(reason ? {reason} : {}), note, createdAt: at});
+        action, subject: data.subject, ...(reason ? {reason} : {}), note, createdAt: at,
+        ...(["reject", "remove"].includes(action) ? {moderatedText: (action === "remove" ?
+          (isResponse ? entry.published?.response : entry.published?.text) :
+          (isResponse ? current?.text : entry.draft?.text)) ?? ""} : {})});
       if (isReport && action === "clarify") {
         const recipient = isResponse ? owner : author;
         if (isResponse) {

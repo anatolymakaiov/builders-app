@@ -4,6 +4,129 @@ import '../l10n/mobile_strings.dart';
 import '../models/service_taxonomy_entry.dart';
 import '../services/service_taxonomy_repository.dart';
 
+Future<void> showProviderServiceRequests(
+        BuildContext context, ServiceTaxonomyRepository catalogue) =>
+    showDialog<void>(context: context, builder: (_) => _OwnRequests(catalogue));
+
+class _OwnRequests extends StatefulWidget {
+  const _OwnRequests(this.catalogue);
+  final ServiceTaxonomyRepository catalogue;
+
+  @override
+  State<_OwnRequests> createState() => _OwnRequestsState();
+}
+
+class _OwnRequestsState extends State<_OwnRequests> {
+  List<Map<String, dynamic>> _items = [];
+  String? _cursor;
+  bool _busy = false, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool more = false, String? id, String? reply}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      if (id != null) await widget.catalogue.ownProposals(id: id, reply: reply);
+      final page =
+          await widget.catalogue.ownProposals(cursor: more ? _cursor : null);
+      if (!mounted) return;
+      setState(() {
+        _items = [
+          if (more) ..._items,
+          for (final item in page['items'] as List)
+            Map<String, dynamic>.from(item as Map)
+        ];
+        _cursor = page['nextCursor'] as String?;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reply(String id) async {
+    final s = mobileStrings(context);
+    final controller = TextEditingController();
+    final reply = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: Text(s.serviceAdminClarification),
+              content: TextField(
+                  controller: controller,
+                  maxLength: 1000,
+                  maxLines: 3,
+                  decoration: InputDecoration(labelText: s.serviceAdminReply)),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(s.cancel)),
+                FilledButton(
+                    onPressed: () {
+                      final value = controller.text.trim();
+                      if (value.isNotEmpty) Navigator.pop(context, value);
+                    },
+                    child: Text(s.save))
+              ],
+            ));
+    if (mounted && reply != null) await _load(id: id, reply: reply);
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = mobileStrings(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(s.serviceAdminRequests),
+      content: SizedBox(
+          width: 480,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_failed) TextButton(onPressed: _load, child: Text(s.retry)),
+            if (!_busy && !_failed && _items.isEmpty) Text(s.servicesNoMatches),
+            for (final row in _items)
+              ListTile(
+                title: Text(row['name'] as String? ?? ''),
+                subtitle: Text([
+                  switch (row['status']) {
+                    'approved' => s.serviceAdminApproved,
+                    'merged' => s.serviceAdminMerged,
+                    'rejected' => s.serviceReviewReject,
+                    'clarification' => s.serviceAdminClarification,
+                    _ => s.serviceAdminPending,
+                  },
+                  if (row['note'] case final String note) note
+                ].join('\n')),
+                onTap: !_busy && row['status'] == 'clarification'
+                    ? () => _reply(row['id'] as String)
+                    : null,
+                trailing: row['status'] == 'clarification'
+                    ? const Icon(Icons.reply)
+                    : null,
+              ),
+            if (_cursor != null && !_busy)
+              TextButton(
+                  onPressed: () => _load(more: true),
+                  child: Text(s.servicesMore)),
+          ])),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: Text(s.close))
+      ],
+    );
+  }
+}
+
 Future<void> requestProviderService(
     BuildContext context, ServiceTaxonomyRepository catalogue) async {
   final proposal = await showDialog<ServiceTaxonomyProposal>(
@@ -18,6 +141,8 @@ Future<void> requestProviderService(
       ServiceTaxonomyProposalStatus.approved => s.serviceCatalogueApproved,
       ServiceTaxonomyProposalStatus.merged => s.serviceCatalogueMerged,
       ServiceTaxonomyProposalStatus.rejected => s.serviceCatalogueRejected,
+      ServiceTaxonomyProposalStatus.clarification =>
+        s.serviceAdminClarification,
     };
   } catch (_) {
     text = s.servicesCouldNotSave;

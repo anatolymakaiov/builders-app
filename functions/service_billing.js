@@ -4,7 +4,7 @@ const {randomUUID} = require("node:crypto");
 const {hash, plain} = require("./service_taxonomy");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
 const {billState, TERMINATED, MANDATE_ENDED} = require("./service_billing_state");
-const {PATH, plans, validAmount, DAY, ms, validDate, dateKey, entitlement} =
+const {PATH, plans, validAmount, validFeatures, DAY, ms, validDate, dateKey, entitlement} =
   require("./service_billing_plans");
 
 const BILL = "service_provider_billing";
@@ -449,20 +449,24 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
   async function changeAdmin(request) {
     const adminUid = auth(request);
     const db = getDb();
-    const {type, providerId, planId, amountPence, startsAt, endsAt, reason} = request.data || {};
-    if (!["price", "grant", "revoke", "suspend", "restore"].includes(type) ||
-        !plain(reason, 300) || (!valId(providerId) && type !== "price")) invalid();
+    const {type, providerId, planId, amountPence, features, startsAt, endsAt, reason} = request.data || {};
+    const catalogueChange = ["price", "features"].includes(type);
+    if (!["price", "features", "grant", "revoke", "suspend", "restore"].includes(type) ||
+        !plain(reason, 300) || (!valId(providerId) && !catalogueChange)) invalid();
     const audit = db.collection("service_billing_audit").doc();
-    if (type === "price") {
-      if (!plans().some((plan) => plan.id === planId) || !validAmount(amountPence)) invalid();
+    if (catalogueChange) {
+      if (!plans().some((plan) => plan.id === planId) ||
+          (type === "price" ? !validAmount(amountPence) : !validFeatures(planId, features))) invalid();
       return db.runTransaction(async (tx) => {
         const [actor, catalog] = await tx.getAll(person(db, adminUid), db.doc(PATH));
         if (!admin(actor)) denied();
         const version = (catalog.get("version") ?? 1) + 1;
-        const previous = plans(catalog.data()).find((p) => p.id === planId).amountPence;
-        tx.set(catalog.ref, {version, prices: {...catalog.get("prices"), [planId]: amountPence},
-          revisions: {...catalog.get("revisions"), [planId]: version}});
-        tx.create(audit, {type, planId, previous, amountPence, reason, adminUid, at: stamp(now())});
+        const previous = plans(catalog.data()).find((p) => p.id === planId);
+        tx.set(catalog.ref, {version, ...(type === "price" ? {prices: {...catalog.get("prices"), [planId]: amountPence}} :
+          {features: {...catalog.get("features"), [planId]: features}}),
+        revisions: {...catalog.get("revisions"), [planId]: version}}, {merge: true});
+        tx.create(audit, {type, planId, reason, adminUid, at: stamp(now()),
+          ...(type === "price" ? {previous: previous.amountPence, amountPence} : {previous: previous.features, features})});
         return {version};
       });
     }

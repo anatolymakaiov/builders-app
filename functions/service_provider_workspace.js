@@ -2,7 +2,7 @@
 
 const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
   require("./service_provider_profiles");
-const {COLLECTION, ID, httpsSource} = require("./service_taxonomy");
+const {COLLECTION, ID, httpsSource, normalize} = require("./service_taxonomy");
 const FLAG = "feature_flags/stroyka_services";
 const LIMITS = {displayName: 100, bio: 1200, townCity: 80, address: 220, postcode: 12,
   telephone: 35, businessEmail: 160, website: 250, spokenLanguages: 160,
@@ -57,8 +57,10 @@ function sanitizeFields(input, invalid) {
 function snapshot(data, identity, owner) {
   return {...Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key))),
     step: data.step ?? 0, revision: data.revision ?? 0, completed: data.onboardingComplete === true,
-    publicationState: data.publicationState, selections: data.selections || [],
-    preview: publicProviderProjection(owner, identity, {...data, publicationState: "published"})};
+    publicationState: data.listingSuspended === true ? "suspended" : data.publicationState,
+    selections: data.selections || [],
+    preview: publicProviderProjection(owner, identity,
+      {...data, listingSuspended: false, publicationState: "published"})};
 }
 
 function createProviderWorkspace(getDb, error, serverTime) {
@@ -97,7 +99,7 @@ function createProviderWorkspace(getDb, error, serverTime) {
       }
       tx.create(identity, {uid: owner, role: ROLE, active: true, createdAt: serverTime()});
       tx.create(account, {providerId: owner, providerType: "individual_specialist",
-        publicationState: "draft", displayName: "", bio: "", serviceIds: [],
+        publicationState: "draft", displayName: "", searchName: "", bio: "", serviceIds: [],
         selections: [], step: 0, revision: 0, updatedAt: serverTime()});
       if (draft.exists) tx.delete(pending);
       return {created: true};
@@ -138,6 +140,7 @@ function createProviderWorkspace(getDb, error, serverTime) {
       }
       const next = {...before, ...patch, revision: input.revision + 1,
         ...(input.step != null ? {step: input.step} : {})};
+      next.searchName = normalize(next.displayName || "");
       if (requested != null) {
         const ids = [...new Set(requested)];
         const saved = new Map((before.selections || []).map((selection) => [selection.id, selection]));
@@ -171,7 +174,8 @@ function createProviderWorkspace(getDb, error, serverTime) {
       if (input.action === "hide") next.publicationState = "draft";
       if (input.action === "request_review" && next.publicationState !== "published") next.publicationState = "pending";
       if (input.action !== "hide" && before.publicationState === "published" &&
-          (Object.keys(patch).some((key) => key !== "location" && patch[key] !== before[key]) ||
+          (Object.keys(patch).some((key) => key === "location" ?
+            patch.location.townCity !== before.location?.townCity : patch[key] !== before[key]) ||
             (requested != null && JSON.stringify(next.serviceIds) !== JSON.stringify(before.serviceIds)))) {
         next.publicationState = "pending";
       }

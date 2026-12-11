@@ -6,6 +6,8 @@ import '../l10n/generated/app_localizations.dart';
 import '../l10n/mobile_strings.dart';
 import '../services/service_directory_repository.dart';
 import '../services/service_review_repository.dart';
+import 'service_provider_proposal.dart';
+import '../services/service_taxonomy_repository.dart';
 
 String _value(Map? item, String key) => item?[key]?.toString() ?? '';
 String _status(AppLocalizations s, Map row) {
@@ -459,18 +461,28 @@ class ServiceProviderReviewsPanel extends StatelessWidget {
 }
 
 class ServiceReviewModerationPanel extends StatelessWidget {
-  const ServiceReviewModerationPanel({super.key, this.repository});
+  const ServiceReviewModerationPanel(
+      {super.key, this.repository, this.initialFilter = 'pending'});
   final ServiceReviewRepository? repository;
+  final String initialFilter;
   @override
-  Widget build(BuildContext context) => ListView(
-      padding: const EdgeInsets.all(16),
-      children: [_ReviewFeed(repository: repository, moderating: true)]);
+  Widget build(BuildContext context) =>
+      ListView(padding: const EdgeInsets.all(16), children: [
+        _ReviewFeed(
+            repository: repository,
+            moderating: true,
+            initialFilter: initialFilter)
+      ]);
 }
 
 class _ReviewFeed extends StatefulWidget {
-  const _ReviewFeed({required this.repository, required this.moderating});
+  const _ReviewFeed(
+      {required this.repository,
+      required this.moderating,
+      this.initialFilter = 'pending'});
   final ServiceReviewRepository? repository;
   final bool moderating;
+  final String initialFilter;
   @override
   State<_ReviewFeed> createState() => _FeedState();
 }
@@ -480,7 +492,7 @@ class _FeedState extends State<_ReviewFeed> {
   final _rows = <Map<String, dynamic>>[];
   String? _cursor;
   bool _busy = false, _error = false, _writing = false;
-  bool _published = false;
+  late String _filter = widget.initialFilter;
   Object? _rating, _count;
 
   @override
@@ -498,7 +510,8 @@ class _FeedState extends State<_ReviewFeed> {
     try {
       final cursor = append ? _cursor : null;
       final page = widget.moderating
-          ? await _repo.queue(cursor, published: _published)
+          ? await _repo.queue(cursor,
+              published: _filter == 'published', filter: _filter)
           : await _repo.owned(cursor);
       if (!mounted) return;
       setState(() {
@@ -575,15 +588,24 @@ class _FeedState extends State<_ReviewFeed> {
                 icon: const Icon(Icons.refresh)),
           ]),
           if (widget.moderating)
-            SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(s.servicesPublished),
-                value: _published,
+            DropdownButton<String>(
+                isExpanded: true,
+                value: _filter,
+                items: [
+                  for (final (value, label) in [
+                    ('pending', s.serviceAdminPending),
+                    ('published', s.servicesPublished),
+                    ('reported', s.serviceAdminReports),
+                    ('rejected', s.serviceCatalogueRejected),
+                    ('removed', s.serviceReviewRemoved),
+                  ])
+                    DropdownMenuItem(value: value, child: Text(label)),
+                ],
                 onChanged: _busy || _writing
                     ? null
                     : (value) {
                         setState(() {
-                          _published = value;
+                          _filter = value ?? _filter;
                           _rows.clear();
                           _cursor = null;
                         });
@@ -594,7 +616,7 @@ class _FeedState extends State<_ReviewFeed> {
           if (!widget.moderating && !_busy && !_error)
             _Rating(rating: _rating, count: _count),
           if (widget.moderating && _rows.isEmpty && !_busy && !_error)
-            Text(_published
+            Text(_filter == 'published'
                 ? s.servicesReviewsEmpty
                 : s.serviceReviewEmptyQueue),
           for (final row in _rows)
@@ -622,32 +644,34 @@ class _FeedState extends State<_ReviewFeed> {
                             Text(reason),
                           if (_value(row, 'note').isNotEmpty)
                             Text(_value(row, 'note')),
-                          Wrap(spacing: 8, runSpacing: 8, children: [
-                            for (final entry in (row['proactive'] == true
-                                    ? {'remove': s.serviceReviewRemoved}
-                                    : row['report'] == true
-                                        ? {
-                                            if (row['stale'] != true)
-                                              'remove': s.serviceReviewRemoved,
-                                            if (row['stale'] != true)
+                          if (row['archive'] != true)
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final entry in (row['proactive'] == true
+                                      ? {'remove': s.serviceReviewRemoved}
+                                      : row['report'] == true
+                                          ? {
+                                              if (row['stale'] != true)
+                                                'remove':
+                                                    s.serviceReviewRemoved,
+                                              if (row['stale'] != true)
+                                                'clarify': s
+                                                    .serviceReviewClarifyAction,
+                                              'dismiss': s.serviceReviewDismiss
+                                            }
+                                          : {
+                                              'approve': s.serviceReviewPublish,
+                                              'reject': s.serviceReviewReject,
                                               'clarify':
-                                                  s.serviceReviewClarifyAction,
-                                            'dismiss': s.serviceReviewDismiss
-                                          }
-                                        : {
-                                            'approve': s.serviceReviewPublish,
-                                            'reject': s.serviceReviewReject,
-                                            'clarify':
-                                                s.serviceReviewClarifyAction
-                                          })
-                                .entries)
-                              OutlinedButton(
-                                  onPressed: _writing || _busy
-                                      ? null
-                                      : () =>
-                                          _write(row, entry.key, entry.value),
-                                  child: Text(entry.value)),
-                          ]),
+                                                  s.serviceReviewClarifyAction
+                                            })
+                                  .entries)
+                                OutlinedButton(
+                                    onPressed: _writing || _busy
+                                        ? null
+                                        : () =>
+                                            _write(row, entry.key, entry.value),
+                                    child: Text(entry.value)),
+                            ]),
                         ],
                       )))
             else ...[
@@ -842,9 +866,10 @@ Future<void> showServiceReviewNotice(BuildContext context, String id,
 
 class ServiceReviewInboxButton extends StatelessWidget {
   const ServiceReviewInboxButton(
-      {super.key, required this.uid, this.notifications});
+      {super.key, required this.uid, this.notifications, this.catalogue});
   final String uid;
   final FirebaseFirestore? notifications;
+  final ServiceTaxonomyRepository? catalogue;
 
   @override
   Widget build(BuildContext context) {
@@ -857,7 +882,8 @@ class ServiceReviewInboxButton extends StatelessWidget {
               .collection('users')
               .doc(uid)
               .collection('notifications')
-              .where('targetType', isEqualTo: 'service_review')
+              .where('targetType',
+                  whereIn: ['service_review', 'service_proposal'])
               .orderBy('createdAt', descending: true)
               .limit(30);
           final future = query.get();
@@ -901,8 +927,18 @@ class ServiceReviewInboxButton extends StatelessWidget {
                                             }
                                           }
                                           if (!context.mounted) return;
-                                          await showServiceReviewNotice(context,
-                                              _value(item.data(), 'targetId'));
+                                          if (item.data()['targetType'] ==
+                                              'service_proposal') {
+                                            await showProviderServiceRequests(
+                                                context,
+                                                catalogue ??
+                                                    ServiceTaxonomyRepository());
+                                          } else {
+                                            await showServiceReviewNotice(
+                                                context,
+                                                _value(
+                                                    item.data(), 'targetId'));
+                                          }
                                         },
                                       ),
                                   ]);

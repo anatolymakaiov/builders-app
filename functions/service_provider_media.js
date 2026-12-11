@@ -3,6 +3,7 @@
 const {randomBytes} = require("node:crypto");
 const jpeg = require("jpeg-js");
 const {PRIVATE, eligibleProvider} = require("./service_provider_profiles");
+const {removeRenditions, publicPath} = require("./service_admin_media");
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_GALLERY = 80;
@@ -70,7 +71,7 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
     await object.save(bytes, {resumable: false, metadata: {
       contentType: "image/jpeg", cacheControl: "private, no-store",
     }});
-    let old = [];
+    let old = {sources: [], renditions: []};
     try {
       old = await db.runTransaction(async (tx) => {
         const [identity, profile, flag, existing] = await Promise.all([
@@ -87,26 +88,34 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
           throw error("resource-exhausted", "Gallery safety limit reached.");
         }
         const replaced = kind === "gallery" ? [] : existing.docs;
+        const sources = replaced.map((doc) => doc.id);
+        const renditions = await removeRenditions(tx, db.collection("service_provider_public_media").doc(uid), sources);
         for (const doc of replaced) tx.delete(doc.ref);
         tx.create(items.doc(id), {kind, createdAt: serverTime()});
         // Serialize uploads and edits even when the query result was empty.
         tx.update(account, {mediaUpdatedAt: serverTime()});
-        return replaced.map((doc) => doc.id);
+        return {sources, renditions};
       });
     } catch (failure) {
       await object.delete({ignoreNotFound: true}).catch(() => {});
       throw failure;
     }
-    await Promise.all(old.map((oldId) =>
-      bucket.file(storagePath(uid, oldId)).delete({ignoreNotFound: true}).catch(() => {})));
+    await Promise.all([...old.sources.map((oldId) => storagePath(uid, oldId)),
+      ...old.renditions.map((id) => publicPath(uid, id))].map((path) =>
+      bucket.file(path).delete({ignoreNotFound: true}).catch(() => {})));
     return {id, kind};
   }
   async function remove(request) {
-    const {uid, items} = await owner(request);
+    const {uid, db, items} = await owner(request);
     const id = request.data?.id;
     if (typeof id !== "string" || !mediaId.test(id)) throw error("invalid-argument", "Invalid image.");
-    await items.doc(id).delete();
-    await getBucket().file(storagePath(uid, id)).delete({ignoreNotFound: true});
+    const old = await db.runTransaction(async (tx) => {
+      const renditions = await removeRenditions(tx, db.collection("service_provider_public_media").doc(uid), [id]);
+      tx.delete(items.doc(id));
+      return renditions;
+    });
+    await Promise.all([storagePath(uid, id), ...old.map((key) => publicPath(uid, key))].map((path) =>
+      getBucket().file(path).delete({ignoreNotFound: true})));
     return {removed: true};
   }
   return {list, read, add, remove};

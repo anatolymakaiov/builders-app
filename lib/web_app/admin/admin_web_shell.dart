@@ -8,7 +8,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../../models/job.dart';
 import '../../l10n/mobile_strings.dart';
-import '../../widgets/service_review_views.dart';
 import '../../services/moderation_hold_service.dart';
 import '../pages/jobs/web_job_details_panel.dart';
 import '../pages/jobs/web_worker_vacancy_card.dart';
@@ -26,7 +25,7 @@ import 'admin_directory_page.dart';
 import 'admin_operations_page.dart';
 import 'admin_overview_service.dart';
 import 'admin_search_service.dart';
-import 'service_billing_admin_panel.dart';
+import 'service_management_page.dart';
 
 enum AdminWorkspace {
   overview,
@@ -34,8 +33,7 @@ enum AdminWorkspace {
   employers,
   operations,
   requests,
-  serviceReviews,
-  serviceBilling,
+  services,
   search,
   view
 }
@@ -183,14 +181,9 @@ class _AdminWebShellState extends State<AdminWebShell> {
       (AdminWorkspace.operations, Icons.account_tree_outlined, 'Operations'),
       (AdminWorkspace.requests, Icons.inbox_outlined, 'Requests'),
       (
-        AdminWorkspace.serviceReviews,
-        Icons.rate_review_outlined,
-        mobileStrings(context).serviceReviewModeration
-      ),
-      (
-        AdminWorkspace.serviceBilling,
-        Icons.receipt_long_outlined,
-        mobileStrings(context).serviceBillingAdmin
+        AdminWorkspace.services,
+        Icons.home_repair_service_outlined,
+        mobileStrings(context).serviceAdminManagement
       ),
       (AdminWorkspace.search, Icons.search, 'Search'),
       (AdminWorkspace.view, Icons.visibility_outlined, 'Diagnostics'),
@@ -273,10 +266,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
     final heading = switch (section) {
       AdminWorkspace.overview => 'Overview',
       AdminWorkspace.requests => 'Requests',
-      AdminWorkspace.serviceReviews =>
-        mobileStrings(context).serviceReviewModeration,
-      AdminWorkspace.serviceBilling =>
-        mobileStrings(context).serviceBillingAdmin,
+      AdminWorkspace.services => mobileStrings(context).serviceAdminManagement,
       AdminWorkspace.workers => 'Workers',
       AdminWorkspace.employers => 'Employers',
       AdminWorkspace.operations => 'Operations',
@@ -311,8 +301,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
           child: switch (section) {
         AdminWorkspace.overview => _overview(),
         AdminWorkspace.requests => _requests(),
-        AdminWorkspace.serviceReviews => const ServiceReviewModerationPanel(),
-        AdminWorkspace.serviceBilling => const ServiceBillingAdminPanel(),
+        AdminWorkspace.services => const ServiceManagementPage(),
         AdminWorkspace.workers => AdminDirectoryPage(
             key: const ValueKey('admin-workers-directory'),
             role: 'worker',

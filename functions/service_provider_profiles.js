@@ -49,6 +49,7 @@ function publicArea(value) {
 function publicProviderProjection(providerId, identity, account) {
   if (!eligibleProvider(identity) || !account ||
       account.providerId !== providerId || account.publicationState !== "published" ||
+      account.listingSuspended === true ||
       !TYPES.has(account.providerType)) return null;
   const displayName = text(account.displayName, 100);
   if (!displayName) return null;

@@ -19,6 +19,8 @@ const tidy = (value, limit) => typeof value === "string" ? value.trim().slice(0,
 const languages = (value) => [...new Set(normalize(tidy(value, 160)).split(" ").filter(Boolean))];
 const taxonomyLeaf = (entry) => entry?.active === true &&
   entry.type !== "category" && entry.type !== "subcategory";
+const serviceAllowed = (entry, approvals, now) => entry?.policy !== "authorisation_required" ||
+  (Number.isSafeInteger(approvals?.[entry.id]) && approvals[entry.id] > now);
 const directoryEnabled = (flag) => flag.get("publicDirectoryEnabled") === true &&
   flag.get("catalogueEnabled") === true;
 
@@ -70,13 +72,19 @@ function publicMedia(value, entitlement, now) {
   return {logo, cover, gallery};
 }
 
-function matchedServices(projection, services, filters, termIds) {
-  return projection.serviceIds.map((id) => services.get(id)).filter((item) =>
-    taxonomyLeaf(item) && (!filters.serviceId || item.id === filters.serviceId) &&
+function matchedServices(projection, services, filters, termIds, approvals, now) {
+  const matches = projection.serviceIds.map((id) => {
+    const entry = services.get(id);
+    if (taxonomyLeaf(entry)) return serviceAllowed(entry, approvals, now) ? entry : null;
+    const replacement = services.get(entry?.replacementId);
+    return taxonomyLeaf(replacement) && replacement.policy === entry?.policy &&
+      serviceAllowed(replacement, approvals, now) ? replacement : null;
+  }).filter((item) => item && (!filters.serviceId || item.id === filters.serviceId) &&
     (!filters.categoryId || item.rootId === filters.categoryId) &&
     (!filters.subcategoryId || item.parentId === filters.subcategoryId) &&
     (!filters.query || termIds.has(item.id) || termIds.has(item.rootId) ||
       termIds.has(item.parentId) || namePrefixes(projection.displayName).includes(filters.query)));
+  return [...new Map(matches.map((entry) => [entry.id, entry])).values()];
 }
 
 function sortKey(row) {
@@ -129,9 +137,12 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     }
   }
   async function loadTaxonomy(db, ids) {
-    const docs = await getDocs(db, [...new Set(ids)].filter(validId)
-      .map((id) => db.collection(COLLECTION).doc(id)),
-    ["active", "type", "name", "officialCode", "rootId", "parentId"]);
+    const fields = ["active", "type", "name", "officialCode", "rootId", "parentId", "policy", "replacementId"];
+    const collection = db.collection(COLLECTION);
+    const docs = await getDocs(db, [...new Set(ids)].filter(validId).map((id) => collection.doc(id)), fields);
+    const known = new Set(docs.map((doc) => doc.id));
+    const extra = [...new Set(docs.map((doc) => doc.get("replacementId")))].filter((id) => validId(id) && !known.has(id));
+    docs.push(...await getDocs(db, extra.map((id) => collection.doc(id)), fields));
     return new Map(docs.filter((doc) => doc.exists)
       .map((doc) => [doc.id, {...doc.data(), id: doc.id}]));
   }
@@ -176,7 +187,8 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
           !isDeepStrictEqual(live.serviceIds, projection.serviceIds)) return;
       const keys = new Set(["all", ...namePrefixes(live.displayName).map((term) => "name:" + term)]);
       for (const entry of services.values()) {
-        if (!taxonomyLeaf(entry)) continue;
+        // Preserve source keys during a taxonomy merge so existing selections remain searchable.
+        if (!taxonomyLeaf(entry) && !entry.replacementId) continue;
         keys.add("service:" + entry.id);
         if (validId(entry.rootId)) keys.add("service:" + entry.rootId);
         if (validId(entry.parentId)) keys.add("service:" + entry.parentId);
@@ -209,7 +221,8 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
         ? summary.publishedCount : 0;
       const rating = count && typeof summary.publishedRating === "number" &&
         summary.publishedRating >= 1 && summary.publishedRating <= 5 ? summary.publishedRating : null;
-      rows.push({profile, grant, rating, count, media: publicMedia(docs[4].data(), rights, now)});
+      rows.push({profile, grant: {...grant, featured: grant.featured && docs[1].get("sponsoredSuspended") !== true},
+        approvals: docs[1].get("authorizedServices"), rating, count, media: publicMedia(docs[4].data(), rights, now)});
     }
     return rows;
   }
@@ -249,8 +262,22 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       .limit(31).select().get()).docs : [];
     if (terms.length > 30) throw error("resource-exhausted", "Refine the service search.");
     const termIds = new Set(terms.map((doc) => doc.id));
+    const wanted = [...new Set([scope, ...termIds].filter(Boolean))];
+    const previous = [];
+    for (let i = 0; i < wanted.length; i += 30) {
+      previous.push(...(await db.collection(COLLECTION).where("replacementId", "in", wanted.slice(i, i + 30))
+        .limit(61).select().get()).docs);
+    }
+    if (previous.length > 60) throw error("resource-exhausted", "Refine the service search.");
     const keys = scope ? ["service:" + scope] : query
       ? ["name:" + query, ...terms.map((doc) => "service:" + doc.id)] : ["all"];
+    keys.push(...previous.map((doc) => "service:" + doc.id));
+    if (subcategoryId && !serviceId) {
+      const children = (await db.collection(COLLECTION).where("parentId", "==", subcategoryId)
+        .where("active", "==", true).limit(201).select().get()).docs;
+      if (children.length > 200) throw error("resource-exhausted", "Choose a specific service.");
+      keys.push(...children.map((doc) => "service:" + doc.id));
+    }
     const cells = mode === "online" ? ["online"] : cover(origin, radius);
     const lookup = cells.flatMap((area) => keys.map((key) => area + "|" + key));
     const now = clock();
@@ -276,15 +303,15 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       }
     }
     const rows = await details(db, [...within.keys()], now);
-    const catalogue = await loadTaxonomy(db, serviceId ? [serviceId] :
+    const catalogue = await loadTaxonomy(db, serviceId ? [serviceId, ...previous.map((row) => row.id)] :
       rows.flatMap(({profile}) => profile.serviceIds));
     const results = [];
-    for (const {profile, grant, rating, count, media} of rows) {
+    for (const {profile, grant, rating, count, media, approvals} of rows) {
       if (mode === "online" ? !profile.online : !profile.inPerson ||
           candidates.get(profile.providerId)?.town !== profile.location?.townCity) continue;
       if (language && !language.split(" ").every((word) =>
         languages(profile.spokenLanguages).includes(word))) continue;
-      const matched = matchedServices(profile, catalogue, filters, termIds);
+      const matched = matchedServices(profile, catalogue, filters, termIds, approvals, now);
       if (!matched.length) continue;
       results.push({providerId: profile.providerId, displayName: profile.displayName,
         townCity: profile.location?.townCity ?? "", distanceMiles: within.get(profile.providerId),
@@ -321,33 +348,37 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const {db} = await viewer(request);
     const {providerId, cursor} = request.data || {};
     if (!validProvider(providerId)) invalid();
-    if (!(await details(db, [providerId], clock())).length) {
+    if (!await visibleProfile(db, providerId, clock())) {
       throw error("not-found", "Profile unavailable.");
     }
     return reviewPage(db, providerId, cursor);
+  }
+  async function visibleProfile(db, id, now) {
+    const [row] = await details(db, [id], now);
+    if (!row) return null;
+    const catalogue = await loadTaxonomy(db, row.profile.serviceIds);
+    const services = matchedServices(row.profile, catalogue, {}, new Set(), row.approvals, now).map(brief);
+    return services.length ? {...row, services} : null;
   }
   async function profile(request, onView) {
     const {db, uid} = await viewer(request);
     const id = request.data?.providerId;
     if (!validProvider(id)) invalid();
-    const [row] = await details(db, [id], clock());
+    const row = await visibleProfile(db, id, clock());
     if (!row) throw error("not-found", "Profile unavailable.");
-    const catalogue = await loadTaxonomy(db, row.profile.serviceIds);
-    const services = row.profile.serviceIds.map((key) => catalogue.get(key)).filter(taxonomyLeaf).map(brief);
-    if (!services.length) throw error("not-found", "Profile unavailable.");
     const reviews = await reviewPage(db, id);
     if (onView) await onView(db, uid, id, "view").catch(() => {});
     const {displayName, bio, location, spokenLanguages, online, inPerson, contacts} = row.profile;
     return {providerId: id, displayName, bio, townCity: location?.townCity ?? "",
       spokenLanguages: spokenLanguages ?? "", online: online === true, inPerson: inPerson === true,
-      contacts: contacts ?? {}, services, rating: row.rating, reviewCount: row.count,
+      contacts: contacts ?? {}, services: row.services, rating: row.rating, reviewCount: row.count,
       media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};
   }
   async function image(request) {
     const {db} = await viewer(request);
     const {providerId, id} = request.data || {};
     if (!validProvider(providerId) || typeof id !== "string" || !MEDIA_ID.test(id)) invalid();
-    const [row] = await details(db, [providerId], clock());
+    const row = await visibleProfile(db, providerId, clock());
     if (!row || ![row.media.logo, row.media.cover, ...row.media.gallery].includes(id)) {
       throw error("not-found", "Image unavailable.");
     }
@@ -368,7 +399,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const {providerId, reason, note} = request.data || {};
     if (!validProvider(providerId) || !REASONS.has(reason) ||
         (note != null && (typeof note !== "string" || note.length > 600))) invalid();
-    if (!(await details(db, [providerId], clock())).length) throw error("not-found", "Profile unavailable.");
+    if (!await visibleProfile(db, providerId, clock())) throw error("not-found", "Profile unavailable.");
     const day = new Date(clock()).toISOString().slice(0, 10);
     const limit = db.collection("service_provider_report_limits").doc(hash(uid));
     const ref = db.collection("service_provider_reports").doc(hash([uid, providerId, reason, day].join("|")));
@@ -386,4 +417,4 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
   return {availability, viewer, locality, sync, search, profile, listReviews, image, report};
 }
 
-module.exports = {createDirectory, listing, namePrefixes, order, sortKey, validProvider};
+module.exports = {createDirectory, listing, namePrefixes, order, sortKey, validProvider, serviceAllowed};

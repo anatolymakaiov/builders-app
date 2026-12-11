@@ -620,7 +620,8 @@ service cloud.firestore {
           && request.resource.data.get("type", "") != "vacancy_invitation"
           && request.resource.data.get("targetType", "") != "vacancy_invitation"
           && request.resource.data.get("targetType", "") != "service_review"
-          && !request.resource.data.get("type", "").matches("service_review_.*");
+          && request.resource.data.get("targetType", "") != "service_proposal"
+          && !request.resource.data.get("type", "").matches("service_(review|proposal)_.*");
         allow read, update, delete: if isAdmin() || isSelf(userId);
       }
 
@@ -753,7 +754,9 @@ service cloud.firestore {
         && isActiveProfile(providerId)
         && get(userPath(providerId)).data.get("role", "") == "service_provider"
         && get(/databases/$(database)/documents/service_provider_accounts/$(providerId))
-          .data.get("publicationState", "") == "published";
+          .data.get("publicationState", "") == "published"
+        && get(/databases/$(database)/documents/service_provider_accounts/$(providerId))
+          .data.get("listingSuspended", false) != true;
       allow list, create, update, delete: if false;
     }
 
@@ -782,6 +785,7 @@ service cloud.firestore {
         && request.query.limit != null && request.query.limit <= 30;
       allow write: if false;
     }
+    match /service_admin_audit/{id} { allow read, write: if false; }
 
     match /service_provider_review_summaries/{providerId} {
       allow read, write: if false;

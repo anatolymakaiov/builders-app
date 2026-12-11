@@ -140,6 +140,11 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
                   onPressed: () =>
                       requestProviderService(context, widget.catalogue),
                   child: Text(s.servicesMissing)),
+            if (!_selected)
+              TextButton(
+                  onPressed: () =>
+                      showProviderServiceRequests(context, widget.catalogue),
+                  child: Text(s.serviceAdminRequests)),
           ]),
       const SizedBox(height: 12),
       if (_selected)
@@ -193,6 +198,16 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
               item.type == ServiceTaxonomyType.subcategory)
             ListTile(
               key: ValueKey('catalogue-${item.id}'),
+              leading: Icon(switch (item.icon) {
+                'accounting' => Icons.calculate_outlined,
+                'legal' => Icons.gavel_outlined,
+                'training' => Icons.school_outlined,
+                'construction' => Icons.construction_outlined,
+                'business' => Icons.business_center_outlined,
+                'safety' => Icons.health_and_safety_outlined,
+                'folder' => Icons.folder_outlined,
+                _ => Icons.category_outlined,
+              }),
               title: Text(item.label(locale)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(widget.basket.count(item.id).toString()),

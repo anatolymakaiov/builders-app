@@ -9,6 +9,255 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceAdminManagement => 'Управление услугами';
+
+  @override
+  String get serviceAdminOverview => 'Обзор услуг';
+
+  @override
+  String get serviceAdminProviders => 'Поставщики услуг';
+
+  @override
+  String get serviceAdminCategories => 'Категории';
+
+  @override
+  String get serviceAdminCatalogue => 'Каталог услуг';
+
+  @override
+  String get serviceAdminRequests => 'Запросы услуг';
+
+  @override
+  String get serviceAdminReviews => 'Отзывы и модерация';
+
+  @override
+  String get serviceAdminPlans => 'Тарифы подписки';
+
+  @override
+  String get serviceAdminPlanFeatures => 'Возможности для новых подписок';
+
+  @override
+  String get serviceAdminSubscriptions => 'Подписки';
+
+  @override
+  String get serviceAdminFeatured => 'Продвигаемые профили';
+
+  @override
+  String get serviceAdminReports => 'Жалобы и обращения';
+
+  @override
+  String get serviceAdminProviderCount => 'Зарегистрированные поставщики';
+
+  @override
+  String get serviceAdminPublishedCount => 'Опубликованные профили';
+
+  @override
+  String get serviceAdminSubscriptionCount => 'Активные тестовые подписки';
+
+  @override
+  String get serviceAdminSuspendedCount => 'Приостановленные профили';
+
+  @override
+  String get serviceAdminRequestCount => 'Открытые запросы услуг';
+
+  @override
+  String get serviceAdminReviewCount => 'Отзывы на модерации';
+
+  @override
+  String get serviceAdminCatalogueCount => 'Активные записи каталога';
+
+  @override
+  String get serviceAdminReportCount => 'Открытые жалобы на поставщиков';
+
+  @override
+  String get serviceAdminAll => 'Все статусы';
+
+  @override
+  String get serviceAdminPending => 'На рассмотрении';
+
+  @override
+  String get serviceAdminApproved => 'Одобрено';
+
+  @override
+  String get serviceAdminMerged => 'Объединено';
+
+  @override
+  String get serviceAdminClarification => 'Запрошено уточнение';
+
+  @override
+  String get serviceAdminReply => 'Ответ на запрос';
+
+  @override
+  String get serviceAdminDraft => 'Черновик';
+
+  @override
+  String get serviceAdminActive => 'Активно';
+
+  @override
+  String get serviceAdminInactive => 'Неактивно';
+
+  @override
+  String get serviceAdminResolved => 'Решено';
+
+  @override
+  String get serviceAdminDismissed => 'Закрыто без мер';
+
+  @override
+  String get serviceAdminEmpty => 'Нет записей по этим параметрам.';
+
+  @override
+  String get serviceAdminSearchProvider => 'Имя или UID поставщика';
+
+  @override
+  String get serviceAdminSuspendListing => 'Скрыть карточку';
+
+  @override
+  String get serviceAdminRestoreListing => 'Восстановить карточку';
+
+  @override
+  String get serviceAdminPauseSponsored => 'Приостановить продвижение';
+
+  @override
+  String get serviceAdminRestoreSponsored => 'Восстановить продвижение';
+
+  @override
+  String get serviceAdminAuthorize => 'Разрешить регулируемую услугу';
+
+  @override
+  String get serviceAdminRevoke => 'Отозвать разрешение';
+
+  @override
+  String get serviceAdminResolve => 'Решить жалобу';
+
+  @override
+  String get serviceAdminManageGrant => 'Управление доступом';
+
+  @override
+  String get serviceAdminRecordId => 'Постоянный ID';
+
+  @override
+  String get serviceAdminParent => 'ID родительской категории';
+
+  @override
+  String get serviceAdminRoot => 'ID основной категории';
+
+  @override
+  String get serviceAdminType => 'Тип записи';
+
+  @override
+  String get serviceAdminOrder => 'Порядок отображения';
+
+  @override
+  String get serviceAdminIcon => 'Значок категории';
+
+  @override
+  String get serviceAdminAliases => 'Синонимы (по одному на строку)';
+
+  @override
+  String get serviceAdminCodeSystem => 'Система кодов квалификации';
+
+  @override
+  String get serviceAdminLevel => 'Уровень квалификации';
+
+  @override
+  String get serviceAdminAwarder => 'Организация, выдавшая квалификацию';
+
+  @override
+  String get serviceAdminChecked => 'Дата проверки источника (ГГГГ-ММ-ДД)';
+
+  @override
+  String get serviceAdminPolicy => 'Правило для профессиональной деятельности';
+
+  @override
+  String get serviceAdminActivityDependent => 'Зависит от вида деятельности';
+
+  @override
+  String get serviceAdminAdministrative => 'Только административная помощь';
+
+  @override
+  String get serviceAdminRequired => 'Требуется разрешение';
+
+  @override
+  String get serviceAdminReplacement => 'ID заменяющей услуги';
+
+  @override
+  String get serviceAdminNewCategory => 'Новая категория';
+
+  @override
+  String get serviceAdminNewSubcategory => 'Новая подкатегория';
+
+  @override
+  String get serviceAdminNewService => 'Новая услуга';
+
+  @override
+  String get serviceAdminMerge => 'Объединить с существующей записью';
+
+  @override
+  String get serviceAdminReviewReports => 'Жалобы на отзывы';
+
+  @override
+  String get serviceAdminComplaints => 'Жалобы на поставщиков';
+
+  @override
+  String get serviceAdminPhotos => 'Проверить фотографии';
+
+  @override
+  String get serviceAdminPublishMedia => 'Опубликовать выбранные фото';
+
+  @override
+  String get serviceAdminEligible => 'Право на публикацию действует';
+
+  @override
+  String get serviceAdminNotEligible => 'Нет действующего права на публикацию';
+
+  @override
+  String get serviceAdminReported => 'Поступила жалоба';
+
+  @override
+  String get serviceAdminCategory => 'Категория';
+
+  @override
+  String get serviceAdminSubcategory => 'Подкатегория';
+
+  @override
+  String get serviceAdminCourse => 'Курс';
+
+  @override
+  String get serviceAdminQualification => 'Квалификация';
+
+  @override
+  String get serviceAdminAssessment => 'Оценка';
+
+  @override
+  String get serviceAdminTest => 'Тест';
+
+  @override
+  String get serviceAdminCardApplication => 'Помощь с получением карты';
+
+  @override
+  String get serviceAdminCardRenewal => 'Помощь с продлением карты';
+
+  @override
+  String get serviceAdminFolder => 'Папка';
+
+  @override
+  String get serviceAdminAccounting => 'Бухгалтерия';
+
+  @override
+  String get serviceAdminLegal => 'Право';
+
+  @override
+  String get serviceAdminTraining => 'Обучение';
+
+  @override
+  String get serviceAdminConstruction => 'Строительство';
+
+  @override
+  String get serviceAdminBusiness => 'Бизнес';
+
+  @override
+  String get serviceAdminSafety => 'Безопасность';
+
+  @override
   String get serviceBillingCancelled => 'Отменена';
 
   @override
@@ -634,7 +883,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesPrivatePhotos =>
-      'Фотографии остаются приватными до запуска проверки публичных фото.';
+      'В публичном профиле видны только одобренные фотографии.';
 
   @override
   String get serviceCatalogue => 'Каталог услуг';

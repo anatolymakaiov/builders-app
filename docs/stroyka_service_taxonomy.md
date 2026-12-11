@@ -168,3 +168,27 @@ changes before rollout. Expand Welsh, Scottish and Northern Irish coverage
 with locally verified records and source terms. Use stale records as inactive
 references rather than repurposing IDs. Add richer ranking/search infrastructure
 only if bounded prefix search proves insufficient.
+## Phase 07 administration
+
+Use **Services Management > Categories / Service Catalogue**. Category and
+subcategory headings require EN/RU/UK/PL labels. Supported icon keys are
+`folder`, `accounting`, `legal`, `training`, `construction`, `business`,
+and `safety`; missing icons use the default. Canonical leaf names and user
+content are not translated. New entries are fetched dynamically; the client
+root cache lives for up to 30 seconds per signed-in account.
+
+An administrator can move a leaf between subcategories in the same root,
+change aliases or adjust qualification metadata without changing its ID.
+Entry IDs, types and root assignment remain stable. Retirement is soft;
+merge by setting an active replacement of the same type, root and policy.
+No chains, cycles, active children of retired headings or deletion of
+referenced entries. Existing provider selection snapshots remain intact.
+Public profiles resolve matches to the current canonical entry and dedupe
+redirects; exact service search can look up the old index key without a
+rewrite of every provider. Index a provider again when normal sync is needed.
+
+Proposal decisions are auditable and notify the owner in their saved locale.
+Reject/clarify requires a reason. Providers reply in their selected-services
+workspace; clarification revisions never change the provider's basket.
+An approved entry is added to the catalogue, not automatically to any
+provider. Keep official reference URLs, codes and checked dates accurate.

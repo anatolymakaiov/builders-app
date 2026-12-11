@@ -65,10 +65,11 @@ class ServiceReviewRepository {
       });
 
   Future<Map<String, dynamic>> queue(String? cursor,
-          {required bool published}) =>
+          {required bool published, String? filter}) =>
       _call('listServiceReviewModeration', {
         if (cursor != null) 'cursor': cursor,
         'published': published,
+        if (filter != null) 'filter': filter,
       });
 
   Future<void> moderate(String id, int revision, String action,

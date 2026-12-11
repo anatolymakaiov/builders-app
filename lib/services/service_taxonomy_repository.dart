@@ -129,4 +129,16 @@ class ServiceTaxonomyRepository {
     if (_accountId() != account) throw StateError('Catalogue account changed');
     return ServiceTaxonomyProposalResult.fromJson(response);
   }
+
+  Future<Map<String, dynamic>> ownProposals(
+      {String? cursor, String? id, String? reply}) async {
+    final account = _accountId();
+    final response = await _call('manageOwnServiceProposals', {
+      if (cursor != null) 'cursor': cursor,
+      if (id != null) 'requestId': id,
+      if (reply != null) 'reply': reply,
+    });
+    if (_accountId() != account) throw StateError('Catalogue account changed');
+    return response;
+  }
 }

@@ -1,5 +1,43 @@
 # STROYKA Services architecture
 
+## Phase 07: unified Services Management and release gates
+
+The existing Web Admin Command Center now has one Services Management
+workspace. Read callables return bounded pages and explicit field allowlists;
+counts are server-side Firestore aggregations. The administrator's active
+`users` record is checked server-side. Mutations recheck it inside their
+transactions and record an audit entry. There is no new login or generic
+admin write grant.
+
+- `service_admin_audit` records profile publication, listing and Sponsored
+  holds, catalogue changes, proposal decisions, media and complaint decisions.
+  Billing and review actions retain their separate audit collections.
+- Publication checks the submitted profile revision. A listing hold wins over
+  enrolment and payments, does not cancel a contract and does not erase the
+  draft, historical reviews, images or statistics. A Sponsored hold does not
+  block organic listings or change ratings.
+- `authorizedServices` is a private provider map of canonical service IDs to
+  expiry timestamps. Only services explicitly marked `authorisation_required`
+  require an individual, time-limited admin decision; a redirected service
+  must have the same policy and retains a check against its destination ID.
+  Registration, ordinary advertising contacts and unregulated services do
+  not require any membership or badge. Moderators must also review free-text
+  descriptions and claims against the applicable policy.
+- Media approval copies only selected, previously normalized private JPEGs
+  into a separate server-owned namespace, with new object IDs and no public
+  storage token. Removal or replacement of an original removes its rendition
+  from the manifest in the same Firestore transaction. The checked image
+  callable still enforces visibility, entitlement and media limits.
+- Provider complaints exclude reporter identifiers from the payload, even for
+  normal admin handling. Notes may contain details a reporter typed; do not
+  copy them into public responses. Grade or price changes do not influence
+  review moderation.
+
+See [admin guide](stroyka_services_admin_guide.md) and the
+[release checklist](stroyka_services_release_checklist.md) for the exact
+release scope and conditions. There is no change to existing employment
+ratings, Employer plans, or store billing.
+
 ## Phase 06: subscriptions and entitlements
 
 See the [isolated Sandbox billing contract](stroyka_services_billing.md)

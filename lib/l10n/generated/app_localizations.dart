@@ -102,6 +102,504 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @serviceAdminManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Services Management'**
+  String get serviceAdminManagement;
+
+  /// No description provided for @serviceAdminOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Services Overview'**
+  String get serviceAdminOverview;
+
+  /// No description provided for @serviceAdminProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Providers'**
+  String get serviceAdminProviders;
+
+  /// No description provided for @serviceAdminCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get serviceAdminCategories;
+
+  /// No description provided for @serviceAdminCatalogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Catalogue'**
+  String get serviceAdminCatalogue;
+
+  /// No description provided for @serviceAdminRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Requests'**
+  String get serviceAdminRequests;
+
+  /// No description provided for @serviceAdminReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews & Moderation'**
+  String get serviceAdminReviews;
+
+  /// No description provided for @serviceAdminPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription Plans'**
+  String get serviceAdminPlans;
+
+  /// No description provided for @serviceAdminPlanFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Benefits for new subscriptions'**
+  String get serviceAdminPlanFeatures;
+
+  /// No description provided for @serviceAdminSubscriptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions'**
+  String get serviceAdminSubscriptions;
+
+  /// No description provided for @serviceAdminFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured Listings'**
+  String get serviceAdminFeatured;
+
+  /// No description provided for @serviceAdminReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports & Complaints'**
+  String get serviceAdminReports;
+
+  /// No description provided for @serviceAdminProviderCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered providers'**
+  String get serviceAdminProviderCount;
+
+  /// No description provided for @serviceAdminPublishedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Published profiles'**
+  String get serviceAdminPublishedCount;
+
+  /// No description provided for @serviceAdminSubscriptionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sandbox subscriptions'**
+  String get serviceAdminSubscriptionCount;
+
+  /// No description provided for @serviceAdminSuspendedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended listings'**
+  String get serviceAdminSuspendedCount;
+
+  /// No description provided for @serviceAdminRequestCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Open service requests'**
+  String get serviceAdminRequestCount;
+
+  /// No description provided for @serviceAdminReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews awaiting moderation'**
+  String get serviceAdminReviewCount;
+
+  /// No description provided for @serviceAdminCatalogueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Active catalogue entries'**
+  String get serviceAdminCatalogueCount;
+
+  /// No description provided for @serviceAdminReportCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Open provider complaints'**
+  String get serviceAdminReportCount;
+
+  /// No description provided for @serviceAdminAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses'**
+  String get serviceAdminAll;
+
+  /// No description provided for @serviceAdminPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get serviceAdminPending;
+
+  /// No description provided for @serviceAdminApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get serviceAdminApproved;
+
+  /// No description provided for @serviceAdminMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged'**
+  String get serviceAdminMerged;
+
+  /// No description provided for @serviceAdminClarification.
+  ///
+  /// In en, this message translates to:
+  /// **'Clarification requested'**
+  String get serviceAdminClarification;
+
+  /// No description provided for @serviceAdminReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Clarification reply'**
+  String get serviceAdminReply;
+
+  /// No description provided for @serviceAdminDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get serviceAdminDraft;
+
+  /// No description provided for @serviceAdminActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get serviceAdminActive;
+
+  /// No description provided for @serviceAdminInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get serviceAdminInactive;
+
+  /// No description provided for @serviceAdminResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get serviceAdminResolved;
+
+  /// No description provided for @serviceAdminDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissed'**
+  String get serviceAdminDismissed;
+
+  /// No description provided for @serviceAdminEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No records match this view.'**
+  String get serviceAdminEmpty;
+
+  /// No description provided for @serviceAdminSearchProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider name or UID'**
+  String get serviceAdminSearchProvider;
+
+  /// No description provided for @serviceAdminSuspendListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend listing'**
+  String get serviceAdminSuspendListing;
+
+  /// No description provided for @serviceAdminRestoreListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore listing'**
+  String get serviceAdminRestoreListing;
+
+  /// No description provided for @serviceAdminPauseSponsored.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause Sponsored placement'**
+  String get serviceAdminPauseSponsored;
+
+  /// No description provided for @serviceAdminRestoreSponsored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Sponsored placement'**
+  String get serviceAdminRestoreSponsored;
+
+  /// No description provided for @serviceAdminAuthorize.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorize regulated service'**
+  String get serviceAdminAuthorize;
+
+  /// No description provided for @serviceAdminRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke service authorization'**
+  String get serviceAdminRevoke;
+
+  /// No description provided for @serviceAdminResolve.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve complaint'**
+  String get serviceAdminResolve;
+
+  /// No description provided for @serviceAdminManageGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage access grant'**
+  String get serviceAdminManageGrant;
+
+  /// No description provided for @serviceAdminRecordId.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable ID'**
+  String get serviceAdminRecordId;
+
+  /// No description provided for @serviceAdminParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent category ID'**
+  String get serviceAdminParent;
+
+  /// No description provided for @serviceAdminRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root category ID'**
+  String get serviceAdminRoot;
+
+  /// No description provided for @serviceAdminType.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry type'**
+  String get serviceAdminType;
+
+  /// No description provided for @serviceAdminOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Display order'**
+  String get serviceAdminOrder;
+
+  /// No description provided for @serviceAdminIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Category icon'**
+  String get serviceAdminIcon;
+
+  /// No description provided for @serviceAdminAliases.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases (one per line)'**
+  String get serviceAdminAliases;
+
+  /// No description provided for @serviceAdminCodeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification code system'**
+  String get serviceAdminCodeSystem;
+
+  /// No description provided for @serviceAdminLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification level'**
+  String get serviceAdminLevel;
+
+  /// No description provided for @serviceAdminAwarder.
+  ///
+  /// In en, this message translates to:
+  /// **'Awarding organisation'**
+  String get serviceAdminAwarder;
+
+  /// No description provided for @serviceAdminChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Source checked (YYYY-MM-DD)'**
+  String get serviceAdminChecked;
+
+  /// No description provided for @serviceAdminPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional activity policy'**
+  String get serviceAdminPolicy;
+
+  /// No description provided for @serviceAdminActivityDependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on the activity'**
+  String get serviceAdminActivityDependent;
+
+  /// No description provided for @serviceAdminAdministrative.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative assistance only'**
+  String get serviceAdminAdministrative;
+
+  /// No description provided for @serviceAdminRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization required'**
+  String get serviceAdminRequired;
+
+  /// No description provided for @serviceAdminReplacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement service ID'**
+  String get serviceAdminReplacement;
+
+  /// No description provided for @serviceAdminNewCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'New category'**
+  String get serviceAdminNewCategory;
+
+  /// No description provided for @serviceAdminNewSubcategory.
+  ///
+  /// In en, this message translates to:
+  /// **'New subcategory'**
+  String get serviceAdminNewSubcategory;
+
+  /// No description provided for @serviceAdminNewService.
+  ///
+  /// In en, this message translates to:
+  /// **'New service'**
+  String get serviceAdminNewService;
+
+  /// No description provided for @serviceAdminMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into an existing entry'**
+  String get serviceAdminMerge;
+
+  /// No description provided for @serviceAdminReviewReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Review abuse reports'**
+  String get serviceAdminReviewReports;
+
+  /// No description provided for @serviceAdminComplaints.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider complaints'**
+  String get serviceAdminComplaints;
+
+  /// No description provided for @serviceAdminPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Review photos'**
+  String get serviceAdminPhotos;
+
+  /// No description provided for @serviceAdminPublishMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish selected photos'**
+  String get serviceAdminPublishMedia;
+
+  /// No description provided for @serviceAdminEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing entitlement active'**
+  String get serviceAdminEligible;
+
+  /// No description provided for @serviceAdminNotEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'No active listing entitlement'**
+  String get serviceAdminNotEligible;
+
+  /// No description provided for @serviceAdminReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported'**
+  String get serviceAdminReported;
+
+  /// No description provided for @serviceAdminCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get serviceAdminCategory;
+
+  /// No description provided for @serviceAdminSubcategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Subcategory'**
+  String get serviceAdminSubcategory;
+
+  /// No description provided for @serviceAdminCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Course'**
+  String get serviceAdminCourse;
+
+  /// No description provided for @serviceAdminQualification.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification'**
+  String get serviceAdminQualification;
+
+  /// No description provided for @serviceAdminAssessment.
+  ///
+  /// In en, this message translates to:
+  /// **'Assessment'**
+  String get serviceAdminAssessment;
+
+  /// No description provided for @serviceAdminTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get serviceAdminTest;
+
+  /// No description provided for @serviceAdminCardApplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Card application assistance'**
+  String get serviceAdminCardApplication;
+
+  /// No description provided for @serviceAdminCardRenewal.
+  ///
+  /// In en, this message translates to:
+  /// **'Card renewal assistance'**
+  String get serviceAdminCardRenewal;
+
+  /// No description provided for @serviceAdminFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get serviceAdminFolder;
+
+  /// No description provided for @serviceAdminAccounting.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounting'**
+  String get serviceAdminAccounting;
+
+  /// No description provided for @serviceAdminLegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal'**
+  String get serviceAdminLegal;
+
+  /// No description provided for @serviceAdminTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get serviceAdminTraining;
+
+  /// No description provided for @serviceAdminConstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Construction'**
+  String get serviceAdminConstruction;
+
+  /// No description provided for @serviceAdminBusiness.
+  ///
+  /// In en, this message translates to:
+  /// **'Business'**
+  String get serviceAdminBusiness;
+
+  /// No description provided for @serviceAdminSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety'**
+  String get serviceAdminSafety;
+
   /// No description provided for @serviceBillingCancelled.
   ///
   /// In en, this message translates to:
@@ -1293,7 +1791,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesPrivatePhotos.
   ///
   /// In en, this message translates to:
-  /// **'Photos are private until public media review is available.'**
+  /// **'Only approved photos appear on your public profile.'**
   String get servicesPrivatePhotos;
 
   /// No description provided for @serviceCatalogue.

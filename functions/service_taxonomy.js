@@ -11,11 +11,12 @@ const TYPES = new Set(["category", "subcategory", "service", "course", "qualific
   "assessment", "test", "card_application_assistance", "card_renewal_assistance",
   "administrative_support"]);
 const POLICIES = new Set(["activity_dependent", "administrative_only", "authorisation_required"]);
+const ICONS = new Set(["folder", "accounting", "legal", "training", "construction", "business", "safety"]);
 const ID = /^[a-z][a-z0-9_]{1,63}$/;
 const OFQUAL = /^(\d{3})\/(\d{4})\/([0-9X])$/;
 const ALLOWED = new Set(["id", "parentId", "rootId", "name", "type", "aliases", "active",
   "displayOrder", "labels", "officialCode", "codeSystem", "level",
-  "awardingOrganisation", "sourceUrl", "lastChecked", "replacementId", "policy"]);
+  "awardingOrganisation", "sourceUrl", "lastChecked", "replacementId", "policy", "icon"]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 function stableJson(value) {
   if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
@@ -76,6 +77,7 @@ function validateEntry(entry) {
         entry.labels.en !== entry.name) bad("localized labels");
   } else if (entry.labels !== undefined) bad("labels on canonical leaf");
   if (entry.policy !== undefined && !POLICIES.has(entry.policy)) bad("policy");
+  if (entry.icon !== undefined && (!heading || !ICONS.has(entry.icon))) bad("icon");
   if (entry.awardingOrganisation !== undefined && !plain(entry.awardingOrganisation, 120)) bad("awarding organisation");
   if (entry.level !== undefined && !plain(entry.level, 35)) bad("level");
   if (entry.sourceUrl !== undefined || entry.lastChecked !== undefined) {
@@ -123,7 +125,7 @@ function validateTree(entries) {
     }
     if (entry.replacementId) {
       const next = byId.get(entry.replacementId);
-      if (!next?.active || next.type !== entry.type || next.rootId !== entry.rootId) {
+      if (!next?.active || next.type !== entry.type || next.rootId !== entry.rootId || next.policy !== entry.policy) {
         throw Error("Invalid replacement: " + entry.id);
       }
     }
@@ -189,8 +191,8 @@ async function saveEntry(db, tx, entry, options = {}) {
     throw Error("Entry changed after dry-run or planning: " + entry.id);
   }
   if (current && (current.rootId !== entry.rootId || current.type !== entry.type ||
-      current.parentId !== entry.parentId || current.officialCode !== entry.officialCode ||
-      current.codeSystem !== entry.codeSystem)) {
+      (current.parentId !== entry.parentId && !options.adminEdit) ||
+      (!options.adminEdit && (current.officialCode !== entry.officialCode || current.codeSystem !== entry.codeSystem)))) {
     throw Error("Invalid change to canonical identity: " + entry.id);
   }
   const unique = uniqueness(entry);
@@ -212,7 +214,8 @@ async function saveEntry(db, tx, entry, options = {}) {
   }
   if (entry.replacementId) {
     const next = (await tx.get(collection.doc(entry.replacementId))).data();
-    if (!next?.active || next.type !== entry.type || next.rootId !== entry.rootId) {
+    if (!next?.active || next.type !== entry.type || next.rootId !== entry.rootId ||
+        next.policy !== entry.policy) {
       throw Error("Invalid replacement");
     }
   }
@@ -222,6 +225,10 @@ async function saveEntry(db, tx, entry, options = {}) {
       tx.get(collection.where("replacementId", "==", entry.id).limit(1)),
     ]);
     if (!children.empty || !redirects.empty) throw Error("Invalid retirement: active children or replacements reference this entry");
+  }
+  if (current && current.policy !== entry.policy &&
+      !(await tx.get(collection.where("replacementId", "==", entry.id).limit(1))).empty) {
+    throw Error("Invalid policy change for a replacement target");
   }
   // Seed metadata is kept only when applied by the seed; admin edits prevent
   // future seeds from silently replacing the edited entry.

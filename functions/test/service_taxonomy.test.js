@@ -140,7 +140,9 @@ test("emulator: bounded search, admin catalogue, request privacy, approvals and 
     assert.equal((await call("review", admin, {requestId: merge.id, status: "merged", targetId: newItem.id}))
       .catalogEntryId, newItem.id);
     const rejected = await call("propose", provider, {...proposal, name: "Not a catalogue service"});
-    await call("review", admin, {requestId: rejected.id, status: "rejected"});
+    await assert.rejects(call("review", admin, {requestId: rejected.id, status: "rejected"}),
+      {code: "invalid-argument"});
+    await call("review", admin, {requestId: rejected.id, status: "rejected", reason: "Not a service."});
     await call("propose", provider, {...proposal, name: "Fourth proposal"});
     await call("propose", provider, {...proposal, name: "Fifth proposal"});
     await assert.rejects(call("propose", provider, {...proposal, name: "Sixth proposal"}),
