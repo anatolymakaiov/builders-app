@@ -393,6 +393,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "service_billing_webhook_events", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_provider_stat_dedup", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_provider_stat_limits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_review_limits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },

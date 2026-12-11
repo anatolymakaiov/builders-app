@@ -26,6 +26,7 @@ import 'admin_directory_page.dart';
 import 'admin_operations_page.dart';
 import 'admin_overview_service.dart';
 import 'admin_search_service.dart';
+import 'service_billing_admin_panel.dart';
 
 enum AdminWorkspace {
   overview,
@@ -34,6 +35,7 @@ enum AdminWorkspace {
   operations,
   requests,
   serviceReviews,
+  serviceBilling,
   search,
   view
 }
@@ -185,6 +187,11 @@ class _AdminWebShellState extends State<AdminWebShell> {
         Icons.rate_review_outlined,
         mobileStrings(context).serviceReviewModeration
       ),
+      (
+        AdminWorkspace.serviceBilling,
+        Icons.receipt_long_outlined,
+        mobileStrings(context).serviceBillingAdmin
+      ),
       (AdminWorkspace.search, Icons.search, 'Search'),
       (AdminWorkspace.view, Icons.visibility_outlined, 'Diagnostics'),
     ];
@@ -268,6 +275,8 @@ class _AdminWebShellState extends State<AdminWebShell> {
       AdminWorkspace.requests => 'Requests',
       AdminWorkspace.serviceReviews =>
         mobileStrings(context).serviceReviewModeration,
+      AdminWorkspace.serviceBilling =>
+        mobileStrings(context).serviceBillingAdmin,
       AdminWorkspace.workers => 'Workers',
       AdminWorkspace.employers => 'Employers',
       AdminWorkspace.operations => 'Operations',
@@ -303,6 +312,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
         AdminWorkspace.overview => _overview(),
         AdminWorkspace.requests => _requests(),
         AdminWorkspace.serviceReviews => const ServiceReviewModerationPanel(),
+        AdminWorkspace.serviceBilling => const ServiceBillingAdminPanel(),
         AdminWorkspace.workers => AdminDirectoryPage(
             key: const ValueKey('admin-workers-directory'),
             role: 'worker',

@@ -760,6 +760,11 @@ service cloud.firestore {
     match /service_provider_entitlements/{providerId} {
       allow read, write: if false;
     }
+    match /service_provider_billing/{id} { allow read, write: if false; }
+    match /service_plan_catalogue/{id} { allow read, write: if false; }
+    match /service_billing_provider_resources/{id} { allow read, write: if false; }
+    match /service_billing_webhook_events/{id} { allow read, write: if false; }
+    match /service_billing_audit/{id} { allow read, write: if false; }
 
     // Catalogue queries and mutations use bounded, role-checked callables.
     match /service_taxonomy/{id} {

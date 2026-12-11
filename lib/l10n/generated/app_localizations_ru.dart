@@ -9,6 +9,158 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceBillingCancelled => 'Отменена';
+
+  @override
+  String get serviceBillingSandbox =>
+      'GoCardless Sandbox · только тестовые платежи';
+
+  @override
+  String get serviceBillingIntro => 'Для завершения профиля оплата не нужна.';
+
+  @override
+  String get serviceBillingBasic => 'Basic';
+
+  @override
+  String get serviceBillingProfessional => 'Professional';
+
+  @override
+  String get serviceBillingFeatured => 'Featured';
+
+  @override
+  String get serviceBillingMonthly => 'в месяц';
+
+  @override
+  String get serviceBillingNone => 'Нет подписки';
+
+  @override
+  String get serviceBillingCurrent => 'Текущий тариф';
+
+  @override
+  String get serviceBillingNext => 'Следующий тариф';
+
+  @override
+  String get serviceBillingRenewal => 'Следующее запланированное списание';
+
+  @override
+  String get serviceBillingUntil => 'Доступ до';
+
+  @override
+  String get serviceBillingEffective => 'Дата вступления в силу';
+
+  @override
+  String get serviceBillingListing => 'Размещение в каталоге и отзывы';
+
+  @override
+  String get serviceBillingGallery => 'Расширенный профиль и галерея';
+
+  @override
+  String get serviceBillingSponsored =>
+      'Приоритет в подходящей выдаче с пометкой «Реклама»';
+
+  @override
+  String get serviceBillingStart => 'Настроить тестовый Direct Debit';
+
+  @override
+  String get serviceBillingResume => 'Продолжить тестовую настройку';
+
+  @override
+  String get serviceBillingOpen => 'Открыть защищённую тестовую форму';
+
+  @override
+  String get serviceBillingChange => 'Изменить тариф на следующий период';
+
+  @override
+  String get serviceBillingTerms =>
+      'Согласен на ежемесячную тестовую подписку. Используйте только тестовые банковские данные.';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'Без перерасчёта. Новый тариф действует после первого подтверждённого платежа. Уже созданное списание может помешать смене тарифа.';
+
+  @override
+  String get serviceBillingCancel => 'Отменить продление';
+
+  @override
+  String get serviceBillingCancelNote =>
+      'Оплаченный доступ сохранится до конца периода. Уже отправленный в банк платёж может пройти.';
+
+  @override
+  String get serviceBillingSync => 'Проверить статус оплаты';
+
+  @override
+  String get serviceBillingHistory => 'История платежей';
+
+  @override
+  String get serviceBillingGrant => 'Временный доступ';
+
+  @override
+  String get serviceBillingExpired => 'Истёк';
+
+  @override
+  String get serviceBillingPastDue => 'Платёж просрочен';
+
+  @override
+  String get serviceBillingSuspended => 'Приостановлена';
+
+  @override
+  String get serviceBillingSettled => 'Подтверждён';
+
+  @override
+  String get serviceBillingFailed => 'Не прошёл или возвращён';
+
+  @override
+  String get serviceBillingAdmin => 'Управление тарифами Services';
+
+  @override
+  String get serviceBillingPrice => 'Опубликовать цену для новых подписок';
+
+  @override
+  String get serviceBillingPence => 'Сумма в пенсах (GBP)';
+
+  @override
+  String get serviceBillingProviderId => 'UID поставщика';
+
+  @override
+  String get serviceBillingComplimentary => 'Бесплатный';
+
+  @override
+  String get serviceBillingPromotion => 'Промо';
+
+  @override
+  String get serviceBillingTesting => 'Тестовый доступ';
+
+  @override
+  String get serviceBillingGrantAction => 'Выдать доступ';
+
+  @override
+  String get serviceBillingRevoke => 'Отозвать доступ';
+
+  @override
+  String get serviceBillingSuspend => 'Приостановить права';
+
+  @override
+  String get serviceBillingRestore => 'Восстановить права';
+
+  @override
+  String get serviceBillingStartDate => 'Начало (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingEndDate => 'Окончание (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingError =>
+      'Не удалось обновить данные подписки. Обновите и попробуйте снова.';
+
+  @override
+  String get serviceBillingUnavailable =>
+      'В этом приложении покупки недоступны.';
+
+  @override
+  String get serviceBillingChangeBlocked =>
+      'Ближайший платёж уже создан, слишком близок или подписка изменилась. Обновите данные перед повтором.';
+
+  @override
   String get serviceReviewWrite => 'Написать отзыв';
 
   @override

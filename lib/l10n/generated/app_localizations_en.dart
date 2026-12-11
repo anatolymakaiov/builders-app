@@ -9,6 +9,157 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get serviceBillingCancelled => 'Cancelled';
+
+  @override
+  String get serviceBillingSandbox => 'GoCardless Sandbox · test payments only';
+
+  @override
+  String get serviceBillingIntro =>
+      'No payment is required to finish your profile.';
+
+  @override
+  String get serviceBillingBasic => 'Basic';
+
+  @override
+  String get serviceBillingProfessional => 'Professional';
+
+  @override
+  String get serviceBillingFeatured => 'Featured';
+
+  @override
+  String get serviceBillingMonthly => 'per month';
+
+  @override
+  String get serviceBillingNone => 'No subscription';
+
+  @override
+  String get serviceBillingCurrent => 'Current plan';
+
+  @override
+  String get serviceBillingNext => 'Next plan';
+
+  @override
+  String get serviceBillingRenewal => 'Next scheduled collection';
+
+  @override
+  String get serviceBillingUntil => 'Access until';
+
+  @override
+  String get serviceBillingEffective => 'Effective date';
+
+  @override
+  String get serviceBillingListing => 'Directory listing and reviews';
+
+  @override
+  String get serviceBillingGallery => 'Expanded profile and gallery';
+
+  @override
+  String get serviceBillingSponsored => 'Relevant Sponsored placement';
+
+  @override
+  String get serviceBillingStart => 'Set up test Direct Debit';
+
+  @override
+  String get serviceBillingResume => 'Resume test setup';
+
+  @override
+  String get serviceBillingOpen => 'Open secure test setup';
+
+  @override
+  String get serviceBillingChange => 'Change next plan';
+
+  @override
+  String get serviceBillingTerms =>
+      'I agree to this recurring monthly test subscription. Only Sandbox bank details may be used.';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'No proration. The new benefits start after the first confirmed payment for the new plan. A charge already created by GoCardless may prevent the change.';
+
+  @override
+  String get serviceBillingCancel => 'Cancel renewal';
+
+  @override
+  String get serviceBillingCancelNote =>
+      'Already paid access remains until it expires. A payment already submitted to the bank may still settle.';
+
+  @override
+  String get serviceBillingSync => 'Check payment status';
+
+  @override
+  String get serviceBillingHistory => 'Payment history';
+
+  @override
+  String get serviceBillingGrant => 'Time-limited access';
+
+  @override
+  String get serviceBillingExpired => 'Expired';
+
+  @override
+  String get serviceBillingPastDue => 'Payment overdue';
+
+  @override
+  String get serviceBillingSuspended => 'Suspended';
+
+  @override
+  String get serviceBillingSettled => 'Confirmed';
+
+  @override
+  String get serviceBillingFailed => 'Failed or reversed';
+
+  @override
+  String get serviceBillingAdmin => 'Services billing administration';
+
+  @override
+  String get serviceBillingPrice => 'Publish price for new subscriptions';
+
+  @override
+  String get serviceBillingPence => 'Amount in pence (GBP)';
+
+  @override
+  String get serviceBillingProviderId => 'Provider UID';
+
+  @override
+  String get serviceBillingComplimentary => 'Complimentary';
+
+  @override
+  String get serviceBillingPromotion => 'Promotional';
+
+  @override
+  String get serviceBillingTesting => 'Test access';
+
+  @override
+  String get serviceBillingGrantAction => 'Grant access';
+
+  @override
+  String get serviceBillingRevoke => 'Revoke grant';
+
+  @override
+  String get serviceBillingSuspend => 'Suspend entitlements';
+
+  @override
+  String get serviceBillingRestore => 'Restore entitlements';
+
+  @override
+  String get serviceBillingStartDate => 'Start (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingEndDate => 'Expiry (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingError =>
+      'Billing could not be updated. Refresh and try again.';
+
+  @override
+  String get serviceBillingUnavailable =>
+      'Purchases are not available in this app.';
+
+  @override
+  String get serviceBillingChangeBlocked =>
+      'The next payment is too close, already created, or the subscription changed. Refresh billing before trying again.';
+
+  @override
   String get serviceReviewWrite => 'Write a review';
 
   @override

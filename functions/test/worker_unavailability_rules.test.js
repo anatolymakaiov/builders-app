@@ -35,8 +35,9 @@ test("only the worker can manage private unavailable periods", async () => {
     const b = env.authenticatedContext("workerB").firestore();
     const employer = env.authenticatedContext("employer").firestore();
     const ref = a.doc("worker_unavailability/periodA");
-    const data = {workerId: "workerA", startDate: new Date("2026-10-15"),
-      endDate: new Date("2026-10-16"), type: "personal", note: "Private",
+    const now = Date.now();
+    const data = {workerId: "workerA", startDate: new Date(now + 86400000),
+      endDate: new Date(now + 2 * 86400000), type: "personal", note: "Private",
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()};
     await assertSucceeds(ref.set(data));

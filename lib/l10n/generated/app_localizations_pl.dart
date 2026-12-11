@@ -9,6 +9,158 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get serviceBillingCancelled => 'Anulowana';
+
+  @override
+  String get serviceBillingSandbox =>
+      'GoCardless Sandbox · tylko płatności testowe';
+
+  @override
+  String get serviceBillingIntro => 'Ukończenie profilu nie wymaga płatności.';
+
+  @override
+  String get serviceBillingBasic => 'Basic';
+
+  @override
+  String get serviceBillingProfessional => 'Professional';
+
+  @override
+  String get serviceBillingFeatured => 'Featured';
+
+  @override
+  String get serviceBillingMonthly => 'miesięcznie';
+
+  @override
+  String get serviceBillingNone => 'Brak subskrypcji';
+
+  @override
+  String get serviceBillingCurrent => 'Obecny plan';
+
+  @override
+  String get serviceBillingNext => 'Następny plan';
+
+  @override
+  String get serviceBillingRenewal => 'Następne planowane pobranie';
+
+  @override
+  String get serviceBillingUntil => 'Dostęp do';
+
+  @override
+  String get serviceBillingEffective => 'Data wejścia w życie';
+
+  @override
+  String get serviceBillingListing => 'Widoczność w katalogu i opinie';
+
+  @override
+  String get serviceBillingGallery => 'Rozszerzony profil i galeria';
+
+  @override
+  String get serviceBillingSponsored =>
+      'Sponsorowana pozycja w trafnych wynikach';
+
+  @override
+  String get serviceBillingStart => 'Skonfiguruj testowe polecenie zapłaty';
+
+  @override
+  String get serviceBillingResume => 'Wznów konfigurację testową';
+
+  @override
+  String get serviceBillingOpen => 'Otwórz bezpieczną konfigurację testową';
+
+  @override
+  String get serviceBillingChange => 'Zmień plan na kolejny okres';
+
+  @override
+  String get serviceBillingTerms =>
+      'Zgadzam się na testową subskrypcję miesięczną. Używaj wyłącznie testowych danych bankowych.';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'Bez rozliczenia proporcjonalnego. Nowe uprawnienia obowiązują po potwierdzeniu pierwszej płatności. Utworzone pobranie może uniemożliwić zmianę.';
+
+  @override
+  String get serviceBillingCancel => 'Anuluj odnowienie';
+
+  @override
+  String get serviceBillingCancelNote =>
+      'Opłacony dostęp trwa do końca okresu. Płatność przekazana do banku nadal może zostać rozliczona.';
+
+  @override
+  String get serviceBillingSync => 'Sprawdź stan płatności';
+
+  @override
+  String get serviceBillingHistory => 'Historia płatności';
+
+  @override
+  String get serviceBillingGrant => 'Dostęp czasowy';
+
+  @override
+  String get serviceBillingExpired => 'Wygasła';
+
+  @override
+  String get serviceBillingPastDue => 'Zaległa płatność';
+
+  @override
+  String get serviceBillingSuspended => 'Zawieszona';
+
+  @override
+  String get serviceBillingSettled => 'Potwierdzona';
+
+  @override
+  String get serviceBillingFailed => 'Nieudana lub zwrócona';
+
+  @override
+  String get serviceBillingAdmin => 'Zarządzanie rozliczeniami Services';
+
+  @override
+  String get serviceBillingPrice => 'Opublikuj cenę nowych subskrypcji';
+
+  @override
+  String get serviceBillingPence => 'Kwota w pensach (GBP)';
+
+  @override
+  String get serviceBillingProviderId => 'UID usługodawcy';
+
+  @override
+  String get serviceBillingComplimentary => 'Bezpłatny';
+
+  @override
+  String get serviceBillingPromotion => 'Promocyjny';
+
+  @override
+  String get serviceBillingTesting => 'Dostęp testowy';
+
+  @override
+  String get serviceBillingGrantAction => 'Przyznaj dostęp';
+
+  @override
+  String get serviceBillingRevoke => 'Cofnij dostęp';
+
+  @override
+  String get serviceBillingSuspend => 'Zawieś uprawnienia';
+
+  @override
+  String get serviceBillingRestore => 'Przywróć uprawnienia';
+
+  @override
+  String get serviceBillingStartDate => 'Początek (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingEndDate => 'Wygaśnięcie (UTC, YYYY-MM-DD)';
+
+  @override
+  String get serviceBillingError =>
+      'Nie udało się zaktualizować rozliczeń. Odśwież i spróbuj ponownie.';
+
+  @override
+  String get serviceBillingUnavailable =>
+      'Zakupy są niedostępne w tej aplikacji.';
+
+  @override
+  String get serviceBillingChangeBlocked =>
+      'Najbliższa płatność jest zbyt blisko, została utworzona lub subskrypcja się zmieniła. Odśwież rozliczenia.';
+
+  @override
   String get serviceReviewWrite => 'Napisz opinię';
 
   @override

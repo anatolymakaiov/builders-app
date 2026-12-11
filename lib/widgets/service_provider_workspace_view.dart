@@ -13,6 +13,7 @@ import '../theme/app_profile_widgets.dart';
 import 'mobile_language_menu.dart';
 import 'service_provider_picker.dart';
 import 'service_review_views.dart';
+import 'service_billing_panel.dart';
 
 class ServiceProviderWorkspaceView extends StatefulWidget {
   const ServiceProviderWorkspaceView({
@@ -380,7 +381,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           _option('publishWebsite', s.servicesShowWebsite),
         ]),
       5 => _preview(s, _workspace!.preview),
-      _ => Text(s.servicesNoPayment),
+      _ => Text(s.serviceBillingIntro),
     };
   }
 
@@ -713,8 +714,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                   ? _onboarding(s, workspace.step)
                   : switch (_tab) {
                       1 => const ServiceProviderReviewsPanel(),
-                      2 => _column(
-                          [_heading(s.billing), Text(s.servicesNoPayment)]),
+                      2 => const ServiceBillingPanel(),
                       3 => _profile(s, workspace),
                       _ => _column([
                           _heading(workspace.text('displayName')),

@@ -83,10 +83,11 @@ test("reconciliation and delivery are idempotent in Firestore emulator", {
     const ref = db.collection("assignments").doc("assignment-a");
     await ref.set(assignment);
     const fieldValue = admin.firestore.FieldValue;
+    const scheduledFrom = new Date("2026-10-25T12:00:00Z");
     assert.equal(await syncReminders(db, "assignment", ref.id,
-      assignment, fieldValue), 2);
+      assignment, fieldValue, scheduledFrom), 2);
     assert.equal(await syncReminders(db, "assignment", ref.id,
-      assignment, fieldValue), 0);
+      assignment, fieldValue, scheduledFrom), 0);
     const now = new Date("2026-11-01T12:00:00Z");
     assert.equal(await deliverDueReminders(db, now, fieldValue), 2);
     assert.equal(await deliverDueReminders(db, now, fieldValue), 0);
@@ -97,7 +98,7 @@ test("reconciliation and delivery are idempotent in Firestore emulator", {
     const shifted = {...assignment, startDate: new Date("2026-11-05T09:00:00Z")};
     await ref.set(shifted);
     assert.equal(await syncReminders(db, "assignment", ref.id,
-      shifted, fieldValue), 2);
+      shifted, fieldValue, scheduledFrom), 2);
     await ref.delete();
     await syncReminders(db, "assignment", ref.id, null, fieldValue);
     const pending = await db.collection("event_reminders")

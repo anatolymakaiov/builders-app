@@ -1,0 +1,319 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../l10n/generated/app_localizations.dart';
+import '../l10n/mobile_strings.dart';
+import '../services/service_billing_repository.dart';
+import '../services/service_directory_repository.dart';
+
+String billingPlanName(AppLocalizations s, Object? value) => switch (value) {
+      'service_basic' => s.serviceBillingBasic,
+      'service_professional' => s.serviceBillingProfessional,
+      'service_featured' => s.serviceBillingFeatured,
+      _ => s.serviceBillingNone,
+    };
+
+String _price(Map plan) {
+  final pence = plan['amountPence'] as int? ?? 0;
+  return 'GBP ${pence % 100 == 0 ? pence ~/ 100 : (pence / 100).toStringAsFixed(2)}';
+}
+
+List<String> _features(AppLocalizations s, Map plan) {
+  final features = plan['features'] as Map? ?? {};
+  return [
+    if (features['listing'] == true) s.serviceBillingListing,
+    if (features['gallery'] == true) s.serviceBillingGallery,
+    if (features['statistics'] == true) s.serviceReviewStats,
+    if (features['sponsored'] == true) s.serviceBillingSponsored,
+  ];
+}
+
+class ServiceBillingPanel extends StatefulWidget {
+  const ServiceBillingPanel(
+      {super.key, this.repository, this.allowBrowserCheckout = kIsWeb});
+  final ServiceBillingRepository? repository;
+  final bool allowBrowserCheckout;
+
+  @override
+  State<ServiceBillingPanel> createState() => _BillingState();
+}
+
+class _BillingState extends State<ServiceBillingPanel> {
+  late final _repo = widget.repository ?? ServiceBillingRepository();
+  Map<String, dynamic>? _state;
+  Uri? _checkout;
+  bool _busy = false, _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load(
+      {Future<Map<String, dynamic>> Function()? operation}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = false;
+      _checkout = null;
+    });
+    try {
+      final data = await (operation ?? _repo.status)();
+      if (mounted) setState(() => _state = data);
+    } catch (error) {
+      if (!mounted) return;
+      final s = mobileStrings(context);
+      setState(() => _error = true);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(error is FirebaseFunctionsException &&
+                  error.code == 'failed-precondition'
+              ? s.serviceBillingChangeBlocked
+              : s.serviceBillingError)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _date(Object? value) {
+    final date = switch (value) {
+      String input => DateTime.tryParse(input),
+      int input => DateTime.fromMillisecondsSinceEpoch(input, isUtc: true),
+      _ => null,
+    };
+    return date == null
+        ? ''
+        : DateFormat.yMMMd(Localizations.localeOf(context).languageCode)
+            .format(date);
+  }
+
+  Future<void> _select(Map plan, {bool change = false}) async {
+    final s = mobileStrings(context);
+    final when = _state?['changeDate'] as String?;
+    if (change && when == null) return;
+    final accepted = await _consent(
+      billingPlanName(s, plan['id']),
+      '${_price(plan)} / ${s.serviceBillingMonthly}',
+      change
+          ? '${s.serviceBillingEffective}: ${_date(when)}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}'
+          : s.serviceBillingTerms,
+      change ? s.serviceBillingChange : s.serviceBillingStart,
+    );
+    if (!mounted || !accepted) return;
+    if (change) {
+      await _load(operation: () => _repo.change(plan, when!));
+      return;
+    }
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = false;
+      _checkout = null;
+    });
+    Uri? link;
+    try {
+      link = await _repo.start(plan);
+      final status = await _repo.status();
+      if (mounted) {
+        setState(() {
+          _state = status;
+          _checkout = link;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = true);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.serviceBillingError)));
+      if (link != null) setState(() => _checkout = link);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _consent(
+      String title, String terms, String note, String action) async {
+    final s = mobileStrings(context);
+    var accepted = false;
+    return await showDialog<bool>(
+            context: context,
+            builder: (context) => StatefulBuilder(
+                builder: (context, update) => AlertDialog(
+                      title: Text(title),
+                      scrollable: true,
+                      content: SizedBox(
+                          width: 440,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(terms),
+                              CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: accepted,
+                                  title: Text(note),
+                                  onChanged: (value) =>
+                                      update(() => accepted = value == true))
+                            ],
+                          )),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: Text(s.cancel)),
+                        OutlinedButton(
+                            onPressed: accepted
+                                ? () => Navigator.pop(context, true)
+                                : null,
+                            child: Text(action)),
+                      ],
+                    ))) ??
+        false;
+  }
+
+  Future<void> _cancel() async {
+    final s = mobileStrings(context);
+    final accepted = await _consent(s.serviceBillingCancel, '',
+        s.serviceBillingCancelNote, s.serviceBillingCancel);
+    if (accepted && mounted) await _load(operation: _repo.cancel);
+  }
+
+  Future<void> _open(Uri url) async {
+    final s = mobileStrings(context);
+    try {
+      if (await launchUrl(url, webOnlyWindowName: '_self')) return;
+    } catch (_) {
+      // Do not treat a browser navigation as a billing status change.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.serviceBillingError)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = mobileStrings(context);
+    final data = _state;
+    final browser =
+        widget.allowBrowserCheckout && data?['sandboxCheckout'] == true;
+    final management = data?['sandboxManagement'] == true;
+    final active = data?['currentPlan'] as Map?;
+    final next = data?['nextPlan'] as Map?;
+    final grant = data?['accessGrant'] as Map?;
+    final grantPlan = grant?['plan'] as Map?;
+    final status = switch (data?['status']) {
+      'pending' => s.pending,
+      'active' => s.active,
+      'past_due' => s.serviceBillingPastDue,
+      'cancelled' => s.serviceBillingCancelled,
+      'expired' => s.serviceBillingExpired,
+      'suspended' => s.serviceBillingSuspended,
+      _ => s.serviceBillingNone,
+    };
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Text(s.billing, style: Theme.of(context).textTheme.titleLarge),
+          if (browser || active != null) Text(s.serviceBillingSandbox),
+          if (_busy) const LinearProgressIndicator(),
+          if (_error)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                    onPressed: _busy ? null : _load, child: Text(s.retry))),
+          if (data != null) ...[
+            Text(status, style: Theme.of(context).textTheme.titleMedium),
+            if (active != null)
+              Text(
+                  '${s.serviceBillingCurrent}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.serviceBillingMonthly}'),
+            if (next != null)
+              Text(
+                  '${s.serviceBillingNext}: ${billingPlanName(s, next['id'])} · ${_price(next)} / ${s.serviceBillingMonthly}'),
+            if (grantPlan != null)
+              Text(
+                  '${s.serviceBillingGrant}: ${billingPlanName(s, grantPlan['id'])} · ${_date(grant?['endsAt'])}'),
+            for (final (label, key) in [
+              (s.serviceBillingRenewal, 'renewalDate'),
+              (s.serviceBillingEffective, 'effectiveDate'),
+              (s.serviceBillingUntil, 'accessUntil'),
+            ])
+              if (data[key] != null) Text('$label: ${_date(data[key])}'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (management && data['canCancel'] == true)
+                OutlinedButton(
+                    onPressed: _busy ? null : _cancel,
+                    child: Text(s.serviceBillingCancel)),
+              if (browser)
+                OutlinedButton.icon(
+                    onPressed:
+                        _busy ? null : () => _load(operation: _repo.refresh),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(s.serviceBillingSync)),
+              if (browser && _checkout != null)
+                FilledButton.icon(
+                    onPressed: _busy ? null : () => _open(_checkout!),
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(s.serviceBillingOpen)),
+            ]),
+            if (!widget.allowBrowserCheckout) Text(s.serviceBillingUnavailable),
+            for (final plan in directoryList(data['plans']))
+              Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Text(billingPlanName(s, plan['id']),
+                              style: Theme.of(context).textTheme.titleMedium),
+                          Text('${_price(plan)} / ${s.serviceBillingMonthly}'),
+                          for (final feature in _features(s, plan))
+                            Text(feature),
+                          if (browser && data['canStart'] == true)
+                            OutlinedButton(
+                                onPressed: _busy ? null : () => _select(plan),
+                                child: Text(s.serviceBillingStart)),
+                          if (browser &&
+                              data['canResume'] == true &&
+                              active?['id'] == plan['id'])
+                            OutlinedButton(
+                                onPressed:
+                                    _busy ? null : () => _select(active!),
+                                child: Text(s.serviceBillingResume)),
+                          if (browser &&
+                              data['canChange'] == true &&
+                              active?['id'] != plan['id'])
+                            OutlinedButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _select(plan, change: true),
+                                child: Text(s.serviceBillingChange)),
+                        ],
+                      ))),
+            if (directoryList(data['history']) case final rows
+                when rows.isNotEmpty) ...[
+              Text(s.serviceBillingHistory,
+                  style: Theme.of(context).textTheme.titleMedium),
+              for (final row in rows)
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(_price(row)),
+                    subtitle: Text(_date(row['date'])),
+                    trailing: Text(switch (row['status']) {
+                      'confirmed' || 'paid_out' => s.serviceBillingSettled,
+                      'failed' ||
+                      'charged_back' ||
+                      'customer_approval_denied' =>
+                        s.serviceBillingFailed,
+                      'cancelled' => s.serviceBillingCancelled,
+                      _ => s.pending,
+                    })),
+            ],
+          ],
+        ]);
+  }
+}

@@ -1,5 +1,10 @@
 # STROYKA Services architecture
 
+## Phase 06: subscriptions and entitlements
+
+See the [isolated Sandbox billing contract](stroyka_services_billing.md)
+for plans, checkout, grants, Mobile policy boundaries and rollout blockers.
+
 ## Phase 05: reviews and provider statistics
 
 See the [review publication policy and operating notes](stroyka_services_review_policy.md)

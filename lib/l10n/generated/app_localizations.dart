@@ -102,6 +102,294 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @serviceBillingCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get serviceBillingCancelled;
+
+  /// No description provided for @serviceBillingSandbox.
+  ///
+  /// In en, this message translates to:
+  /// **'GoCardless Sandbox · test payments only'**
+  String get serviceBillingSandbox;
+
+  /// No description provided for @serviceBillingIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment is required to finish your profile.'**
+  String get serviceBillingIntro;
+
+  /// No description provided for @serviceBillingBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get serviceBillingBasic;
+
+  /// No description provided for @serviceBillingProfessional.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional'**
+  String get serviceBillingProfessional;
+
+  /// No description provided for @serviceBillingFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured'**
+  String get serviceBillingFeatured;
+
+  /// No description provided for @serviceBillingMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'per month'**
+  String get serviceBillingMonthly;
+
+  /// No description provided for @serviceBillingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription'**
+  String get serviceBillingNone;
+
+  /// No description provided for @serviceBillingCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current plan'**
+  String get serviceBillingCurrent;
+
+  /// No description provided for @serviceBillingNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next plan'**
+  String get serviceBillingNext;
+
+  /// No description provided for @serviceBillingRenewal.
+  ///
+  /// In en, this message translates to:
+  /// **'Next scheduled collection'**
+  String get serviceBillingRenewal;
+
+  /// No description provided for @serviceBillingUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Access until'**
+  String get serviceBillingUntil;
+
+  /// No description provided for @serviceBillingEffective.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective date'**
+  String get serviceBillingEffective;
+
+  /// No description provided for @serviceBillingListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Directory listing and reviews'**
+  String get serviceBillingListing;
+
+  /// No description provided for @serviceBillingGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Expanded profile and gallery'**
+  String get serviceBillingGallery;
+
+  /// No description provided for @serviceBillingSponsored.
+  ///
+  /// In en, this message translates to:
+  /// **'Relevant Sponsored placement'**
+  String get serviceBillingSponsored;
+
+  /// No description provided for @serviceBillingStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up test Direct Debit'**
+  String get serviceBillingStart;
+
+  /// No description provided for @serviceBillingResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume test setup'**
+  String get serviceBillingResume;
+
+  /// No description provided for @serviceBillingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open secure test setup'**
+  String get serviceBillingOpen;
+
+  /// No description provided for @serviceBillingChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change next plan'**
+  String get serviceBillingChange;
+
+  /// No description provided for @serviceBillingTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree to this recurring monthly test subscription. Only Sandbox bank details may be used.'**
+  String get serviceBillingTerms;
+
+  /// No description provided for @serviceBillingChangeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No proration. The new benefits start after the first confirmed payment for the new plan. A charge already created by GoCardless may prevent the change.'**
+  String get serviceBillingChangeNote;
+
+  /// No description provided for @serviceBillingCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel renewal'**
+  String get serviceBillingCancel;
+
+  /// No description provided for @serviceBillingCancelNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid access remains until it expires. A payment already submitted to the bank may still settle.'**
+  String get serviceBillingCancelNote;
+
+  /// No description provided for @serviceBillingSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Check payment status'**
+  String get serviceBillingSync;
+
+  /// No description provided for @serviceBillingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment history'**
+  String get serviceBillingHistory;
+
+  /// No description provided for @serviceBillingGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Time-limited access'**
+  String get serviceBillingGrant;
+
+  /// No description provided for @serviceBillingExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get serviceBillingExpired;
+
+  /// No description provided for @serviceBillingPastDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment overdue'**
+  String get serviceBillingPastDue;
+
+  /// No description provided for @serviceBillingSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get serviceBillingSuspended;
+
+  /// No description provided for @serviceBillingSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get serviceBillingSettled;
+
+  /// No description provided for @serviceBillingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed or reversed'**
+  String get serviceBillingFailed;
+
+  /// No description provided for @serviceBillingAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Services billing administration'**
+  String get serviceBillingAdmin;
+
+  /// No description provided for @serviceBillingPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish price for new subscriptions'**
+  String get serviceBillingPrice;
+
+  /// No description provided for @serviceBillingPence.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount in pence (GBP)'**
+  String get serviceBillingPence;
+
+  /// No description provided for @serviceBillingProviderId.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider UID'**
+  String get serviceBillingProviderId;
+
+  /// No description provided for @serviceBillingComplimentary.
+  ///
+  /// In en, this message translates to:
+  /// **'Complimentary'**
+  String get serviceBillingComplimentary;
+
+  /// No description provided for @serviceBillingPromotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotional'**
+  String get serviceBillingPromotion;
+
+  /// No description provided for @serviceBillingTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Test access'**
+  String get serviceBillingTesting;
+
+  /// No description provided for @serviceBillingGrantAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get serviceBillingGrantAction;
+
+  /// No description provided for @serviceBillingRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke grant'**
+  String get serviceBillingRevoke;
+
+  /// No description provided for @serviceBillingSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend entitlements'**
+  String get serviceBillingSuspend;
+
+  /// No description provided for @serviceBillingRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore entitlements'**
+  String get serviceBillingRestore;
+
+  /// No description provided for @serviceBillingStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start (UTC, YYYY-MM-DD)'**
+  String get serviceBillingStartDate;
+
+  /// No description provided for @serviceBillingEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry (UTC, YYYY-MM-DD)'**
+  String get serviceBillingEndDate;
+
+  /// No description provided for @serviceBillingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing could not be updated. Refresh and try again.'**
+  String get serviceBillingError;
+
+  /// No description provided for @serviceBillingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases are not available in this app.'**
+  String get serviceBillingUnavailable;
+
+  /// No description provided for @serviceBillingChangeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The next payment is too close, already created, or the subscription changed. Refresh billing before trying again.'**
+  String get serviceBillingChangeBlocked;
+
   /// No description provided for @serviceReviewWrite.
   ///
   /// In en, this message translates to:

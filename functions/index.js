@@ -31,6 +31,8 @@ const {createProviderMedia} = require("./service_provider_media");
 const {createDirectory} = require("./service_directory");
 const {createServiceReviews} = require("./service_reviews");
 const {createProviderStats} = require("./service_provider_stats");
+const {createServiceBilling} = require("./service_billing");
+const {stageOrigin} = require("./service_billing_environment");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -815,8 +817,55 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
 const idealPostcodesApiKey = defineSecret("IDEAL_POSTCODES_API_KEY");
 const goCardlessAccessToken = defineSecret("GOCARDLESS_ACCESS_TOKEN");
 const goCardlessWebhookSecret = defineSecret("GOCARDLESS_WEBHOOK_SECRET");
+const serviceSandboxToken = defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN");
+const serviceSandboxWebhookSecret = defineSecret("STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
 const GOCARDLESS_SANDBOX_API_BASE = "https://api-sandbox.gocardless.com";
 const GOCARDLESS_API_VERSION = "2015-07-06";
+
+function servicesSandboxOrigin() {
+  return stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN,
+    process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || admin.app().options.projectId ||
+      "builder-jobs-app");
+}
+const servicesBilling = createServiceBilling({
+  db: () => admin.firestore(),
+  active: isActiveUserDocument,
+  error: (code, message) => new HttpsError(code, message),
+  verify: verifyGoCardlessWebhookSignature,
+  stamp: (time) => admin.firestore.Timestamp.fromMillis(time),
+  checkoutOrigin: servicesSandboxOrigin,
+  returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + "/" : null,
+  api: () => {
+    const token = serviceSandboxToken.value();
+    if (!token || !servicesSandboxOrigin()) {
+      throw new HttpsError("failed-precondition", "Services Sandbox is not configured.");
+    }
+    return {
+      get: (path) => goCardlessGet(path, token, {privateErrors: true}),
+      post: (path, body, key) => goCardlessPost(path, body, token, key, {privateErrors: true}),
+    };
+  },
+});
+const servicesBillingOptions = {secrets: [serviceSandboxToken],
+  timeoutSeconds: 110, memory: "256MiB", maxInstances: 8};
+exports.getServiceProviderBilling = onCall(servicesBilling.status);
+exports.startServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.start);
+exports.refreshServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.refresh);
+exports.changeServiceProviderSandboxPlan = onCall(servicesBillingOptions, servicesBilling.change);
+exports.cancelServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.cancel);
+exports.setServiceProviderBillingAdmin = onCall(servicesBilling.changeAdmin);
+exports.serviceProviderSandboxWebhook = onRequest({
+  ...servicesBillingOptions, secrets: [serviceSandboxToken, serviceSandboxWebhookSecret],
+}, async (request, response) => {
+  if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
+  try {
+    const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
+      serviceSandboxWebhookSecret.value());
+    return response.sendStatus(status);
+  } catch (_) {
+    return response.sendStatus(503);
+  }
+});
 const DEFAULT_FUNCTION_REGION = "us-central1";
 const PAYMENT_GRACE_DAYS = 3;
 const TRIAL_DAYS = 30;
@@ -2191,11 +2240,12 @@ function gocardlessHeaders(accessToken, idempotencyKey) {
   return headers;
 }
 
-async function goCardlessPost(path, payload, accessToken, idempotencyKey) {
+async function goCardlessPost(path, payload, accessToken, idempotencyKey, options = {}) {
   const response = await fetch(`${GOCARDLESS_SANDBOX_API_BASE}${path}`, {
     method: "POST",
     headers: gocardlessHeaders(accessToken, idempotencyKey),
     body: JSON.stringify(payload),
+    ...(options.privateErrors ? {signal: AbortSignal.timeout(9000), redirect: "error"} : {}),
   });
 
   const text = await response.text();
@@ -2209,6 +2259,16 @@ async function goCardlessPost(path, payload, accessToken, idempotencyKey) {
   }
 
   if (!response.ok) {
+    if (options.privateErrors) {
+      const conflict = body.error?.errors?.find((item) => item.reason === "idempotent_creation_conflict")
+        ?.links?.conflicting_resource_id;
+      if (response.status === 409 && typeof conflict === "string" && /^[A-Z0-9]{3,45}$/.test(conflict)) {
+        const collection = ["/billing_requests", "/billing_request_flows", "/subscriptions"]
+          .find((item) => item === path);
+        if (collection) return goCardlessGet(collection + "/" + conflict, accessToken, options);
+      }
+      throw new HttpsError("unavailable", "Services Sandbox operation was not confirmed.");
+    }
     console.error(
       "GOCARDLESS SANDBOX API ERROR",
       JSON.stringify({
@@ -2249,10 +2309,11 @@ async function goCardlessPut(path, payload, accessToken) {
   return body;
 }
 
-async function goCardlessGet(path, accessToken) {
+async function goCardlessGet(path, accessToken, options = {}) {
   const response = await fetch(`${GOCARDLESS_SANDBOX_API_BASE}${path}`, {
     method: "GET",
     headers: gocardlessHeaders(accessToken),
+    ...(options.privateErrors ? {signal: AbortSignal.timeout(9000), redirect: "error"} : {}),
   });
 
   const text = await response.text();
@@ -2266,6 +2327,9 @@ async function goCardlessGet(path, accessToken) {
   }
 
   if (!response.ok) {
+    if (options.privateErrors) {
+      throw new HttpsError("unavailable", "Could not refresh Services Sandbox billing.");
+    }
     console.error(
       "GOCARDLESS SANDBOX API ERROR",
       JSON.stringify({

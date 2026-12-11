@@ -25,7 +25,8 @@ const directoryEnabled = (flag) => flag.get("publicDirectoryEnabled") === true &
 function listing(entitlement, now) {
   const expires = millis(entitlement?.listingExpiresAt);
   const started = entitlement?.listingStartsAt == null ? -Infinity : millis(entitlement.listingStartsAt);
-  if (entitlement?.status !== "active" || entitlement.listing !== true ||
+  if ((entitlement?.productFamily && entitlement.productFamily !== "services") ||
+      entitlement?.status !== "active" || entitlement.listing !== true ||
       !(started <= now && now < expires)) return null;
   const featuredUntil = millis(entitlement.featuredExpiresAt);
   const featuredStarts = entitlement.featuredStartsAt == null ? -Infinity :
@@ -62,9 +63,10 @@ function publicMedia(value, entitlement, now) {
   if (value?.publicationState !== "published") return {logo: null, cover: null, gallery: []};
   const valid = (id) => typeof id === "string" && MEDIA_ID.test(id);
   const logo = valid(value?.logo) ? value.logo : null;
-  const cover = valid(value?.cover) ? value.cover : null;
-  const gallery = entitlement.gallery === true && now < millis(entitlement.galleryExpiresAt) &&
-    Array.isArray(value?.gallery) ? [...new Set(value.gallery.filter(valid))].slice(0, 24) : [];
+  const expanded = entitlement.gallery === true && now < millis(entitlement.galleryExpiresAt);
+  const cover = expanded && valid(value?.cover) ? value.cover : null;
+  const gallery = expanded && Array.isArray(value?.gallery) ?
+    [...new Set(value.gallery.filter(valid))].slice(0, 24) : [];
   return {logo, cover, gallery};
 }
 
@@ -136,11 +138,13 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
   async function sync(providerId) {
     const db = getDb();
     const refs = ["users", PRIVATE, ENTITLEMENTS, INDEX].map((name) => db.collection(name).doc(providerId));
-    const [identity, source, entitlement, previous] = await db.getAll(...refs);
+    const [identity, source, entitlement, previous, flags] = await db.getAll(...refs, db.doc(FLAGS));
     const projection = publicProviderProjection(providerId, identity.data(), source.data());
     const town = projection?.location?.countryCode === "GB" ? projection.location.townCity : "";
     let area = geocodedProviderPoint(previous.data(), town);
-    if (projection?.inPerson && town && !area && entitlement.get("status") === "active" &&
+    if (projection?.inPerson && town && !area &&
+        (entitlement.get("source") !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true) &&
+        entitlement.get("status") === "active" &&
         entitlement.get("listing") === true && millis(entitlement.get("listingExpiresAt")) > clock()) {
       const cache = db.collection("service_directory_localities").doc(hash(normalize(town)));
       const stored = await cache.get();
@@ -188,6 +192,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
   }
 
   async function details(db, ids, now) {
+    const flags = await db.doc(FLAGS).get();
     const collections = ["users", PRIVATE, ENTITLEMENTS,
       "service_provider_review_summaries", "service_provider_public_media"];
     const snapshots = await getDocs(db, ids.flatMap((id) => collections.map((name) => db.collection(name).doc(id))));
@@ -195,6 +200,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     for (let i = 0; i < ids.length; i++) {
       const docs = snapshots.slice(i * collections.length, (i + 1) * collections.length);
       const rights = docs[2].data();
+      if (rights?.source === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) continue;
       const grant = listing(rights, now);
       const profile = grant && publicProviderProjection(ids[i], docs[0].data(), docs[1].data());
       if (!profile) continue;

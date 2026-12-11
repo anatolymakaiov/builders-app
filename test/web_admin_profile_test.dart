@@ -24,6 +24,7 @@ void main() {
       'operations',
       'requests',
       'serviceReviews',
+      'serviceBilling',
       'search',
       'view'
     ]);

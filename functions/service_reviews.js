@@ -104,6 +104,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
         link(db, uid), link(db, providerId), db.collection(COLLECTION).doc(serviceId),
         review(db, id), claim, duplicate, usage);
       if (!enabled(flags) || !customer(viewer) || !provider(owner, account) ||
+          (entitlement.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) ||
           !listing(entitlement.data(), now()) || sameGroup(myLink, theirLink) ||
           email === ownerEmail || email === accountEmail(owner.get("email"))) denied();
       const projection = publicProviderProjection(providerId, owner.data(), account.data());
@@ -286,7 +287,8 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       const projection = publicProviderProjection(providerId, owner.data(), providerAccount.data());
       const key = doc.get("draft.serviceId");
       const services = [];
-      if (listing(grant.data(), now()) && projection?.serviceIds.includes(key)) {
+      if (listing(grant.data(), now()) && projection?.serviceIds.includes(key) &&
+          (grant.get("source") !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true)) {
         const item = await db.collection(COLLECTION).doc(key).get();
         if (item.get("active") === true) services.push({id: key, name: item.get("name")});
       }

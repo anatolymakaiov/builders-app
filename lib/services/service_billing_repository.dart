@@ -1,0 +1,45 @@
+import 'package:cloud_functions/cloud_functions.dart';
+
+import 'service_taxonomy_repository.dart';
+
+class ServiceBillingRepository {
+  ServiceBillingRepository({TaxonomyCall? call})
+      : _call = call ??
+            ((name, payload) async => Map<String, dynamic>.from(
+                (await FirebaseFunctions.instance
+                        .httpsCallable(name)
+                        .call<dynamic>(payload))
+                    .data as Map));
+  final TaxonomyCall _call;
+
+  Future<Map<String, dynamic>> status() =>
+      _call('getServiceProviderBilling', {});
+  Future<Map<String, dynamic>> refresh() =>
+      _call('refreshServiceProviderSandboxBilling', {});
+  Future<Map<String, dynamic>> cancel() =>
+      _call('cancelServiceProviderSandboxBilling', {});
+
+  Future<Uri> start(Map plan) async {
+    final result = await _call('startServiceProviderSandboxBilling',
+        {'planId': plan['id'], 'version': plan['version'], 'accepted': true});
+    final url = Uri.parse(result['checkoutUrl'] as String);
+    if (url.scheme != 'https' ||
+        url.host != 'pay-sandbox.gocardless.com' ||
+        url.userInfo.isNotEmpty ||
+        url.port != 443) {
+      throw const FormatException('Unexpected checkout host');
+    }
+    return url;
+  }
+
+  Future<Map<String, dynamic>> change(Map plan, String date) =>
+      _call('changeServiceProviderSandboxPlan', {
+        'planId': plan['id'],
+        'version': plan['version'],
+        'date': date,
+        'accepted': true
+      });
+
+  Future<void> admin(Map<String, dynamic> input) async =>
+      _call('setServiceProviderBillingAdmin', input);
+}

@@ -8,7 +8,7 @@ const TYPES = ["view", "telephone", "email", "website"];
 const DAY = 86400000;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const access = (rights, now) => !!listing(rights, now) &&
-  ["professional", "featured"].includes(rights.plan);
+  ["professional", "featured"].includes(rights.plan) && rights.statistics !== false;
 const counts = (data) => Object.fromEntries(TYPES.map((key) =>
   [key, Number.isSafeInteger(data?.[key]) && data[key] > 0 ? data[key] : 0]));
 
@@ -31,11 +31,12 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
     const visit = db.doc("service_provider_stat_dedup/" + hash([key, provider, "view"].join("|")));
     const expiresAt = timestamp(time + 2 * DAY);
     await db.runTransaction(async (tx) => {
-      const [grant, person, account, prior, usage, myLink, theirLink] = await tx.getAll(
+      const [grant, person, account, prior, usage, myLink, theirLink, flags] = await tx.getAll(
         rights, owner, profile, seen, quota, db.doc("account_link_members/" + viewer),
-        db.doc("account_link_members/" + provider));
+        db.doc("account_link_members/" + provider), db.doc("feature_flags/stroyka_services"));
       if (myLink.get("groupId") && myLink.get("groupId") === theirLink.get("groupId")) return;
       if (prior.exists || (usage.get("count") || 0) >= 45 || !access(grant.data(), time)) return;
+      if (grant.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) return;
       if (type !== "view" && !(await tx.get(visit)).exists) return;
       const projection = publicProviderProjection(provider, person.data(), account.data());
       const contactKey = type === "email" ? "businessEmail" : type;
@@ -68,6 +69,7 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
         account.get("publicationState") === "suspended") throw error("permission-denied", "Provider required.");
     const time = now();
     if (flag.get("publicDirectoryEnabled") !== true || flag.get("catalogueEnabled") !== true ||
+        (entitlement.get("source") === "gocardless_sandbox" && flag.get("sandboxBillingEnabled") !== true) ||
         !access(entitlement.data(), time)) return {enabled: false};
     const stats = db.doc("service_provider_statistics/" + uid);
     if (period === "all") return {enabled: true, counts: counts((await stats.get()).data())};
