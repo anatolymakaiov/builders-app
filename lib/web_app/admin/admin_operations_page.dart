@@ -168,34 +168,37 @@ class _AdminOperationsPageState extends State<AdminOperationsPage> {
         border: Border.all(color: WebTheme.border),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: ListTile(
-        title: Text(title.isEmpty ? 'Untitled' : title,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(detail.where((part) => part.isNotEmpty).join(' · '),
-                maxLines: 3, overflow: TextOverflow.ellipsis),
-            Wrap(spacing: 4, children: [
-              if (view == AdminOperationalView.jobs ||
-                  view == AdminOperationalView.assignments)
-                _relation('Employer', employerId, widget.onOpenUser),
-              if (view == AdminOperationalView.assignments)
-                _relation('Worker', workerId, widget.onOpenUser),
-              if (view == AdminOperationalView.sites)
-                _relation('Employer', employerId, widget.onOpenUser),
-              if (view == AdminOperationalView.jobs ||
-                  view == AdminOperationalView.assignments)
-                _relation('Site', siteId, widget.onOpenSite),
-            ]),
-          ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          title: Text(title.isEmpty ? 'Untitled' : title,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(detail.where((part) => part.isNotEmpty).join(' · '),
+                  maxLines: 3, overflow: TextOverflow.ellipsis),
+              Wrap(spacing: 4, children: [
+                if (view == AdminOperationalView.jobs ||
+                    view == AdminOperationalView.assignments)
+                  _relation('Employer', employerId, widget.onOpenUser),
+                if (view == AdminOperationalView.assignments)
+                  _relation('Worker', workerId, widget.onOpenUser),
+                if (view == AdminOperationalView.sites)
+                  _relation('Employer', employerId, widget.onOpenUser),
+                if (view == AdminOperationalView.jobs ||
+                    view == AdminOperationalView.assignments)
+                  _relation('Site', siteId, widget.onOpenSite),
+              ]),
+            ],
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: view == AdminOperationalView.subscriptions
+              ? () => widget.onOpenUser(row.id)
+              : view == AdminOperationalView.assignments && siteId != null
+                  ? () => widget.onOpenSite(siteId)
+                  : () => widget.onOpenRecord(row),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: view == AdminOperationalView.subscriptions
-            ? () => widget.onOpenUser(row.id)
-            : view == AdminOperationalView.assignments && siteId != null
-                ? () => widget.onOpenSite(siteId)
-                : () => widget.onOpenRecord(row),
       ),
     );
   }

@@ -1,17 +1,18 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldPath, getFirestore} = require("firebase-admin/firestore");
 const {recomputeWorkerAvailability} =
   require("./recompute_worker_availability");
 
 async function run({commit = false, pageSize = 100} = {}) {
-  if (!admin.apps.length) admin.initializeApp();
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp();
+  const db = getFirestore();
   const counts = {scanned: 0, changed: 0, errors: 0, errorCodes: {}};
   let last = null;
   while (true) {
     let query = db.collection("users").where("role", "==", "worker")
-      .orderBy(admin.firestore.FieldPath.documentId()).limit(pageSize);
+      .orderBy(FieldPath.documentId()).limit(pageSize);
     if (last) query = query.startAfter(last);
     const page = await query.get();
     if (page.empty) break;

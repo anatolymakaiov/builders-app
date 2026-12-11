@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const admin = require("firebase-admin");
+const {getApp, deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const firebase = require("firebase/compat/app");
 require("firebase/compat/firestore");
 const {ref, uploadBytes, getMetadata, deleteObject, listAll} = require("firebase/storage");
@@ -50,7 +51,7 @@ test("Firestore and callable rules keep provider accounts out of employment", {
   const env = await initializeTestEnvironment({projectId, firestore: {rules: rules("firestore.rules")}});
   const oldConfig = process.env.FIREBASE_CONFIG;
   process.env.FIREBASE_CONFIG = JSON.stringify({projectId});
-  const app = admin.initializeApp({projectId}, "services-foundation");
+  const app = initializeApp({projectId}, "services-foundation");
   const functions = require("../index");
   const db = env.authenticatedContext(providerId).firestore();
   const other = env.authenticatedContext("provider-b").firestore();
@@ -60,7 +61,7 @@ test("Firestore and callable rules keep provider accounts out of employment", {
   const moderator = env.authenticatedContext("moderator").firestore();
   const anon = env.unauthenticatedContext().firestore();
   const clock = firebase.firestore.FieldValue.serverTimestamp;
-  const server = app.firestore();
+  const server = getFirestore(app);
   try {
     await Promise.all([
       server.doc("users/" + providerId).set(provider),
@@ -172,8 +173,8 @@ test("Firestore and callable rules keep provider accounts out of employment", {
   } finally {
     await env.clearFirestore();
     await env.cleanup();
-    await app.delete();
-    await admin.app().delete();
+    await deleteApp(app);
+    await deleteApp(getApp());
     if (oldConfig == null) delete process.env.FIREBASE_CONFIG;
     else process.env.FIREBASE_CONFIG = oldConfig;
   }

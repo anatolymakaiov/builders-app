@@ -6,20 +6,12 @@ Keep Services rollout flags false (or missing) outside authorized testing.
 
 ## Release blockers
 
-- Google's [eMudhra remediation advisory](https://firebase.google.com/support/guides/compromised-emudhra-intermediate-ca)
-  requires Flutter 3.47.8 / Dart 3.13.7 or later for affected Dart TLS targets,
-  including Android. Local Flutter is 3.41.3 / Dart 3.11.1. Apple Firebase
-  Firestore needs `cloud_firestore` 7.1.0 or later, or the applicable 6.10.1
-  backport, and FirebaseFirestore 12.19.3/13.1.1 or later. Current lockfiles
-  resolve `cloud_firestore` 5.6.12 and FirebaseFirestore 11.15.0. Perform a
-  dedicated SDK migration, rebuild, and verify affected production clients.
-- `npm audit --omit=dev` reported 34 findings (4 critical, 16 high, 12
-  moderate, 2 low), including `protobufjs` 7.5.4, `node-forge` 1.3.3,
-  `express` 4.22.1 and `@fastify/busboy` 3.2.0 dependency paths. A finding
-  is not proof an application endpoint is exploitable. Review patched
-  dependency trees with supported Firebase Admin/Functions versions, rescan,
-  and rerun emulator and billing regression tests. Examples: [protobufjs](https://github.com/advisories/GHSA-66ff-xgx4-vchm),
-  [Forge](https://github.com/advisories/GHSA-2328-f5f3-gj25).
+- [Security remediation](stroyka_security_remediation.md) records the patched
+  SDKs and zero final npm findings. Use Flutter 3.47.8 / Dart 3.13.7 or later
+  and keep the verified Firestore Apple 12.19.3 backport or a supported newer
+  patch. Recheck the audited lock and managed Node runtime before staging.
+  A local build or Git push does not update deployed Functions or already
+  installed mobile apps; follow the release gates below.
 - No real-device acceptance or isolated, hosted GoCardless Sandbox mandate
   and signed webhook was confirmed. The checked-in tests mock the payment
   provider or use an administrator test grant. Do not enable real charges.

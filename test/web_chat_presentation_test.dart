@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_app/web_app/pages/chats/web_chat_media_widgets.dart';
@@ -11,16 +12,37 @@ import 'package:test_app/web_app/services/web_chat_media_service.dart';
 import 'package:test_app/web_app/services/web_chats_data_service.dart';
 import 'package:test_app/web_app/theme/web_theme.dart';
 
-Future<Uint8List> _testImage(int width, int height) async {
+Future<ui.Image> _testFrame(int width, int height) {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(
     ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
     ui.Paint()..color = const ui.Color(0xFF4488AA),
   );
-  final image = await recorder.endRecording().toImage(width, height);
+  return recorder.endRecording().toImage(width, height);
+}
+
+Future<Uint8List> _testImage(int width, int height) async {
+  final image = await _testFrame(width, height);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   return bytes!.buffer.asUint8List();
+}
+
+class _FrameProvider extends ImageProvider<_FrameProvider> {
+  const _FrameProvider(this.image);
+  final ui.Image image;
+
+  @override
+  Future<_FrameProvider> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _FrameProvider key,
+    ImageDecoderCallback decode,
+  ) => OneFrameImageStreamCompleter(
+    SynchronousFuture(ImageInfo(image: image.clone())),
+  );
 }
 
 void main() {
@@ -290,10 +312,15 @@ void main() {
     );
   });
 
-  testWidgets('Web gallery keeps mixed order and landscape full width',
-      (tester) async {
-    final portrait = (await tester.runAsync(() => _testImage(10, 20)))!;
-    final landscape = (await tester.runAsync(() => _testImage(20, 10)))!;
+  testWidgets('Web gallery keeps mixed order and landscape full width', (
+    tester,
+  ) async {
+    final portrait = (await tester.runAsync(() => _testFrame(10, 20)))!;
+    final landscape = (await tester.runAsync(() => _testFrame(20, 10)))!;
+    addTearDown(portrait.dispose);
+    addTearDown(landscape.dispose);
+    final portraitProvider = _FrameProvider(portrait);
+    final landscapeProvider = _FrameProvider(landscape);
     final images = [
       for (var index = 0; index < 7; index++)
         WebChatAttachment(
@@ -306,26 +333,23 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
             child: WebChatAttachmentsView(
-          attachments: images,
-          isMine: false,
-          imageProviderFor: (url) => MemoryImage(
-            url.contains('photo-2') || url.contains('photo-6')
-                ? landscape
-                : portrait,
+              attachments: images,
+              isMine: false,
+              imageProviderFor: (url) =>
+                  url.contains('photo-2') || url.contains('photo-6')
+                  ? landscapeProvider
+                  : portraitProvider,
+              imagePreviewBuilder: (attachment, width, height) =>
+                  ColoredBox(key: Key(attachment.fileName), color: Colors.blue),
+            ),
           ),
-          imagePreviewBuilder: (attachment, width, height) => ColoredBox(
-            key: Key(attachment.fileName),
-            color: Colors.blue,
-          ),
-        )),
+        ),
       ),
-    ));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
     final rects = [
@@ -527,14 +551,16 @@ void main() {
     }
   });
 
-  testWidgets('voice playback failure can be retried and URL change resets it',
-      (tester) async {
-    const voice = WebChatAttachment(
-      type: 'audio',
-      url: 'https://example.com/voice.m4a',
-      fileName: 'voice.m4a',
-    );
-    Future<void> showVoice(String url) => tester.pumpWidget(MaterialApp(
+  testWidgets(
+    'voice playback failure can be retried and URL change resets it',
+    (tester) async {
+      const voice = WebChatAttachment(
+        type: 'audio',
+        url: 'https://example.com/voice.m4a',
+        fileName: 'voice.m4a',
+      );
+      Future<void> showVoice(String url) => tester.pumpWidget(
+        MaterialApp(
           home: Scaffold(
             body: WebChatAttachmentsView(
               attachments: [
@@ -542,22 +568,36 @@ void main() {
                   type: 'audio',
                   url: url,
                   fileName: voice.fileName,
-                )
+                ),
               ],
               isMine: true,
             ),
           ),
-        ));
+        ),
+      );
 
-    await showVoice(voice.url);
-    expect(find.text('0:00 / --:--'), findsOneWidget);
-    await tester.tap(find.byTooltip('Play voice message'));
-    await tester.pump();
-    expect(find.text('Voice playback is only available in a browser.'),
-        findsOneWidget);
-    await showVoice('https://example.com/another.m4a');
-    expect(find.text('0:00 / --:--'), findsOneWidget);
-  });
+      await showVoice(voice.url);
+      expect(find.text('0:00 / --:--'), findsOneWidget);
+      Future<void> playAndExpectFailure() async {
+        await tester.tap(find.byTooltip('Play voice message'));
+        final message = kIsWeb
+            ? find.textContaining('Voice message could not be played.')
+            : find.text('Voice playback is only available in a browser.');
+        for (var i = 0; i < 40 && message.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump();
+        }
+        expect(message, findsOneWidget);
+      }
+
+      await playAndExpectFailure();
+      await playAndExpectFailure();
+      await showVoice('data:audio/mp4;base64,AAA=');
+      expect(find.text('0:00 / --:--'), findsOneWidget);
+    },
+  );
 
   test('legacy Mobile voice URL is available to the Web attachment viewer', () {
     final attachments = normalizeWebChatAttachments({

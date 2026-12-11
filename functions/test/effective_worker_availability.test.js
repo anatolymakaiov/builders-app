@@ -3,7 +3,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const {deriveEffectiveAvailability} = require("../effective_worker_availability");
-const admin = require("firebase-admin");
+const {deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {recomputeWorkerAvailability} =
   require("../recompute_worker_availability");
 
@@ -113,9 +114,9 @@ test("available-from date inside future assignment shifts to first safe day", ()
 test("recompute writes a PII-free, idempotent discovery projection", {
   skip: !process.env.FIRESTORE_EMULATOR_HOST,
 }, async () => {
-  const app = admin.initializeApp({projectId: "stroyka-availability-recompute"},
+  const app = initializeApp({projectId: "stroyka-availability-recompute"},
     "availability-recompute-test");
-  const db = app.firestore();
+  const db = getFirestore(app);
   const workerId = "availabilityWorker001";
   try {
     await db.collection("users").doc(workerId).set({
@@ -143,6 +144,6 @@ test("recompute writes a PII-free, idempotent discovery projection", {
     assert.equal(afterDelete.effective.effectiveAvailabilityStatus,
       "available_now");
   } finally {
-    await app.delete();
+    await deleteApp(app);
   }
 });

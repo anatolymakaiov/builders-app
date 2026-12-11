@@ -146,7 +146,7 @@ class IdealPostcodesAddressLookupService implements AddressLookupService {
 
 /// Postcodes.io supplies postcode geography, not individual street addresses.
 class PostcodesIoAddressLookupService extends AddressLookupService {
-  PostcodesIoAddressLookupService({http.Client? client}) : _client = client;
+  PostcodesIoAddressLookupService({this._client});
 
   final http.Client? _client;
 

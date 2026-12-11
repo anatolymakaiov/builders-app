@@ -18,8 +18,7 @@ class AdminDirectoryPageResult {
 }
 
 class AdminDirectoryService {
-  AdminDirectoryService({FirebaseFunctions? functions})
-      : _functions = functions;
+  AdminDirectoryService({this._functions});
 
   final FirebaseFunctions? _functions;
 

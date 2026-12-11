@@ -902,26 +902,29 @@ class _SuggestionPanel extends StatelessWidget {
           ),
         ],
       ),
-      child: ListView.separated(
-        shrinkWrap: true,
-        padding: EdgeInsets.zero,
-        itemCount: suggestions.length,
-        separatorBuilder: (_, __) => Divider(
-          height: 1,
-          color: AppColors.blueprintLine.withValues(alpha: 0.08),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListView.separated(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          itemCount: suggestions.length,
+          separatorBuilder: (_, __) => Divider(
+            height: 1,
+            color: AppColors.blueprintLine.withValues(alpha: 0.08),
+          ),
+          itemBuilder: (context, index) {
+            final role = suggestions[index];
+            return ListTile(
+              dense: true,
+              title: Text(
+                role.canonical,
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+              subtitle: Text(role.category),
+              onTap: () => onSelected(role),
+            );
+          },
         ),
-        itemBuilder: (context, index) {
-          final role = suggestions[index];
-          return ListTile(
-            dense: true,
-            title: Text(
-              role.canonical,
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            subtitle: Text(role.category),
-            onTap: () => onSelected(role),
-          );
-        },
       ),
     );
   }

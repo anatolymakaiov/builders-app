@@ -3,7 +3,11 @@ const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require("fir
 const { HttpsError, onCall, onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
-const admin = require("firebase-admin");
+const {getApp, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldPath, FieldValue, getFirestore, Timestamp} = require("firebase-admin/firestore");
+const {getMessaging} = require("firebase-admin/messaging");
+const {getStorage} = require("firebase-admin/storage");
 const {convertHeicToJpeg} = require("./web_image_derivative");
 const {
   SUCCESSFUL_PAYMENT_STATUSES,
@@ -57,17 +61,17 @@ const {safeState: safeAskState, safeProfile: safeAskProfile,
 const {validateVoiceRequest, transcribeWithOpenAI, voiceRoleAllowed} =
   require("./ask_stroyka_voice");
 
-admin.initializeApp();
+initializeApp();
 
-const providerWorkspace = createProviderWorkspace(() => admin.firestore(),
+const providerWorkspace = createProviderWorkspace(() => getFirestore(),
   (code, message, details) => new HttpsError(code, message, details),
-  () => admin.firestore.FieldValue.serverTimestamp());
+  () => FieldValue.serverTimestamp());
 exports.serviceProviderRegistrationAvailable = onCall(providerWorkspace.availability);
 exports.beginServiceProviderRegistration = onCall(providerWorkspace.begin);
 exports.getServiceProviderWorkspace = onCall(providerWorkspace.get);
 exports.saveServiceProviderWorkspace = onCall(providerWorkspace.save);
-const providerMedia = createProviderMedia(() => admin.firestore(), () => admin.storage().bucket(),
-  (code, message) => new HttpsError(code, message), () => admin.firestore.FieldValue.serverTimestamp());
+const providerMedia = createProviderMedia(() => getFirestore(), () => getStorage().bucket(),
+  (code, message) => new HttpsError(code, message), () => FieldValue.serverTimestamp());
 exports.listServiceProviderMedia = onCall(providerMedia.list);
 exports.readServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxInstances: 6},
   providerMedia.read);
@@ -75,9 +79,9 @@ exports.addServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxI
   providerMedia.add);
 exports.removeServiceProviderMedia = onCall(providerMedia.remove);
 
-const serviceTaxonomy = createTaxonomyHandlers(() => admin.firestore(),
+const serviceTaxonomy = createTaxonomyHandlers(() => getFirestore(),
   (code, message) => new HttpsError(code, message),
-  (date) => admin.firestore.Timestamp.fromDate(date), undefined, async (tx, owner, id, status, person) => {
+  (date) => Timestamp.fromDate(date), undefined, async (tx, owner, id, status, person) => {
     const locale = String(person.settings?.language || person.language || "en").split(/[-_]/)[0];
     const labels = {
       approved: ["Service request approved", "Запрос услуги одобрен", "Запит послуги схвалено", "Zatwierdzono prośbę o usługę"],
@@ -97,27 +101,27 @@ exports.putServiceTaxonomyEntry = onCall(serviceTaxonomy.put);
 exports.manageOwnServiceProposals = onCall(serviceTaxonomy.ownerRequests);
 
 const serviceDirectory = createDirectory({
-  db: () => admin.firestore(),
+  db: () => getFirestore(),
   error: (code, message) => new HttpsError(code, message),
-  timestamp: (time) => admin.firestore.Timestamp.fromMillis(time),
-  bucket: () => admin.storage().bucket(),
+  timestamp: (time) => Timestamp.fromMillis(time),
+  bucket: () => getStorage().bucket(),
   active: isActiveUserDocument,
 });
 exports.serviceDirectoryAvailable = onCall(serviceDirectory.availability);
 exports.findServiceDirectoryLocalities = onCall(serviceDirectory.locality);
 exports.searchServiceDirectory = onCall(serviceDirectory.search);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
-const serviceReviewStamp = (time) => admin.firestore.Timestamp.fromMillis(time);
-const serviceAdmin = createServiceAdmin({db: () => admin.firestore(), error: serviceReviewError,
+const serviceReviewStamp = (time) => Timestamp.fromMillis(time);
+const serviceAdmin = createServiceAdmin({db: () => getFirestore(), error: serviceReviewError,
   active: isActiveUserDocument, stamp: serviceReviewStamp});
 exports.readServiceManagement = onCall(serviceAdmin.read);
 exports.updateServiceManagement = onCall(serviceAdmin.act);
 exports.manageServiceProviderPhotos = onCall({memory: "256MiB", concurrency: 2, maxInstances: 5, timeoutSeconds: 120},
-  createServiceAdminMedia({db: () => admin.firestore(), bucket: () => admin.storage().bucket(),
+  createServiceAdminMedia({db: () => getFirestore(), bucket: () => getStorage().bucket(),
     active: isActiveUserDocument, error: serviceReviewError, stamp: serviceReviewStamp}));
 const providerStats = createProviderStats({
-  db: () => admin.firestore(), directory: serviceDirectory, error: serviceReviewError,
-  timestamp: serviceReviewStamp, increment: (amount) => admin.firestore.FieldValue.increment(amount),
+  db: () => getFirestore(), directory: serviceDirectory, error: serviceReviewError,
+  timestamp: serviceReviewStamp, increment: (amount) => FieldValue.increment(amount),
 });
 exports.getServiceDirectoryProfile = onCall((request) =>
   serviceDirectory.profile(request, providerStats.record));
@@ -125,11 +129,11 @@ exports.listPublicServiceReviews = onCall(serviceDirectory.listReviews);
 exports.recordServiceProviderContact = onCall(providerStats.interaction);
 exports.getServiceProviderStatistics = onCall(providerStats.dashboard);
 const serviceReviews = createServiceReviews({
-  db: () => admin.firestore(), error: serviceReviewError, active: isActiveUserDocument,
+  db: () => getFirestore(), error: serviceReviewError, active: isActiveUserDocument,
   notify: reviewNotification, stamp: serviceReviewStamp,
   identityEmail: async (uid) => {
     try {
-      return (await admin.auth().getUser(uid)).email;
+      return (await getAuth().getUser(uid)).email;
     } catch (error) {
       if (error.code === "auth/user-not-found") return null;
       throw error;
@@ -151,11 +155,11 @@ exports.reportServiceDirectoryProvider = onCall(serviceDirectory.report);
 const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
 
 const employerVacancyAi = require("./employer_vacancy_ai").createHandlers({
-  getDb: () => admin.firestore(),
+  getDb: () => getFirestore(),
   secret: () => askStroykaApiKey.value(),
   error: (code, reason) => new HttpsError(code, "Vacancy assistant request failed.", {reason}),
   active: isActiveUserDocument,
-  timestampFromMillis: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+  timestampFromMillis: (millis) => Timestamp.fromMillis(millis),
 });
 const employerVacancyAiOptions = {secrets: [askStroykaApiKey],
   timeoutSeconds: 60, memory: "256MiB", maxInstances: 10};
@@ -183,7 +187,7 @@ exports.transcribeAskStroykaVoice = onCall({secrets: [askStroykaApiKey],
         "Record a supported voice request.");
   }
   const uid = request.auth.uid;
-  const db = admin.firestore();
+  const db = getFirestore();
   const [profile, settings] = await Promise.all([
     db.collection("users").doc(uid).get(),
     db.collection("feature_flags").doc("ask_stroyka").get(),
@@ -209,7 +213,7 @@ exports.transcribeAskStroykaVoice = onCall({secrets: [askStroykaApiKey],
     }
     tx.set(limitRef, {count: count + 1, minute,
       minuteCount: minuteCount + 1,
-      expiresAt: admin.firestore.Timestamp.fromMillis(now.getTime() + 172800000)},
+      expiresAt: Timestamp.fromMillis(now.getTime() + 172800000)},
     {merge: true});
   });
   const started = Date.now();
@@ -244,7 +248,7 @@ exports.interpretAskStroyka = onCall({secrets: [askStroykaApiKey],
     throw new HttpsError("invalid-argument", "Enter a short job search request.");
   }
   const uid = request.auth.uid;
-  const db = admin.firestore();
+  const db = getFirestore();
   const [profile, settings] = await Promise.all([
     db.collection("users").doc(uid).get(),
     db.collection("feature_flags").doc("ask_stroyka").get(),
@@ -269,7 +273,7 @@ exports.interpretAskStroyka = onCall({secrets: [askStroykaApiKey],
     }
     tx.set(limitRef, {count: count + 1, minute,
       minuteCount: minuteCount + 1,
-      expiresAt: admin.firestore.Timestamp.fromMillis(now.getTime() + 172800000)},
+      expiresAt: Timestamp.fromMillis(now.getTime() + 172800000)},
     {merge: true});
   });
   const started = Date.now();
@@ -296,28 +300,28 @@ exports.interpretAskStroyka = onCall({secrets: [askStroykaApiKey],
 });
 
 exports.syncSiteEventReminders = onDocumentWritten("site_events/{eventId}", async (event) => {
-  await syncReminders(admin.firestore(), "site_event", event.params.eventId,
-    event.data?.after?.data(), admin.firestore.FieldValue);
+  await syncReminders(getFirestore(), "site_event", event.params.eventId,
+    event.data?.after?.data(), FieldValue);
 });
 
 exports.syncWorkerCalendarReminders = onDocumentWritten(
   "users/{workerId}/calendar_events/{eventId}", async (event) => {
     const data = event.data?.after?.data();
-    await syncReminders(admin.firestore(), "worker_event",
+    await syncReminders(getFirestore(), "worker_event",
       `${event.params.workerId}:${event.params.eventId}`,
       data?.workerId === event.params.workerId ? data : null,
-      admin.firestore.FieldValue);
+      FieldValue);
   });
 
 exports.syncAssignmentReminders = onDocumentWritten("assignments/{assignmentId}", async (event) => {
-  await syncReminders(admin.firestore(), "assignment", event.params.assignmentId,
-    event.data?.after?.data(), admin.firestore.FieldValue);
+  await syncReminders(getFirestore(), "assignment", event.params.assignmentId,
+    event.data?.after?.data(), FieldValue);
 });
 
 exports.deliverOperationalReminders = onSchedule({
   schedule: "every 1 minutes", timeZone: "Etc/UTC",
 }, async () => {
-  await deliverDueReminders(admin.firestore(), new Date(), admin.firestore.FieldValue);
+  await deliverDueReminders(getFirestore(), new Date(), FieldValue);
 });
 
 exports.setAssignmentReminderPreferences = onCall(async (request) => {
@@ -328,7 +332,7 @@ exports.setAssignmentReminderPreferences = onCall(async (request) => {
       !validOffsets(startOffsets) || !validOffsets(finishOffsets)) {
     throw new HttpsError("invalid-argument", "Invalid reminder preferences.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [user, assignment] = await Promise.all([
     db.collection("users").doc(request.auth.uid).get(),
     db.collection("assignments").doc(assignmentId).get(),
@@ -339,7 +343,7 @@ exports.setAssignmentReminderPreferences = onCall(async (request) => {
   }
   await assignment.ref.update({startReminderOffsetsMinutes: startOffsets,
     finishReminderOffsetsMinutes: finishOffsets,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+    updatedAt: FieldValue.serverTimestamp()});
   return {updated: true};
 });
 
@@ -350,7 +354,7 @@ exports.getAssignmentReminderPreferences = onCall(async (request) => {
       !/^[A-Za-z0-9_-]{10,150}$/.test(assignmentId)) {
     throw new HttpsError("invalid-argument", "Invalid assignment.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [user, assignment] = await Promise.all([
     db.collection("users").doc(request.auth.uid).get(),
     db.collection("assignments").doc(assignmentId).get(),
@@ -368,13 +372,13 @@ exports.getAssignmentReminderPreferences = onCall(async (request) => {
 
 exports.inviteWorkersToVacancy = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  return inviteWorkers(admin.firestore(), request.auth.uid, request.data);
+  return inviteWorkers(getFirestore(), request.auth.uid, request.data);
 });
 
 exports.getEmployerEntitlements = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
   const uid = request.auth.uid;
-  const db = admin.firestore();
+  const db = getFirestore();
   const now = new Date();
   const month = now.toISOString().slice(0, 7).replace("-", "");
   const [user, usage] = await Promise.all([
@@ -397,7 +401,7 @@ exports.getEmployerEntitlements = onCall(async (request) => {
 
 exports.createTalentOutreach = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  const user = await admin.firestore().collection("users")
+  const user = await getFirestore().collection("users")
     .doc(request.auth.uid).get();
   if (!user.exists ||
       !resolveEmployerEntitlements(user.data()).canUseTalentOutreach) {
@@ -409,24 +413,24 @@ exports.createTalentOutreach = onCall(async (request) => {
 
 exports.respondToVacancyInvitation = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  return respondToInvitation(admin.firestore(), request.auth.uid, request.data);
+  return respondToInvitation(getFirestore(), request.auth.uid, request.data);
 });
 
 exports.closeVacancyInvitations = onDocumentWritten("jobs/{jobId}", async (event) => {
-  await closeInvitations(admin.firestore(), event.params.jobId,
+  await closeInvitations(getFirestore(), event.params.jobId,
     event.data?.after?.data());
 });
 
 exports.applyVacancyInvitation = onDocumentWritten(
   "applications/{applicationId}", async (event) => {
-    await markApplicationInvitations(admin.firestore(), event.data?.after?.data());
+    await markApplicationInvitations(getFirestore(), event.data?.after?.data());
   });
 
 exports.createAcceptedWorkAssignments = onDocumentWritten(
   "applications/{applicationId}", async (event) => {
-    await createAcceptedAssignments(admin.firestore(), event.params.applicationId,
+    await createAcceptedAssignments(getFirestore(), event.params.applicationId,
       event.data?.before?.data(), event.data?.after?.data(),
-      admin.firestore.FieldValue);
+      FieldValue);
   });
 
 exports.syncAssignmentWorkerAvailability = onDocumentWritten(
@@ -435,7 +439,7 @@ exports.syncAssignmentWorkerAvailability = onDocumentWritten(
     const after = event.data?.after?.data();
     for (const workerId of new Set([before?.workerId, after?.workerId]
       .filter(Boolean))) {
-      await recomputeWorkerAvailability(admin.firestore(), workerId);
+      await recomputeWorkerAvailability(getFirestore(), workerId);
     }
   });
 
@@ -445,14 +449,14 @@ exports.syncWorkerUnavailability = onDocumentWritten(
     const after = event.data?.after?.data();
     for (const workerId of new Set([before?.workerId, after?.workerId]
       .filter(Boolean))) {
-      await recomputeWorkerAvailability(admin.firestore(), workerId);
+      await recomputeWorkerAvailability(getFirestore(), workerId);
     }
   });
 
 exports.refreshWorkerAvailability = onSchedule({
   schedule: "every day 00:15", timeZone: "Etc/UTC",
 }, async () => {
-  const db = admin.firestore();
+  const db = getFirestore();
   const now = new Date();
   while (true) {
     const query = db.collection("worker_discovery")
@@ -476,7 +480,7 @@ exports.checkRegistrationIdentity = onCall(async (request) => {
       value.length > 254 || value.trim().length < 3) {
     throw new HttpsError("invalid-argument", "Invalid identity lookup.");
   }
-  const blocked = await identityInUse(admin.firestore(), {
+  const blocked = await identityInUse(getFirestore(), {
     kind, value, currentUid: request.auth?.uid || "",
   });
   return {blocked};
@@ -484,7 +488,7 @@ exports.checkRegistrationIdentity = onCall(async (request) => {
 
 exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (event) => {
   const uid = event.params.userId;
-  const db = admin.firestore();
+  const db = getFirestore();
   const userRef = db.collection("users").doc(uid);
   const publicRef = db.collection("public_profiles").doc(uid);
   await db.runTransaction(async (transaction) => {
@@ -511,7 +515,7 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
 
 exports.syncPublicServiceProviderProfile = onDocumentWritten(
   `${serviceProviderAccounts}/{providerId}`,
-  (event) => Promise.all([syncProviderProjection(admin.firestore(), event.params.providerId),
+  (event) => Promise.all([syncProviderProjection(getFirestore(), event.params.providerId),
     serviceDirectory.sync(event.params.providerId)]),
 );
 
@@ -522,7 +526,7 @@ exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event
   const after = event.data?.after.data();
   const directoryRelevant = isServiceProvider(before) !== isServiceProvider(after) ||
     isActiveUserDocument(before) !== isActiveUserDocument(after);
-  return Promise.all([syncProviderProjection(admin.firestore(), event.params.userId),
+  return Promise.all([syncProviderProjection(getFirestore(), event.params.userId),
     ...(directoryRelevant ? [serviceDirectory.sync(event.params.userId)] : [])]);
 });
 
@@ -538,7 +542,7 @@ exports.resolveTeamWorker = onCall(async (request) => {
   if (!teamId || query.length < 2) {
     throw new HttpsError("invalid-argument", "Enter a worker identifier.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [team, user] = await Promise.all([
     db.collection("teams").doc(teamId).get(),
     db.collection("users").doc(request.auth.uid).get(),
@@ -573,7 +577,7 @@ exports.resolveTeamWorker = onCall(async (request) => {
 
 async function requireWebAdmin(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  const snapshot = await admin.firestore().collection("users").doc(request.auth.uid).get();
+  const snapshot = await getFirestore().collection("users").doc(request.auth.uid).get();
   if (cleanText((snapshot.data() || {}).role).toLowerCase() !== "admin") {
     throw new HttpsError("permission-denied", "Administrator access required.");
   }
@@ -645,7 +649,7 @@ exports.listAdminDirectory = onCall({timeoutSeconds: 120, memory: "512MiB"}, asy
     professionTerms: role === "worker" && Array.isArray(input.professionTerms)
       ? input.professionTerms.slice(0, 80).map((term) => cleanText(term).slice(0, 80)) : [],
   };
-  const db = admin.firestore();
+  const db = getFirestore();
   let cursor = cleanText(input.cursor).slice(0, 150);
   let hasMore = false;
   const records = [];
@@ -653,7 +657,7 @@ exports.listAdminDirectory = onCall({timeoutSeconds: 120, memory: "512MiB"}, asy
     let query = db.collection("users")
       .where("role", role === "employer" ? "in" : "==",
         role === "employer" ? ["employer", "company"] : role)
-      .orderBy(admin.firestore.FieldPath.documentId()).limit(30);
+      .orderBy(FieldPath.documentId()).limit(30);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     if (snapshot.empty) { hasMore = false; break; }
@@ -685,11 +689,11 @@ exports.listAdminSubscriptions = onCall(async (request) => {
   if (cursor && !/^[A-Za-z0-9_-]+$/.test(cursor)) {
     throw new HttpsError("invalid-argument", "Invalid page cursor.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const now = new Date();
   const month = now.toISOString().slice(0, 7).replace("-", "");
   let query = db.collection("users").where("role", "in", ["employer", "company"])
-    .orderBy(admin.firestore.FieldPath.documentId()).limit(25);
+    .orderBy(FieldPath.documentId()).limit(25);
   if (cursor) query = query.startAfter(cursor);
   const snapshot = await query.get();
   const usageRefs = snapshot.docs.map((doc) =>
@@ -714,11 +718,11 @@ exports.createAdminBroadcast = onCall(async (request) => {
       !/^[a-zA-Z0-9_-]{12,80}$/.test(requestId)) {
     throw new HttpsError("invalid-argument", "Audience, subject and message are required.");
   }
-  const ref = admin.firestore().collection("admin_broadcasts").doc(requestId);
+  const ref = getFirestore().collection("admin_broadcasts").doc(requestId);
   try {
     await ref.create({audience, subject, message, senderId: request.auth.uid,
       status: "queued", deliveredCount: 0, lastUserId: "",
-      createdAt: admin.firestore.FieldValue.serverTimestamp()});
+      createdAt: FieldValue.serverTimestamp()});
   } catch (error) {
     if (error.code !== 6) throw error;
     const previous = await ref.get();
@@ -742,14 +746,14 @@ async function createBroadcastDocument(ref, data) {
 }
 
 async function deliverAdminBroadcast(ref, data) {
-  const db = admin.firestore();
+  const db = getFirestore();
   const audience = data.audience;
-  let query = db.collection("users").orderBy(admin.firestore.FieldPath.documentId()).limit(100);
+  let query = db.collection("users").orderBy(FieldPath.documentId()).limit(100);
   if (audience !== "all") {
     query = db.collection("users")
       .where("role", audience === "employer" ? "in" : "==",
         audience === "employer" ? ["employer", "company"] : audience)
-      .orderBy(admin.firestore.FieldPath.documentId()).limit(100);
+      .orderBy(FieldPath.documentId()).limit(100);
   }
   if (data.lastUserId) query = query.startAfter(data.lastUserId);
   const users = await query.get();
@@ -759,7 +763,7 @@ async function deliverAdminBroadcast(ref, data) {
     if (!matchesBroadcastAudience(audience, profile)) continue;
     const id = broadcastTargetId(ref.id, user.id);
     const threadId = `broadcast_${id}`;
-    const now = data.createdAt || admin.firestore.Timestamp.now();
+    const now = data.createdAt || Timestamp.now();
     const base = {subject: data.subject, message: data.message,
       audienceType: audience, broadcastId: ref.id, createdAt: now};
     const name = cleanText(profile.companyName || profile.name || profile.displayName ||
@@ -803,12 +807,12 @@ async function deliverAdminBroadcast(ref, data) {
   await ref.update({lastUserId: users.empty ? data.lastUserId : users.docs.at(-1).id,
     ...(deliveredCount == null ? {} : {deliveredCount}),
     status: hasMore ? "queued" : "complete", leaseUntil: null,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+    updatedAt: FieldValue.serverTimestamp()});
 }
 
 exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
   timeoutSeconds: 300, memory: "512MiB"}, async () => {
-  const db = admin.firestore();
+  const db = getFirestore();
   const [queued, sending] = await Promise.all([
     db.collection("admin_broadcasts").where("status", "==", "queued").limit(5).get(),
     db.collection("admin_broadcasts").where("status", "==", "sending").limit(5).get(),
@@ -821,7 +825,7 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
           !(data?.status === "sending" &&
             (data.leaseUntil?.toMillis() || 0) < Date.now())) return null;
       tx.update(snapshot.ref, {status: "sending",
-        leaseUntil: admin.firestore.Timestamp.fromMillis(Date.now() + 330000)});
+        leaseUntil: Timestamp.fromMillis(Date.now() + 330000)});
       return data;
     });
     if (!claimed) continue;
@@ -845,15 +849,15 @@ const GOCARDLESS_API_VERSION = "2015-07-06";
 
 function servicesSandboxOrigin() {
   return stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN,
-    process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || admin.app().options.projectId ||
+    process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || getApp().options.projectId ||
       "builder-jobs-app");
 }
 const servicesBilling = createServiceBilling({
-  db: () => admin.firestore(),
+  db: () => getFirestore(),
   active: isActiveUserDocument,
   error: (code, message) => new HttpsError(code, message),
   verify: verifyGoCardlessWebhookSignature,
-  stamp: (time) => admin.firestore.Timestamp.fromMillis(time),
+  stamp: (time) => Timestamp.fromMillis(time),
   checkoutOrigin: servicesSandboxOrigin,
   returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + "/" : null,
   api: () => {
@@ -966,7 +970,7 @@ function assertLinkableUser(snapshot) {
 }
 
 async function linkAccountUids(transaction, sourceUid, targetUid, {allowPending = false} = {}) {
-  const db = admin.firestore();
+  const db = getFirestore();
   const sourceMemberRef = db.collection("account_link_members").doc(sourceUid);
   const targetMemberRef = db.collection("account_link_members").doc(targetUid);
   const [sourceMember, targetMember, sourceUser, targetUser] = await Promise.all([
@@ -1019,15 +1023,15 @@ async function linkAccountUids(transaction, sourceUid, targetUid, {allowPending 
   const groupRef = db.collection("account_link_groups").doc(groupId);
   transaction.set(groupRef, {
     memberIds,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
     ...(groupSnapshots.get(groupId)?.exists ? {} : {
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     }),
   }, { merge: true });
   for (const memberUid of memberIds) {
     transaction.set(db.collection("account_link_members").doc(memberUid), {
       groupId,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
   }
   for (const oldGroupId of groupIds) {
@@ -1042,7 +1046,7 @@ exports.listLinkedAccounts = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const uid = request.auth.uid;
   const member = await db.collection("account_link_members").doc(uid).get();
   let memberIds = [uid];
@@ -1076,7 +1080,7 @@ exports.linkAuthenticatedAccount = onCall(async (request) => {
   }
   let verified;
   try {
-    verified = await admin.auth().verifyIdToken(secondaryIdToken, true);
+    verified = await getAuth().verifyIdToken(secondaryIdToken, true);
   } catch (_) {
     throw new HttpsError("permission-denied", "Account proof is invalid.");
   }
@@ -1085,7 +1089,7 @@ exports.linkAuthenticatedAccount = onCall(async (request) => {
   if (!targetUid || sourceUid === targetUid) {
     throw new HttpsError("already-exists", "This is already the current account.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [sourceUser, targetUser] = await Promise.all([
     db.collection("users").doc(sourceUid).get(),
     db.collection("users").doc(targetUid).get(),
@@ -1107,7 +1111,7 @@ exports.createLinkedAccountSwitchToken = onCall(async (request) => {
   if (!targetUid || targetUid === sourceUid) {
     throw new HttpsError("invalid-argument", "Choose another linked account.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [sourceMember, targetMember, targetUser, sourceUser] = await Promise.all([
     db.collection("account_link_members").doc(sourceUid).get(),
     db.collection("account_link_members").doc(targetUid).get(),
@@ -1162,14 +1166,14 @@ exports.createLinkedAccountSwitchToken = onCall(async (request) => {
     for (const uid of [sourceUid, targetUid]) {
       batch.set(db.collection("account_link_members").doc(uid), {
         groupId: authorizedGroupId,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     }
     await batch.commit();
   }
   let token;
   try {
-    token = await admin.auth().createCustomToken(targetUid, {
+    token = await getAuth().createCustomToken(targetUid, {
       stroykaAccountSwitch: true,
       sourceUid,
     });
@@ -1196,7 +1200,7 @@ exports.unlinkAccount = onCall(async (request) => {
   if (!targetUid) {
     throw new HttpsError("invalid-argument", "Account to unlink is required.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   await db.runTransaction(async (transaction) => {
     const requesterRef = db.collection("account_link_members").doc(requesterUid);
     const targetRef = db.collection("account_link_members").doc(targetUid);
@@ -1227,7 +1231,7 @@ exports.unlinkAccount = onCall(async (request) => {
     } else {
       transaction.update(groupRef, {
         memberIds: remaining,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
     }
   });
@@ -1239,18 +1243,18 @@ exports.createAccountLinkSession = onCall(async (request) => {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
   const sourceUid = request.auth.uid;
-  const sourceUser = await admin.firestore().collection("users").doc(sourceUid).get();
+  const sourceUser = await getFirestore().collection("users").doc(sourceUid).get();
   assertLinkableUser(sourceUser);
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = accountLinkTokenHash(token);
-  const expiresAt = admin.firestore.Timestamp.fromMillis(
+  const expiresAt = Timestamp.fromMillis(
     Date.now() + ACCOUNT_LINK_SESSION_MINUTES * 60 * 1000,
   );
-  await admin.firestore().collection("account_link_sessions").doc(tokenHash).set({
+  await getFirestore().collection("account_link_sessions").doc(tokenHash).set({
     sourceUid,
     expiresAt,
     consumed: false,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   });
   return { sessionToken: token, expiresAt: expiresAt.toMillis() };
 });
@@ -1264,7 +1268,7 @@ exports.redeemAccountLinkSession = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Link session is required.");
   }
   const tokenHash = accountLinkTokenHash(sessionToken);
-  const db = admin.firestore();
+  const db = getFirestore();
   const sessionRef = db.collection("account_link_sessions").doc(tokenHash);
   const targetUid = request.auth.uid;
   await db.runTransaction(async (transaction) => {
@@ -1288,7 +1292,7 @@ exports.redeemAccountLinkSession = onCall(async (request) => {
     transaction.update(sessionRef, {
       consumed: true,
       consumedBy: targetUid,
-      consumedAt: admin.firestore.FieldValue.serverTimestamp(),
+      consumedAt: FieldValue.serverTimestamp(),
     });
   });
   return { linked: true };
@@ -1376,7 +1380,7 @@ function publicReviewRequest(snapshot) {
 }
 
 async function reviewNotification(transaction, recipientId, id, payload) {
-  const ref = admin.firestore()
+  const ref = getFirestore()
     .collection("users")
     .doc(recipientId)
     .collection("notifications")
@@ -1388,7 +1392,7 @@ async function reviewNotification(transaction, recipientId, id, payload) {
     read: false,
     badgeEligible: true,
     pushEligible: true,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
     ...payload,
   });
 }
@@ -1415,7 +1419,7 @@ async function eligibleReviewApplications(firestore, workerId) {
     ]) {
       queries.push(
         firestore.collection("applications").where(
-          new admin.firestore.FieldPath(field, workerId),
+          new FieldPath(field, workerId),
           "==",
           status,
         ),
@@ -1467,7 +1471,7 @@ exports.listEligibleEmployerReviews = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const workerId = request.auth.uid;
   const worker = await firestore.collection("users").doc(workerId).get();
   const workerData = worker.data() || {};
@@ -1526,7 +1530,7 @@ exports.listMyEmployerReviewRequests = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const uid = request.auth.uid;
   const user = await firestore.collection("users").doc(uid).get();
   const role = userRole(user.data() || {});
@@ -1551,7 +1555,7 @@ exports.getEmployerReviewRequest = onCall(async (request) => {
   if (!requestId) {
     throw new HttpsError("invalid-argument", "Review request is required.");
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const [snapshot, user] = await Promise.all([
     db.collection("worker_review_requests").doc(requestId).get(),
     db.collection("users").doc(request.auth.uid).get(),
@@ -1573,7 +1577,7 @@ exports.requestEmployerReview = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const workerId = request.auth.uid;
   const applicationId = cleanText(request.data?.applicationId);
   if (!applicationId) {
@@ -1654,8 +1658,8 @@ exports.requestEmployerReview = onCall(async (request) => {
       employerName: reviewCompanyName(employerData),
       employerLogoUrl: reviewCompanyLogo(employerData),
       status: "requested",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     await reviewNotification(
       transaction,
@@ -1681,7 +1685,7 @@ exports.respondEmployerReview = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const employerId = request.auth.uid;
   const requestId = cleanText(request.data?.requestId);
   const reviewText = cleanText(request.data?.review);
@@ -1737,8 +1741,8 @@ exports.respondEmployerReview = onCall(async (request) => {
       status: "responded",
       rating,
       review: reviewText,
-      respondedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      respondedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     await reviewNotification(
       transaction,
@@ -1764,7 +1768,7 @@ exports.decideEmployerReview = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const workerId = request.auth.uid;
   const requestId = cleanText(request.data?.requestId);
   const decision = cleanText(request.data?.decision).toLowerCase();
@@ -1814,8 +1818,8 @@ exports.decideEmployerReview = onCall(async (request) => {
     const status = decision === "publish" ? "published" : "declined";
     transaction.update(reviewRef, {
       status,
-      decidedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      decidedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     if (decision === "publish") {
       transaction.create(
@@ -1835,7 +1839,7 @@ exports.decideEmployerReview = onCall(async (request) => {
           rating: data.rating,
           review: data.review,
           status: "published",
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         },
       );
       const existingRatings = publishedReviews.docs
@@ -2093,12 +2097,12 @@ exports.getWebCompatibleImage = onCall(
         "This image cannot be converted for web display.",
       );
     }
-    const user = await admin.firestore().collection("users").doc(request.auth.uid).get();
+    const user = await getFirestore().collection("users").doc(request.auth.uid).get();
     if (!canUseEmploymentFeatures(user.data())) {
       throw new HttpsError("permission-denied", "Employment media is not available.");
     }
 
-    const bucket = admin.storage().bucket();
+    const bucket = getStorage().bucket();
     const sourceFile = bucket.file(sourcePath);
     const [exists] = await sourceFile.exists();
     if (!exists) {
@@ -2377,7 +2381,7 @@ exports.getAdminAnalytics = onCall({
   memory: "512MiB",
 }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  const adminSnap = await admin.firestore().collection("users").doc(request.auth.uid).get();
+  const adminSnap = await getFirestore().collection("users").doc(request.auth.uid).get();
   if (cleanText((adminSnap.data() || {}).role).toLowerCase() !== "admin") {
     throw new HttpsError("permission-denied", "Administrator access required.");
   }
@@ -2401,7 +2405,7 @@ exports.getAdminAnalytics = onCall({
   const end = new Date(Date.UTC(year, period === "year" ? 12 : month + 1, 1));
   start.setUTCDate(start.getUTCDate() - 1);
   end.setUTCDate(end.getUTCDate() + 1);
-  const db = admin.firestore();
+  const db = getFirestore();
   let complete = true;
   let payments = [];
   let retentionComplete = true;
@@ -2462,8 +2466,8 @@ exports.getAdminAnalytics = onCall({
     const [snapshot, closeSnapshot] = await Promise.all([
       db.collection("jobs").limit(5001).get(),
       db.collection("admin_job_lifecycle_events")
-        .where("closedAt", ">=", admin.firestore.Timestamp.fromDate(start))
-        .where("closedAt", "<", admin.firestore.Timestamp.fromDate(end))
+        .where("closedAt", ">=", Timestamp.fromDate(start))
+        .where("closedAt", "<", Timestamp.fromDate(end))
         .limit(5001).get(),
     ]);
     complete = snapshot.size <= 5000 && closeSnapshot.size <= 5000;
@@ -2471,8 +2475,8 @@ exports.getAdminAnalytics = onCall({
     closures = closeSnapshot.docs.map((doc) => doc.data());
   } else {
     const snapshot = await db.collection("applications")
-      .where("slotDecrementAppliedAt", ">=", admin.firestore.Timestamp.fromDate(start))
-      .where("slotDecrementAppliedAt", "<", admin.firestore.Timestamp.fromDate(end))
+      .where("slotDecrementAppliedAt", ">=", Timestamp.fromDate(start))
+      .where("slotDecrementAppliedAt", "<", Timestamp.fromDate(end))
       .limit(5001).get();
     complete = snapshot.size <= 5000;
     applications = snapshot.docs.map((doc) => doc.data());
@@ -2492,11 +2496,11 @@ exports.trackAdminVacancyClosure = onDocumentUpdated("jobs/{jobId}", async (even
       !live.has(cleanText(before.status).toLowerCase()) ||
       !closed.has(cleanText(after.status).toLowerCase())) return;
   try {
-    await admin.firestore().collection("admin_job_lifecycle_events").doc(event.id).create({
+    await getFirestore().collection("admin_job_lifecycle_events").doc(event.id).create({
       jobId: event.params.jobId,
       previousStatus: before.status,
       status: after.status,
-      closedAt: admin.firestore.FieldValue.serverTimestamp(),
+      closedAt: FieldValue.serverTimestamp(),
     });
   } catch (error) {
     if (error.code !== 6 && error.code !== "already-exists") throw error;
@@ -2508,8 +2512,7 @@ function isSlotOccupyingJob(job) {
 }
 
 async function countOccupiedVacancySlots(employerId) {
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("jobs")
     .where("ownerId", "==", employerId)
     .where("moderationStatus", "==", "approved")
@@ -2577,8 +2580,8 @@ function trialWindowForBilling(billing) {
   return {
     startedAt,
     endsAt,
-    startedTimestamp: admin.firestore.Timestamp.fromDate(startedAt),
-    endsTimestamp: admin.firestore.Timestamp.fromDate(endsAt),
+    startedTimestamp: Timestamp.fromDate(startedAt),
+    endsTimestamp: Timestamp.fromDate(endsAt),
     isActive: endsAt.getTime() > Date.now(),
     alreadyStarted: !!existingStart,
   };
@@ -2683,8 +2686,7 @@ function verifyGoCardlessWebhookSignature(rawBody, signature, secret) {
 async function employerRefByBillingField(field, value) {
   const clean = cleanText(value);
   if (!clean) return null;
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("users")
     .where(`billing.${field}`, "==", clean)
     .limit(1)
@@ -2694,7 +2696,7 @@ async function employerRefByBillingField(field, value) {
 }
 
 async function updateEmployerBilling(employerRef, updates) {
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   await employerRef.set(
     {
       billing: {
@@ -2728,8 +2730,7 @@ async function updateEmployerBilling(employerRef, updates) {
 
 async function createBillingNotificationOnce(employerId, notificationId, payload) {
   if (!employerId || !notificationId) return;
-  const ref = admin
-    .firestore()
+  const ref = getFirestore()
     .collection("users")
     .doc(employerId)
     .collection("notifications")
@@ -2744,7 +2745,7 @@ async function createBillingNotificationOnce(employerId, notificationId, payload
     read: false,
     badgeEligible: true,
     pushEligible: true,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
     ...payload,
   });
 }
@@ -2777,8 +2778,8 @@ async function startPaymentGrace(employerRef, reason, eventId) {
     paymentStatus: "failed",
     paymentActionRequired: true,
     paymentFailureReason: reason,
-    paymentGraceStartedAt: admin.firestore.Timestamp.fromDate(startedAt),
-    paymentGraceEndsAt: admin.firestore.Timestamp.fromDate(endsAt),
+    paymentGraceStartedAt: Timestamp.fromDate(startedAt),
+    paymentGraceEndsAt: Timestamp.fromDate(endsAt),
   });
   await createBillingNotificationOnce(
     employerRef.id,
@@ -2808,8 +2809,8 @@ async function clearPaymentGrace(employerRef) {
     trialStatus: trialWindow.isActive ? "active" : "expired",
     paymentActionRequired: false,
     paymentFailureReason: "",
-    paymentGraceStartedAt: admin.firestore.FieldValue.delete(),
-    paymentGraceEndsAt: admin.firestore.FieldValue.delete(),
+    paymentGraceStartedAt: FieldValue.delete(),
+    paymentGraceEndsAt: FieldValue.delete(),
   });
   await restoreBillingSuspendedVacancies(employerRef);
 }
@@ -2824,13 +2825,12 @@ async function restoreBillingSuspendedVacancies(employerRef) {
   let available = Math.max(plan.vacancySlotLimit - occupied, 0);
   if (available <= 0) return { restored: 0, skipped: 0 };
 
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("jobs")
     .where("ownerId", "==", employerRef.id)
     .where("billingSuspended", "==", true)
     .get();
-  const batch = admin.firestore().batch();
+  const batch = getFirestore().batch();
   let restored = 0;
   let skipped = 0;
   for (const doc of snapshot.docs) {
@@ -2847,8 +2847,8 @@ async function restoreBillingSuspendedVacancies(employerRef) {
       active: true,
       status: cleanText(job.preBillingSuspensionStatus) || "active",
       billingSuspended: false,
-      billingRestoredAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      billingRestoredAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     restored += 1;
     available -= 1;
@@ -2879,8 +2879,8 @@ function safeJobPayload(data) {
   delete payload.startDateMillis;
   delete payload.startDate;
   if (Number.isFinite(startDateMillis) && startDateMillis > 0) {
-    payload.startDate = admin.firestore.Timestamp.fromMillis(startDateMillis);
-  } else if (providedStartDate instanceof admin.firestore.Timestamp) {
+    payload.startDate = Timestamp.fromMillis(startDateMillis);
+  } else if (providedStartDate instanceof Timestamp) {
     payload.startDate = providedStartDate;
   }
   return payload;
@@ -2918,7 +2918,7 @@ async function assertOwnedSite(db, siteId, employerId, transaction) {
 }
 
 async function assertEmployerCanUseVacancySlot(employerId, transaction) {
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   const userRef = firestore.collection("users").doc(employerId);
   const userSnap = transaction
     ? await transaction.get(userRef)
@@ -2979,8 +2979,8 @@ async function activateDirectDebitEntitlement(
     directDebitMandateId: mandateId,
     goCardlessMandateId: mandateId,
     goCardlessSubscriptionId: subscriptionId,
-    subscriptionStartedAt: admin.firestore.FieldValue.serverTimestamp(),
-    currentPeriodStart: admin.firestore.FieldValue.serverTimestamp(),
+    subscriptionStartedAt: FieldValue.serverTimestamp(),
+    currentPeriodStart: FieldValue.serverTimestamp(),
     nextChargeDate: firstPaymentDate,
     firstPaymentDate,
     planId: plan.id,
@@ -2991,7 +2991,7 @@ async function activateDirectDebitEntitlement(
     currentPlanId: plan.id,
     pendingPlan: "",
     pendingPlanId: "",
-    pendingPlanEffectiveAt: admin.firestore.FieldValue.delete(),
+    pendingPlanEffectiveAt: FieldValue.delete(),
     planAmountPence: plan.amountPence,
     monthlyPrice: plan.amountPence / 100,
     currency: plan.currency,
@@ -3005,8 +3005,8 @@ async function activateDirectDebitEntitlement(
     trialStatus: trialWindow.isActive ? "active" : "expired",
     paymentActionRequired: false,
     paymentFailureReason: "",
-    paymentGraceStartedAt: admin.firestore.FieldValue.delete(),
-    paymentGraceEndsAt: admin.firestore.FieldValue.delete(),
+    paymentGraceStartedAt: FieldValue.delete(),
+    paymentGraceEndsAt: FieldValue.delete(),
 	  });
   console.log("GOCARDLESS ENTITLEMENT ACTIVATED", JSON.stringify({
     employerId: employerRef.id,
@@ -3166,7 +3166,7 @@ async function reconcileGoCardlessSubscription(
     directDebitConfigured: validMandate && activeSubscription,
     directDebitEnabled: validMandate && activeSubscription,
     goCardlessSubscriptionStatus: subscriptionStatus,
-    lastProviderSyncAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastProviderSyncAt: FieldValue.serverTimestamp(),
   };
   updates.nextChargeDate = nextChargeDate;
   if (successful) {
@@ -3175,7 +3175,7 @@ async function reconcileGoCardlessSubscription(
     updates.lastPaymentDate = successful.charge_date || null;
     const confirmationTime = timestampToDate(confirmedAt);
     if (confirmationTime && observedPayment && successful.id === observedPayment.id) {
-      updates.lastPaymentAt = admin.firestore.Timestamp.fromDate(confirmationTime);
+      updates.lastPaymentAt = Timestamp.fromDate(confirmationTime);
     }
   }
   const pendingPlan = planForId(cleanText(billing.pendingPlanId));
@@ -3193,7 +3193,7 @@ async function reconcileGoCardlessSubscription(
       vacancySlotLimit: pendingPlan.vacancySlotLimit,
       pendingPlan: "",
       pendingPlanId: "",
-      pendingPlanEffectiveAt: admin.firestore.FieldValue.delete(),
+      pendingPlanEffectiveAt: FieldValue.delete(),
     });
   }
   if (latest) updates.paymentStatus = latest.status;
@@ -3491,7 +3491,7 @@ exports.createGoCardlessDirectDebitSetup = onCall(
     }
 
     const uid = request.auth.uid;
-    const userRef = admin.firestore().collection("users").doc(uid);
+    const userRef = getFirestore().collection("users").doc(uid);
     const userSnap = await userRef.get();
     const user = userSnap.data() || {};
 
@@ -3609,7 +3609,7 @@ exports.createGoCardlessDirectDebitSetup = onCall(
       );
     }
 
-	    const now = admin.firestore.FieldValue.serverTimestamp();
+	    const now = FieldValue.serverTimestamp();
 	    const setupPayload = {
       provider: "gocardless",
       environment: "sandbox",
@@ -3680,7 +3680,7 @@ exports.changeGoCardlessPlan = onCall(
     }
 
     const uid = request.auth.uid;
-    const userRef = admin.firestore().collection("users").doc(uid);
+    const userRef = getFirestore().collection("users").doc(uid);
     const userSnap = await userRef.get();
     const user = userSnap.data() || {};
     if (!userSnap.exists || !isEmployerBillingManager(user, uid)) {
@@ -3745,7 +3745,7 @@ exports.changeGoCardlessPlan = onCall(
     const trialActive = trialWindow.isActive &&
       cleanText(billing.subscriptionStatus).toLowerCase() === "trial";
     const currentAmount = currentPlan ? currentPlan.amountPence : 0;
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     const nextChargeDate = nextScheduledCharge(updatedSubscription);
 
     if (trialActive || newPlan.amountPence >= currentAmount) {
@@ -3761,7 +3761,7 @@ exports.changeGoCardlessPlan = onCall(
         currentPlanId: newPlan.id,
         pendingPlan: "",
         pendingPlanId: "",
-        pendingPlanEffectiveAt: admin.firestore.FieldValue.delete(),
+        pendingPlanEffectiveAt: FieldValue.delete(),
         planAmountPence: newPlan.amountPence,
         monthlyPrice: newPlan.amountPence / 100,
         currency: newPlan.currency,
@@ -3788,7 +3788,7 @@ exports.changeGoCardlessPlan = onCall(
         pendingPlanName: newPlan.name,
         pendingPlanAmountPence: newPlan.amountPence,
         pendingPlanVacancySlotLimit: newPlan.vacancySlotLimit,
-        pendingPlanEffectiveAt: admin.firestore.Timestamp.fromDate(effectiveAt),
+        pendingPlanEffectiveAt: Timestamp.fromDate(effectiveAt),
         planChangeDirection: "downgrade",
         planChangeRequestedAt: now,
         ...(nextChargeDate ? {nextChargeDate} : {}),
@@ -3810,9 +3810,9 @@ exports.changeGoCardlessPlan = onCall(
       throw new HttpsError("unauthenticated", "Please sign in to post a vacancy.");
     }
     const uid = request.auth.uid;
-    const firestore = admin.firestore();
+    const firestore = getFirestore();
     const jobData = safeJobPayload(request.data && request.data.jobData);
-    if (!(jobData.startDate instanceof admin.firestore.Timestamp)) {
+    if (!(jobData.startDate instanceof Timestamp)) {
       throw new HttpsError(
         "invalid-argument",
         "Expected start date is required.",
@@ -3839,7 +3839,7 @@ exports.changeGoCardlessPlan = onCall(
       await assertOwnedSite(firestore, jobData.siteId, uid, transaction);
       transaction.set(lockRef, {
         employerId: uid,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
       transaction.set(jobRef, {
         ...jobData,
@@ -3850,9 +3850,9 @@ exports.changeGoCardlessPlan = onCall(
         moderationStatus: "pending_review",
         moderationReason: "",
         viewedByAdmin: false,
-        billingSlotCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        billingSlotCheckedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
     });
 
@@ -3881,7 +3881,7 @@ exports.submitVacancyEditReview = onCall(
       throw new HttpsError("invalid-argument", "No vacancy changes were provided.");
     }
 
-    const firestore = admin.firestore();
+    const firestore = getFirestore();
     const jobRef = firestore.collection("jobs").doc(jobId);
     const reviewRef = firestore.collection("vacancy_edit_reviews").doc();
     await firestore.runTransaction(async (transaction) => {
@@ -3914,14 +3914,14 @@ exports.submitVacancyEditReview = onCall(
         changedFields: Object.keys(proposedChanges),
         reviewStatus: "pending",
         adminDecision: "",
-        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        submittedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
       transaction.set(jobRef, {
         pendingEditReview: true,
         latestEditReviewId: reviewRef.id,
         editReviewStatus: "pending",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
 
@@ -3939,7 +3939,7 @@ exports.reviewVacancyEdit = onCall(
       throw new HttpsError("unauthenticated", "Please sign in as admin.");
     }
     const uid = request.auth.uid;
-    const firestore = admin.firestore();
+    const firestore = getFirestore();
     const adminSnap = await firestore.collection("users").doc(uid).get();
     if (cleanText((adminSnap.data() || {}).role).toLowerCase() !== "admin") {
       throw new HttpsError("permission-denied", "Only admins can review vacancy edits.");
@@ -3973,11 +3973,11 @@ exports.reviewVacancyEdit = onCall(
         pendingEditReview: false,
         editReviewStatus: decision,
         latestEditReviewId: reviewId,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       };
       if (decision === "approve") {
         Object.assign(jobUpdate, materialJobEditFields(review.proposedChanges));
-        jobUpdate.editApprovedAt = admin.firestore.FieldValue.serverTimestamp();
+        jobUpdate.editApprovedAt = FieldValue.serverTimestamp();
         jobUpdate.editApprovedBy = uid;
       }
 
@@ -3987,8 +3987,8 @@ exports.reviewVacancyEdit = onCall(
         adminDecision: decision,
         adminNote: note,
         reviewedBy: uid,
-        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        reviewedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
 
@@ -4011,7 +4011,7 @@ exports.getCompanyBillingStatus = onCall(
     }
 
     const uid = request.auth.uid;
-    const userRef = admin.firestore().collection("users").doc(uid);
+    const userRef = getFirestore().collection("users").doc(uid);
     const userSnap = await userRef.get();
     const user = userSnap.data() || {};
     if (!userSnap.exists || !isEmployerBillingManager(user, uid)) {
@@ -4074,7 +4074,7 @@ exports.cancelGoCardlessSubscription = onCall(
     }
 
     const uid = request.auth.uid;
-    const userRef = admin.firestore().collection("users").doc(uid);
+    const userRef = getFirestore().collection("users").doc(uid);
     const userSnap = await userRef.get();
     const user = userSnap.data() || {};
     if (!userSnap.exists || !isEmployerBillingManager(user, uid)) {
@@ -4107,7 +4107,7 @@ exports.cancelGoCardlessSubscription = onCall(
 	      directDebitConfigured: false,
 	      mandateStatus: "cancelled",
 	      directDebitStatus: "cancelled",
-	      cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+	      cancelledAt: FieldValue.serverTimestamp(),
 	    });
 	    await startPaymentGrace(
 	      userRef,
@@ -4127,8 +4127,8 @@ exports.enforceBillingGraceExpiry = onSchedule(
     memory: "512MiB",
   },
   async () => {
-    const firestore = admin.firestore();
-    const now = admin.firestore.Timestamp.now();
+    const firestore = getFirestore();
+    const now = Timestamp.now();
     const statusSnapshots = await Promise.all(
       ["past_due", "payment_method_required"].map((status) => firestore
         .collection("users")
@@ -4156,7 +4156,7 @@ exports.enforceBillingGraceExpiry = onSchedule(
         subscriptionStatus: "suspended",
         paymentStatus: "failed",
         paymentActionRequired: true,
-        billingSuspendedAt: admin.firestore.FieldValue.serverTimestamp(),
+        billingSuspendedAt: FieldValue.serverTimestamp(),
       });
 
       const jobs = await firestore
@@ -4174,8 +4174,8 @@ exports.enforceBillingGraceExpiry = onSchedule(
           billingSuspended: true,
           suspensionReason: "billing_suspended",
           preBillingSuspensionStatus: job.status || "active",
-          billingSuspendedAt: admin.firestore.FieldValue.serverTimestamp(),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          billingSuspendedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
         suspendedVacancies += 1;
       }
@@ -4280,11 +4280,10 @@ exports.goCardlessWebhook = onRequest(
   for (const event of events) {
     const eventId = cleanText(event.id);
     if (!eventId) continue;
-    const eventRef = admin
-      .firestore()
+    const eventRef = getFirestore()
       .collection("gocardless_processed_events")
       .doc(eventId);
-    const claimed = await admin.firestore().runTransaction(async (transaction) => {
+    const claimed = await getFirestore().runTransaction(async (transaction) => {
       const existing = await transaction.get(eventRef);
       const state = existing.data() || {};
       const started = timestampToDate(state.processingStartedAt);
@@ -4296,8 +4295,8 @@ exports.goCardlessWebhook = onRequest(
         environment: "sandbox",
         resourceType: cleanText(event.resource_type),
         action: cleanText(event.action),
-        receivedAt: admin.firestore.FieldValue.serverTimestamp(),
-        processingStartedAt: admin.firestore.FieldValue.serverTimestamp(),
+        receivedAt: FieldValue.serverTimestamp(),
+        processingStartedAt: FieldValue.serverTimestamp(),
         status: "processing",
       }, {merge: true});
       return "claimed";
@@ -4316,13 +4315,13 @@ exports.goCardlessWebhook = onRequest(
       await eventRef.set({
         status: "processed",
         result,
-        processedAt: admin.firestore.FieldValue.serverTimestamp(),
+        processedAt: FieldValue.serverTimestamp(),
       }, {merge: true});
       processed.push(eventId);
     } catch (error) {
       await eventRef.set({
         status: "failed",
-        failedAt: admin.firestore.FieldValue.serverTimestamp(),
+        failedAt: FieldValue.serverTimestamp(),
       }, {merge: true});
       console.error("GOCARDLESS WEBHOOK EVENT FAILED", JSON.stringify({
         eventId, resourceType: cleanText(event.resource_type),
@@ -4557,7 +4556,7 @@ exports.submitTeamApplication = onCall(
       );
     }
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const applicationId = `team_${jobId}_${teamId}`;
     const userRef = db.collection("users").doc(uid);
     const teamRef = db.collection("teams").doc(teamId);
@@ -4675,7 +4674,7 @@ exports.submitTeamApplication = onCall(
         );
       }
 
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       const payload = {
         jobId,
         jobTitle: firstStringValue(job, ["title", "trade"]) || "Job",
@@ -4795,8 +4794,7 @@ function tokenList(user) {
 
 async function userTokenList(userId, user) {
   const tokens = new Set(tokenList(user));
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("users")
     .doc(userId)
     .collection("deviceTokens")
@@ -4831,8 +4829,7 @@ function cleanData(data) {
 async function unreadBadgeCount(userId, prefs) {
   if (prefs.badges === false) return 0;
 
-  const notifications = await admin
-    .firestore()
+  const notifications = await getFirestore()
     .collection("users")
     .doc(userId)
     .collection("notifications")
@@ -4840,8 +4837,7 @@ async function unreadBadgeCount(userId, prefs) {
     .count()
     .get();
 
-  const chats = await admin
-    .firestore()
+  const chats = await getFirestore()
     .collection("chats")
     .where("unreadFor", "array-contains", userId)
     .count()
@@ -4851,13 +4847,13 @@ async function unreadBadgeCount(userId, prefs) {
   const unreadChats = chats.data().count || 0;
   const badge = unreadNotifications + unreadChats;
 
-  await admin.firestore().collection("users").doc(userId).set(
+  await getFirestore().collection("users").doc(userId).set(
     {
       notificationState: {
         unreadCount: unreadNotifications,
         unreadChatCount: unreadChats,
         badgeCount: badge,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       },
     },
     { merge: true },
@@ -4874,7 +4870,7 @@ exports.sendUserNotificationPush = onDocumentCreated(
 
     if (!notification || notification.pushEligible === false) return;
 
-    const userDoc = await admin.firestore().collection("users").doc(userId).get();
+    const userDoc = await getFirestore().collection("users").doc(userId).get();
     if (!userDoc.exists) return;
 
     const user = userDoc.data() || {};
@@ -4904,7 +4900,7 @@ exports.sendUserNotificationPush = onDocumentCreated(
       category,
     };
 
-    const response = await admin.messaging().sendEachForMulticast({
+    const response = await getMessaging().sendEachForMulticast({
       tokens,
       notification: {
         title,
@@ -4941,13 +4937,13 @@ exports.sendUserNotificationPush = onDocumentCreated(
     });
 
     if (invalidTokens.length > 0) {
-      const userRef = admin.firestore().collection("users").doc(userId);
+      const userRef = getFirestore().collection("users").doc(userId);
       const writes = [
         userRef.set(
           {
-            fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
+            fcmTokens: FieldValue.arrayRemove(...invalidTokens),
             push: {
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
             },
           },
           { merge: true },
@@ -4957,7 +4953,7 @@ exports.sendUserNotificationPush = onDocumentCreated(
         writes.push(userRef.collection("deviceTokens").doc(token).set(
           {
             active: false,
-            invalidatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            invalidatedAt: FieldValue.serverTimestamp(),
           },
           { merge: true },
         ));
@@ -4969,7 +4965,7 @@ exports.sendUserNotificationPush = onDocumentCreated(
       {
         push: {
           sent: response.successCount > 0,
-          sentAt: admin.firestore.FieldValue.serverTimestamp(),
+          sentAt: FieldValue.serverTimestamp(),
           successCount: response.successCount,
           failureCount: response.failureCount,
         },
@@ -4985,7 +4981,7 @@ exports.sendChatNotification = onDocumentCreated(
     const message = event.data.data();
     const chatId = event.params.chatId;
 
-    const chatDoc = await admin.firestore().collection("chats").doc(chatId).get();
+    const chatDoc = await getFirestore().collection("chats").doc(chatId).get();
     if (!chatDoc.exists) return;
 
     const chat = chatDoc.data();
@@ -5010,8 +5006,7 @@ exports.sendChatNotification = onDocumentCreated(
 
     const writes = [];
     for (const receiverId of recipients) {
-      const notificationRef = admin
-        .firestore()
+      const notificationRef = getFirestore()
         .collection("users")
         .doc(receiverId)
         .collection("notifications")
@@ -5031,7 +5026,7 @@ exports.sendChatNotification = onDocumentCreated(
         read: false,
         badgeEligible: true,
         pushEligible: true,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
         push: {
           title: "New message",
           body,

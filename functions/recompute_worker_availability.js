@@ -1,7 +1,7 @@
 "use strict";
 
 const {isDeepStrictEqual} = require("node:util");
-const admin = require("firebase-admin");
+const {Timestamp} = require("firebase-admin/firestore");
 const {workerDiscovery} = require("./profile_projections");
 const {deriveEffectiveAvailability} = require("./effective_worker_availability");
 
@@ -29,7 +29,7 @@ async function recomputeWorkerAvailability(db, workerId, now = new Date(),
     [...assignments.values()],
     periods.docs.map((doc) => doc.data()), now);
   const timestamp = (value) => value == null ? null :
-    admin.firestore.Timestamp.fromDate(value);
+    Timestamp.fromDate(value);
   const {manualAvailabilityStatus: _manual, ...safeEffective} = effective;
   const value = {...base, ...safeEffective,
     effectiveAvailableFrom: timestamp(effective.effectiveAvailableFrom),

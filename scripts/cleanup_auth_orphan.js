@@ -16,13 +16,15 @@
 const path = require("path");
 const { createRequire } = require("module");
 
-let admin;
+let initializeApp, getFirestore, FieldValue, getAuth;
 
 try {
   const functionsRequire = createRequire(
     path.join(__dirname, "..", "functions", "package.json"),
   );
-  admin = functionsRequire("firebase-admin");
+  ({ initializeApp } = functionsRequire("firebase-admin/app"));
+  ({ getFirestore, FieldValue } = functionsRequire("firebase-admin/firestore"));
+  ({ getAuth } = functionsRequire("firebase-admin/auth"));
 } catch (_) {
   console.error(
     [
@@ -35,12 +37,11 @@ try {
   process.exit(1);
 }
 
-admin.initializeApp({
+initializeApp({
   projectId: "builder-jobs-app",
 });
 
-const db = admin.firestore();
-const FieldValue = admin.firestore.FieldValue;
+const db = getFirestore();
 const args = process.argv.slice(2);
 
 function hasFlag(name) {
@@ -262,7 +263,7 @@ async function inspectIndexes(collections, identity) {
 async function getAuthUserByEmail(email) {
   if (!email) return null;
   try {
-    return await admin.auth().getUserByEmail(email);
+    return await getAuth().getUserByEmail(email);
   } catch (error) {
     if (error.code === "auth/user-not-found") return null;
     throw error;
@@ -272,7 +273,7 @@ async function getAuthUserByEmail(email) {
 async function getAuthUserByPhone(phone) {
   if (!phone) return null;
   try {
-    return await admin.auth().getUserByPhoneNumber(phone);
+    return await getAuth().getUserByPhoneNumber(phone);
   } catch (error) {
     if (error.code === "auth/user-not-found") return null;
     throw error;
@@ -414,7 +415,7 @@ async function main() {
   for (const user of authUsers) {
     logAction(`delete Firebase Auth user ${user.uid}`);
     if (commit) {
-      await admin.auth().deleteUser(user.uid);
+      await getAuth().deleteUser(user.uid);
     }
   }
 

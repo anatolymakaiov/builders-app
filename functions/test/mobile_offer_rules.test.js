@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const admin = require("firebase-admin");
+const {deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const firebase = require("firebase/compat/app");
 require("firebase/compat/firestore");
 const {initializeTestEnvironment, assertFails, assertSucceeds} =
@@ -20,7 +21,7 @@ test("minimal dated offer is readable and can be accepted under existing rules",
       "../../firestore.rules"), "utf8")},
   });
   const fields = firebase.firestore.FieldValue;
-  const app = admin.initializeApp({projectId: "demo-mobile-offer"}, "mobile-offer-rules");
+  const app = initializeApp({projectId: "demo-mobile-offer"}, "mobile-offer-rules");
   const start = firebase.firestore.Timestamp.fromDate(new Date("2030-05-03T00:00:00Z"));
   const before = {employerId: "employer", ownerId: "employer", workerId: "worker",
     members: ["worker"], teamId: "", jobId: "job", status: "pending"};
@@ -64,17 +65,17 @@ test("minimal dated offer is readable and can be accepted under existing rules",
         slotDecrementApplicationIds: fields.arrayUnion("application"),
         lastAcceptedApplicationId: "application"});
     }));
-    const db = app.firestore();
+    const db = getFirestore(app);
     const accepted = (await db.doc("applications/application").get()).data();
     assert.equal(await createAcceptedAssignments(db, "application", sent, accepted,
-      admin.firestore.FieldValue), 1);
+      FieldValue), 1);
     assert.equal(await createAcceptedAssignments(db, "application", sent, accepted,
-      admin.firestore.FieldValue), 0);
+      FieldValue), 0);
     assert.equal((await db.collection("assignments").get()).size, 1);
     assert.equal((await db.doc("jobs/job").get()).data().filledPositions, 1);
     assert.equal(accepted.offer.startDateTime, terms.startDateTime);
   } finally {
-    await app.delete();
+    await deleteApp(app);
     await env.clearFirestore();
     await env.cleanup();
   }

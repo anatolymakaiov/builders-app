@@ -66,9 +66,8 @@ abstract interface class VacancyVoiceService {
 
 class FirebaseVacancyVoiceService implements VacancyVoiceService {
   FirebaseVacancyVoiceService(
-      {FirebaseFunctions? functions, required String employerUid})
-      : _functions = functions ?? FirebaseFunctions.instance,
-        _employerUid = employerUid;
+      {FirebaseFunctions? functions, required this._employerUid})
+      : _functions = functions ?? FirebaseFunctions.instance;
 
   final FirebaseFunctions _functions;
   final String _employerUid;

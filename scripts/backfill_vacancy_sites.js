@@ -3,7 +3,9 @@
 
 const path = require("node:path");
 const {createRequire} = require("node:module");
-const admin = createRequire(path.join(__dirname, "../functions/package.json"))("firebase-admin");
+const functionsRequire = createRequire(path.join(__dirname, "../functions/package.json"));
+const {initializeApp} = functionsRequire("firebase-admin/app");
+const {FieldPath, FieldValue, getFirestore} = functionsRequire("firebase-admin/firestore");
 const {vacancySite, normal, postcodeKey, deterministicSiteId, sameSite,
   matchSite} = require("./site_normalization");
 
@@ -11,8 +13,8 @@ const commit = process.argv.includes("--commit");
 const allowedJobIds = new Set((process.argv.find((arg) =>
   arg.startsWith("--allow-create=")) || "").replace("--allow-create=", "")
   .split(",").filter(Boolean));
-admin.initializeApp({projectId: "builder-jobs-app"});
-const db = admin.firestore();
+initializeApp({projectId: "builder-jobs-app"});
+const db = getFirestore();
 const summary = {scanned: 0, alreadyLinked: 0, linkedExisting: 0,
   linkedNew: 0, newSitesCreated: 0, wouldCreateSites: 0,
   reviewRequired: 0, ambiguous: 0, skipped: 0, errors: 0};
@@ -21,7 +23,7 @@ async function scanJobs() {
   const jobs = [];
   let last = null;
   do {
-    let query = db.collection("jobs").orderBy(admin.firestore.FieldPath.documentId()).limit(200);
+    let query = db.collection("jobs").orderBy(FieldPath.documentId()).limit(200);
     if (last) query = query.startAfter(last);
     const snapshot = await query.get();
     jobs.push(...snapshot.docs);
@@ -72,8 +74,8 @@ async function ensureSite(candidate) {
       addressLine1: candidate.addressLine1, addressLine2: "",
       city: candidate.city, region: candidate.region,
       postcode: candidate.postcode, country: candidate.country,
-      description: "", createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+      description: "", createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()});
   });
   return id;
 }

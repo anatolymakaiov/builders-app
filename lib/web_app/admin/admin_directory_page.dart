@@ -280,46 +280,49 @@ class _AdminDirectoryPageState extends State<AdminDirectoryPage> {
           color: WebTheme.surface,
           border: Border.all(color: WebTheme.border),
           borderRadius: BorderRadius.circular(6)),
-      child: ListTile(
-        leading: WebCircleImage(
-            url: profile.avatarUrl,
-            size: 44,
-            fallbackIcon: widget.role == 'worker'
-                ? Icons.person_outline
-                : Icons.business_outlined),
-        title: Text(profile.displayName),
-        subtitle: Text(
-            [
-              if (widget.role == 'worker' && trade.isNotEmpty) trade,
-              if (place.isNotEmpty) place,
-              if (entry.distanceKm != null)
-                '${entry.distanceKm!.toStringAsFixed(1)} km away',
-              if (widget.role == 'worker') availability,
-              if (widget.role == 'worker' && rating is num)
-                '${rating.toStringAsFixed(1)} / 5${reviews is num ? ' · $reviews reviews' : ''}',
-              if (widget.role != 'worker' && plan.isNotEmpty) 'Plan: $plan',
-              if (widget.role != 'worker' && subscription.isNotEmpty)
-                subscription,
-              if (widget.role != 'worker')
-                '${data['usedJobPosts'] ?? 0} vacancy slots used',
-            ].join(' · '),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (blocked)
-            const Tooltip(
-                message: 'Blocked',
-                child: Icon(Icons.block, color: Colors.red)),
-          if (!blocked)
-            const Tooltip(
-                message: 'Active',
-                child: Icon(Icons.check_circle_outline, color: Colors.green)),
-          const Icon(Icons.chevron_right),
-        ]),
-        onTap: () async {
-          await widget.onOpenRecord(entry.record);
-          if (mounted) _load();
-        },
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: WebCircleImage(
+              url: profile.avatarUrl,
+              size: 44,
+              fallbackIcon: widget.role == 'worker'
+                  ? Icons.person_outline
+                  : Icons.business_outlined),
+          title: Text(profile.displayName),
+          subtitle: Text(
+              [
+                if (widget.role == 'worker' && trade.isNotEmpty) trade,
+                if (place.isNotEmpty) place,
+                if (entry.distanceKm != null)
+                  '${entry.distanceKm!.toStringAsFixed(1)} km away',
+                if (widget.role == 'worker') availability,
+                if (widget.role == 'worker' && rating is num)
+                  '${rating.toStringAsFixed(1)} / 5${reviews is num ? ' · $reviews reviews' : ''}',
+                if (widget.role != 'worker' && plan.isNotEmpty) 'Plan: $plan',
+                if (widget.role != 'worker' && subscription.isNotEmpty)
+                  subscription,
+                if (widget.role != 'worker')
+                  '${data['usedJobPosts'] ?? 0} vacancy slots used',
+              ].join(' · '),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (blocked)
+              const Tooltip(
+                  message: 'Blocked',
+                  child: Icon(Icons.block, color: Colors.red)),
+            if (!blocked)
+              const Tooltip(
+                  message: 'Active',
+                  child: Icon(Icons.check_circle_outline, color: Colors.green)),
+            const Icon(Icons.chevron_right),
+          ]),
+          onTap: () async {
+            await widget.onOpenRecord(entry.record);
+            if (mounted) _load();
+          },
+        ),
       ),
     );
   }

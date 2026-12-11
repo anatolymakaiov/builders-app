@@ -123,9 +123,8 @@ class ProviderMediaItem {
 
 class ServiceProviderWorkspaceRepository {
   ServiceProviderWorkspaceRepository(
-      {FirebaseFunctions? functions, FirebaseAuth? auth, TaxonomyCall? call})
-      : _auth = auth,
-        _call = call ??
+      {FirebaseFunctions? functions, this._auth, TaxonomyCall? call})
+      : _call = call ??
             ((name, data) async {
               final result = await (functions ?? FirebaseFunctions.instance)
                   .httpsCallable(name)

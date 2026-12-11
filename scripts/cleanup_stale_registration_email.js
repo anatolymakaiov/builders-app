@@ -17,13 +17,15 @@
 const path = require("path");
 const { createRequire } = require("module");
 
-let admin;
+let initializeApp, getFirestore, FieldValue, getAuth;
 
 try {
   const functionsRequire = createRequire(
     path.join(__dirname, "..", "functions", "package.json"),
   );
-  admin = functionsRequire("firebase-admin");
+  ({ initializeApp } = functionsRequire("firebase-admin/app"));
+  ({ getFirestore, FieldValue } = functionsRequire("firebase-admin/firestore"));
+  ({ getAuth } = functionsRequire("firebase-admin/auth"));
 } catch (_) {
   console.error(
     [
@@ -36,12 +38,11 @@ try {
   process.exit(1);
 }
 
-admin.initializeApp({
+initializeApp({
   projectId: "builder-jobs-app",
 });
 
-const db = admin.firestore();
-const FieldValue = admin.firestore.FieldValue;
+const db = getFirestore();
 const args = process.argv.slice(2);
 const commit = args.includes("--commit");
 const deleteAuth = args.includes("--delete-auth");
@@ -145,7 +146,7 @@ async function main() {
 
   let authUser = null;
   try {
-    authUser = await admin.auth().getUserByEmail(email);
+    authUser = await getAuth().getUserByEmail(email);
     console.log(`Firebase Auth user exists: ${authUser.uid}`);
   } catch (error) {
     if (error.code === "auth/user-not-found") {
@@ -161,7 +162,7 @@ async function main() {
     );
     if (commit && deleteAuth) {
       logAction(`delete Firebase Auth user ${authUser.uid}`);
-      await admin.auth().deleteUser(authUser.uid);
+      await getAuth().deleteUser(authUser.uid);
     } else {
       console.log(
         "No Auth user was deleted. Add --commit --delete-auth to remove this orphan Auth record.",

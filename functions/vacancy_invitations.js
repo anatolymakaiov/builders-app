@@ -1,6 +1,6 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const {FieldValue} = require("firebase-admin/firestore");
 const {HttpsError} = require("firebase-functions/v2/https");
 const {
   invitationId, closureStatus, eligibleWorker, displayFields,
@@ -10,7 +10,7 @@ const {PLANS, resolveEmployerEntitlements} = require("./employer_entitlements");
 
 const MAX_BATCH = Math.max(...Object.values(PLANS)
   .map((plan) => plan.invitationBatchLimit));
-const timestamp = () => admin.firestore.FieldValue.serverTimestamp();
+const timestamp = () => FieldValue.serverTimestamp();
 
 function isActiveAccount(data, role) {
   return data && (role === "employer" ?

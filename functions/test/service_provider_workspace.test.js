@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const test = require("node:test");
 const jpeg = require("jpeg-js");
-const admin = require("firebase-admin");
+const {deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore");
 const firebase = require("firebase/compat/app");
 require("firebase/compat/firestore");
 const {initializeTestEnvironment, assertFails} = require("@firebase/rules-unit-testing");
@@ -13,7 +14,7 @@ const {createProviderMedia, sanitizedImage} = require("../service_provider_media
 const {createTaxonomyHandlers} = require("../service_taxonomy_api");
 
 const error = (code, message, details) => Object.assign(new Error(message), {code, details});
-const time = admin.firestore.FieldValue.serverTimestamp;
+const time = FieldValue.serverTimestamp;
 const jpegBase64 = jpeg.encode({data: Buffer.alloc(4 * 8 * 8), width: 8, height: 8})
   .data.toString("base64");
 
@@ -29,12 +30,12 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
   skip: !process.env.FIRESTORE_EMULATOR_HOST,
 }, async () => {
   const projectId = "demo-stroyka-services";
-  const app = admin.initializeApp({projectId}, "services-workspace");
-  const db = app.firestore();
+  const app = initializeApp({projectId}, "services-workspace");
+  const db = getFirestore(app);
   const env = await initializeTestEnvironment({projectId,
     firestore: {rules: fs.readFileSync("firestore.rules", "utf8")}});
   const workspace = createProviderWorkspace(() => db, error, time);
-  const catalogue = createTaxonomyHandlers(() => db, error, admin.firestore.Timestamp.fromDate);
+  const catalogue = createTaxonomyHandlers(() => db, error, Timestamp.fromDate);
   const objects = new Map();
   const bucket = {file: (path) => ({
     save: async (data, options) => objects.set(path, {data, options}),
@@ -128,6 +129,6 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.equal(objects.size, 0);
   } finally {
     await env.cleanup();
-    await app.delete();
+    await deleteApp(app);
   }
 });

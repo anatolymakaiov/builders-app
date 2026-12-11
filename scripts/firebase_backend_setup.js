@@ -20,13 +20,15 @@
 const path = require("path");
 const { createRequire } = require("module");
 
-let admin;
+let initializeApp, getFirestore, FieldValue, Timestamp, getAuth;
 
 try {
   const functionsRequire = createRequire(
     path.join(__dirname, "..", "functions", "package.json"),
   );
-  admin = functionsRequire("firebase-admin");
+  ({ initializeApp } = functionsRequire("firebase-admin/app"));
+  ({ getFirestore, FieldValue, Timestamp } = functionsRequire("firebase-admin/firestore"));
+  ({ getAuth } = functionsRequire("firebase-admin/auth"));
 } catch (_) {
   console.error(
     [
@@ -39,13 +41,11 @@ try {
   process.exit(1);
 }
 
-admin.initializeApp({
+initializeApp({
   projectId: "builder-jobs-app",
 });
 
-const db = admin.firestore();
-const FieldValue = admin.firestore.FieldValue;
-const Timestamp = admin.firestore.Timestamp;
+const db = getFirestore();
 
 const args = process.argv.slice(2);
 const commit = args.includes("--commit");
@@ -232,7 +232,7 @@ async function ensureAdminLogin(value) {
   logAction(`upsert auth admin user ${uid} (${email})`);
   if (commit) {
     try {
-      await admin.auth().updateUser(uid, {
+      await getAuth().updateUser(uid, {
         email,
         password,
         emailVerified: true,
@@ -240,7 +240,7 @@ async function ensureAdminLogin(value) {
       });
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
-      await admin.auth().createUser({
+      await getAuth().createUser({
         uid,
         email,
         password,

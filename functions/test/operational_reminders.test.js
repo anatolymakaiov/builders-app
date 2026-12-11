@@ -2,7 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const admin = require("firebase-admin");
+const {deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {reminderSpecs, validOffsets, syncReminders,
   deliverDueReminders, notificationFor} = require("../operational_reminders");
 
@@ -76,13 +77,13 @@ test("past offsets are not scheduled for a late-created event", async () => {
 test("reconciliation and delivery are idempotent in Firestore emulator", {
   skip: !process.env.FIRESTORE_EMULATOR_HOST,
 }, async () => {
-  const app = admin.initializeApp({projectId: "stroyka-reminder-tests"},
+  const app = initializeApp({projectId: "stroyka-reminder-tests"},
     "operational-reminder-tests");
-  const db = app.firestore();
+  const db = getFirestore(app);
   try {
     const ref = db.collection("assignments").doc("assignment-a");
     await ref.set(assignment);
-    const fieldValue = admin.firestore.FieldValue;
+    const fieldValue = FieldValue;
     const scheduledFrom = new Date("2026-10-25T12:00:00Z");
     assert.equal(await syncReminders(db, "assignment", ref.id,
       assignment, fieldValue, scheduledFrom), 2);
@@ -124,6 +125,6 @@ test("reconciliation and delivery are idempotent in Firestore emulator", {
       .collection("notifications").doc(`reminder_${workerSpec.id}`)
       .get()).exists, false);
   } finally {
-    await app.delete();
+    await deleteApp(app);
   }
 });

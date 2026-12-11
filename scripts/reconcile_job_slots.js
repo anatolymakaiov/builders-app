@@ -13,13 +13,14 @@
 const path = require("path");
 const { createRequire } = require("module");
 
-let admin;
+let initializeApp, getFirestore, FieldValue;
 
 try {
   const functionsRequire = createRequire(
     path.join(__dirname, "..", "functions", "package.json"),
   );
-  admin = functionsRequire("firebase-admin");
+  ({ initializeApp } = functionsRequire("firebase-admin/app"));
+  ({ getFirestore, FieldValue } = functionsRequire("firebase-admin/firestore"));
 } catch (_) {
   console.error(
     [
@@ -32,12 +33,11 @@ try {
   process.exit(1);
 }
 
-admin.initializeApp({
+initializeApp({
   projectId: "builder-jobs-app",
 });
 
-const db = admin.firestore();
-const FieldValue = admin.firestore.FieldValue;
+const db = getFirestore();
 const commit = process.argv.includes("--commit");
 
 function readInt(value) {

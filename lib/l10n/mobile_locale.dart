@@ -10,9 +10,8 @@ class MobileLocale extends ValueNotifier<Locale> {
   MobileLocale({
     required Stream<String?> accounts,
     String? initialAccount,
-    FlutterSecureStorage storage = const FlutterSecureStorage(),
-  })  : _storage = storage,
-        super(const Locale('en')) {
+    this._storage = const FlutterSecureStorage(),
+  }) : super(const Locale('en')) {
     ready = _restore(initialAccount);
     _accounts = accounts.distinct().listen((uid) => unawaited(_restore(uid)));
   }

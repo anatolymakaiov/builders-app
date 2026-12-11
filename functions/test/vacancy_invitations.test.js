@@ -2,7 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const admin = require("firebase-admin");
+const {deleteApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {invitationId, eligibleWorker, closureStatus, displayFields} =
   require("../vacancy_invitation_policy");
 const {inviteWorkers, respondToInvitation, closeInvitations,
@@ -75,9 +76,9 @@ test("eligibility, closure and safe invitation display fields", () => {
 test("invitation lifecycle in Firestore emulator", {
   skip: !process.env.FIRESTORE_EMULATOR_HOST,
 }, async () => {
-  const app = admin.initializeApp({projectId: "stroyka-invitation-tests"},
+  const app = initializeApp({projectId: "stroyka-invitation-tests"},
     "vacancy-invitation-tests");
-  const db = app.firestore();
+  const db = getFirestore(app);
   const employer = db.collection("users").doc(employerId);
   const jobRef = db.collection("jobs").doc(vacancyId);
   const discovery = db.collection("worker_discovery");
@@ -166,6 +167,6 @@ test("invitation lifecycle in Firestore emulator", {
       .doc(invitationId(vacancyId, "workerTest005")).get()).data().status,
     "vacancy_closed");
   } finally {
-    await app.delete();
+    await deleteApp(app);
   }
 });
