@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {isDeepStrictEqual} = require("node:util");
 const {COLLECTION, entryHash, validateTree, plainEntry, saveEntry} = require("./service_taxonomy");
+const {isStagingProject} = require("./service_billing_environment");
 
 const DATA = path.join(__dirname, "data", "service_taxonomy_uk.json");
 
@@ -80,25 +81,44 @@ async function importSeed(db, entries, apply) {
   return plan.map(({entry, action}) => ({id: entry.id, action}));
 }
 
+function seedTarget(projectId, {staging = false, emulator, expectedProject} = {}) {
+  if (!staging && typeof projectId === "string" && /^demo-[a-z0-9-]+$/.test(projectId) &&
+      /^(127\.0\.0\.1|localhost):[0-9]+$/.test(emulator || "")) return "emulator";
+  if (staging && !emulator && isStagingProject(projectId) &&
+      projectId === expectedProject) return "staging";
+  throw Error("Use a local demo emulator or an explicitly approved, isolated staging project.");
+}
+
+function requireStagingSeedMarker(projectId, flags) {
+  if (flags?.stagingProjectId !== projectId || flags?.sandboxBillingEnabled !== false) {
+    throw Error("Mark the isolated project for Services staging and turn Sandbox billing off before import.");
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args.some((arg) => !["--dry-run", "--apply"].includes(arg) &&
+  if (args.some((arg) => !["--dry-run", "--apply", "--staging"].includes(arg) &&
       !arg.startsWith("--file=") && !arg.startsWith("--project=")) ||
-      (args.includes("--dry-run") && args.includes("--apply"))) throw Error("Invalid arguments");
+      (args.includes("--dry-run") && args.includes("--apply")) ||
+      (args.includes("--staging") && (!args.some((arg) => arg.startsWith("--project=")) ||
+        !args.some((arg) => ["--dry-run", "--apply"].includes(arg)) ||
+        args.some((arg) => arg.startsWith("--file="))))) throw Error("Invalid arguments");
   const entries = load(args.find((arg) => arg.startsWith("--file="))?.slice(7));
   console.log(JSON.stringify(counts(entries), null, 2));
   const projectId = args.find((arg) => arg.startsWith("--project="))?.slice(10);
   if (!projectId && !args.includes("--apply")) return;
-  const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-  if (!/^demo-[a-z0-9-]+$/.test(projectId || "") ||
-      !/^(127\.0\.0\.1|localhost):[0-9]+$/.test(emulator || "")) {
-    throw Error("Database import is restricted to a demo project on a local Firestore emulator");
-  }
+  const target = seedTarget(projectId, {staging: args.includes("--staging"),
+    emulator: process.env.FIRESTORE_EMULATOR_HOST, expectedProject: process.env.STROYKA_STAGING_PROJECT_ID});
   const {initializeApp, deleteApp} = require("firebase-admin/app");
   const {getFirestore} = require("firebase-admin/firestore");
   const app = initializeApp({projectId});
   try {
-    const operations = await importSeed(getFirestore(app), entries, args.includes("--apply"));
+    const db = getFirestore(app);
+    if (target === "staging") {
+      const flags = await db.doc("feature_flags/stroyka_services").get();
+      requireStagingSeedMarker(projectId, flags.data());
+    }
+    const operations = await importSeed(db, entries, args.includes("--apply"));
     const summary = {};
     for (const {action} of operations) summary[action] = (summary[action] || 0) + 1;
     console.log(JSON.stringify({mode: args.includes("--apply") ? "apply" : "dry-run",
@@ -113,4 +133,4 @@ if (require.main === module) main().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = {counts, load, planSeed, importSeed};
+module.exports = {counts, load, planSeed, importSeed, seedTarget, requireStagingSeedMarker};

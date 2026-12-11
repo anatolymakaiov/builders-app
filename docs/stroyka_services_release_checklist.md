@@ -15,6 +15,8 @@ Keep Services rollout flags false (or missing) outside authorized testing.
 - No real-device acceptance or isolated, hosted GoCardless Sandbox mandate
   and signed webhook was confirmed. The checked-in tests mock the payment
   provider or use an administrator test grant. Do not enable real charges.
+  See the [isolated staging runbook](stroyka_services_staging.md) for required
+  access, verification, and remaining GoCardless Sandbox gates.
 - Retest authenticated Worker, Employer, Provider and Admin in staging, including
   notification delivery, regulator workflow, photos and app relaunch. Capture
   directory latency/read counts for representative live-scale fixtures. Local
@@ -53,11 +55,10 @@ Keep Services rollout flags false (or missing) outside authorized testing.
    readers/mutators. Do not redeploy unrelated Functions.
 3. Seed manifest: `functions/data/service_taxonomy_uk.json`; validate with
    `node functions/service_taxonomy_seed.js --dry-run`. Within the local
-   Firestore emulator, run `--apply --project=demo-stroyka-services` and then
-   `--dry-run --project=demo-stroyka-services`. The script intentionally
-   refuses hosted Firebase projects. Use a separately reviewed, authenticated
-   staging import process using `importSeed`; secure an approved operator
-   plan and backup before a production import. Preserve admin edits and IDs.
+   Firestore emulator, run `--apply --project=demo-stroyka-services` twice.
+   Hosted imports are allowed only for verified isolated staging via
+   `--staging`, the named project marker and approved operator credentials.
+   The script refuses production imports and preserves admin edits and IDs.
    Phase 07 stores `searchName` on new saves; older profiles are recoverable
    by UID or status. Use a bounded admin backfill for existing names if needed.
 4. `service_plan_catalogue/current` is optional: default GBP pence values are

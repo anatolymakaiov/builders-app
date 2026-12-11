@@ -81,23 +81,19 @@ endpoint. Secret names: `STROYKA_SERVICES_GC_SANDBOX_TOKEN` and
 `STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET`. The HTTPS staging origin is
 `STROYKA_SERVICES_SANDBOX_ORIGIN`. The code rejects the production project
 and production origins for GoCardless checkout. Never reuse production or
-Employer credentials. No deployment or external configuration is performed
-by this phase.
+Employer credentials. See the [staging runbook](stroyka_services_staging.md)
+for the current deployment status, exact setup and external verification gates.
 
 The Web entry point defaults to the unchanged production Firebase options.
 An authorized staging build can supply the isolated Firebase **Web client**
-options using Flutter build defines; do not put payment credentials in these
-defines:
+options using [the staging defines template](stroyka_services_staging_web_defines.json);
+do not put payment credentials in these defines. The project ID must identify
+isolated staging, with matching sender/app IDs and project-specific Auth and
+Storage hosts. Checkout uses the matching default HTTPS Hosting origin:
 
 ```sh
-flutter build web -t lib/main_web.dart \
-  --dart-define=STROYKA_SERVICES_STAGING=true \
-  --dart-define=STROYKA_STAGING_FIREBASE_PROJECT_ID=your-staging-project \
-  --dart-define=STROYKA_STAGING_FIREBASE_API_KEY=your-staging-web-api-key \
-  --dart-define=STROYKA_STAGING_FIREBASE_APP_ID=your-staging-web-app-id \
-  --dart-define=STROYKA_STAGING_FIREBASE_SENDER_ID=your-staging-sender-id \
-  --dart-define=STROYKA_STAGING_FIREBASE_AUTH_DOMAIN=your-staging-auth-domain \
-  --dart-define=STROYKA_STAGING_FIREBASE_STORAGE_BUCKET=your-staging-storage-bucket
+flutter build web --release -t lib/main_web.dart \
+  --dart-define-from-file=build/stroyka-staging-web.json
 ```
 
 Before rollout, run GoCardless hosted authorisation with official test bank

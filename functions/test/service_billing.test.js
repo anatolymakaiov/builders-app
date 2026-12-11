@@ -34,7 +34,12 @@ test("canonical plans, dates, feature matrix and strict Sandbox links", () => {
   assert.equal(stageOrigin(origin, "builder-jobs-app"), null);
   assert.equal(stageOrigin("https://www.stroyka.uk", "demo"), null);
   assert.equal(stageOrigin("https://sandbox.stroyka.test/login", "demo"), null);
-  assert.equal(stageOrigin(origin, "demo"), origin);
+  assert.equal(stageOrigin(origin, "demo"), null);
+  assert.equal(stageOrigin("https://stroyka-staging.web.app", "stroyka-staging"), "https://stroyka-staging.web.app");
+  assert.equal(stageOrigin("https://stroyka-staging.web.app", "other-staging"), null);
+  assert.equal(stageOrigin("https://stroyka-staging.web.app", "builder-jobs-app"), null);
+  assert.equal(stageOrigin("https://demo-staging.web.app", "demo-staging"), null);
+  assert.equal(stageOrigin("https://stroyka-staging.web.app/", "stroyka-staging"), null);
   const sub = {id: "SB123", status: "active", links: {mandate: "MD123"}};
   const contract = plans()[0];
   const input = {bill: {contract}, subscription: sub,

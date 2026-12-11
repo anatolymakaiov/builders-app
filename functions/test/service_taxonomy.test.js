@@ -7,7 +7,7 @@ const path = require("node:path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("@firebase/rules-unit-testing");
 const {initializeApp, deleteApp} = require("firebase-admin/app");
 const {getFirestore, Timestamp} = require("firebase-admin/firestore");
-const {load, counts, planSeed, importSeed} = require("../service_taxonomy_seed");
+const {load, counts, planSeed, importSeed, seedTarget, requireStagingSeedMarker} = require("../service_taxonomy_seed");
 const {validateTree, indexEntry, entryHash, normalize, saveEntry} = require("../service_taxonomy");
 const {createTaxonomyHandlers} = require("../service_taxonomy_api");
 
@@ -57,6 +57,25 @@ test("seed dry-run preserves curated edits, accepts managed updates, never delet
   assert.equal(expected(new Map([[old.id, {...stored, displayOrder: 999}]])), "preserve_admin");
   const plan = planSeed([root, group], new Map([[old.id, stored]]));
   assert.ok(plan.some((step) => step.action === "preserve_unlisted"));
+});
+
+test("catalogue import requires a matching isolated staging target or a loopback demo emulator", () => {
+  const staging = {staging: true, expectedProject: "stroyka-staging"};
+  assert.equal(seedTarget("stroyka-staging", staging), "staging");
+  assert.equal(seedTarget("demo-stroyka-services", {emulator: "localhost:8080"}), "emulator");
+  for (const [id, options] of [["builder-jobs-app", {...staging, expectedProject: "builder-jobs-app"}],
+    ["stroyka-staging", {}], ["another-staging", staging],
+    ["stroyka-staging", {...staging, emulator: "127.0.0.1:8080"}],
+    ["demo-staging", {...staging, expectedProject: "demo-staging"}],
+    ["demo-stroyka-services", {emulator: "remote.example:8080"}]]) {
+    assert.throws(() => seedTarget(id, options), /isolated staging/);
+  }
+  const flags = {stagingProjectId: "stroyka-staging", sandboxBillingEnabled: false};
+  assert.doesNotThrow(() => requireStagingSeedMarker("stroyka-staging", flags));
+  for (const invalid of [undefined, {...flags, stagingProjectId: "another-staging"},
+    {...flags, sandboxBillingEnabled: true}, {stagingProjectId: "stroyka-staging"}]) {
+    assert.throws(() => requireStagingSeedMarker("stroyka-staging", invalid), /turn Sandbox billing off/);
+  }
 });
 
 test("emulator: bounded search, admin catalogue, request privacy, approvals and seed updates", {

@@ -1,0 +1,8 @@
+{
+  "stagingProjectId": "stroyka-staging",
+  "catalogueEnabled": false,
+  "providerOnboardingEnabled": false,
+  "catalogueProposalsEnabled": false,
+  "publicDirectoryEnabled": false,
+  "sandboxBillingEnabled": false
+}

@@ -26,73 +26,106 @@ const featured = {
     'listing': true,
     'gallery': true,
     'statistics': true,
-    'sponsored': true
+    'sponsored': true,
   },
 };
 
-Widget app(ServiceBillingRepository repo,
-        {required bool web, String locale = 'en'}) =>
-    MaterialApp(
-      theme: WebTheme.light,
-      locale: Locale(locale),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(
-          body: SingleChildScrollView(
-        child: ServiceBillingPanel(repository: repo, allowBrowserCheckout: web),
-      )),
-    );
+Widget app(
+  ServiceBillingRepository repo, {
+  required bool web,
+  String locale = 'en',
+}) => MaterialApp(
+  theme: WebTheme.light,
+  locale: Locale(locale),
+  supportedLocales: AppLocalizations.supportedLocales,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  home: Scaffold(
+    body: SingleChildScrollView(
+      child: ServiceBillingPanel(repository: repo, allowBrowserCheckout: web),
+    ),
+  ),
+);
 
 void main() {
   test(
-      'staging Web options fail closed instead of using the production project',
-      () {
-    expect(webFirebaseOptions().projectId, 'builder-jobs-app');
-    expect(() => webFirebaseOptions(staging: true), throwsStateError);
-    expect(
+    'staging Web options fail closed instead of using the production project',
+    () {
+      expect(webFirebaseOptions().projectId, 'builder-jobs-app');
+      expect(() => webFirebaseOptions(staging: true), throwsStateError);
+      expect(
         () => webFirebaseOptions(
-            staging: true,
-            projectId: 'builder-jobs-app',
-            apiKey: 'test',
-            appId: 'test',
-            senderId: 'test',
-            authDomain: 'demo.example',
-            bucket: 'demo.example'),
-        throwsStateError);
-    expect(
-        webFirebaseOptions(
-                staging: true,
-                projectId: 'demo-service-billing',
-                apiKey: 'test',
-                appId: 'test',
-                senderId: 'test',
-                authDomain: 'demo.example',
-                bucket: 'demo.example')
-            .projectId,
-        'demo-service-billing');
-  });
+          staging: true,
+          projectId: 'builder-jobs-app',
+          apiKey: 'test',
+          appId: 'test',
+          senderId: 'test',
+          authDomain: 'demo.example',
+          bucket: 'demo.example',
+        ),
+        throwsStateError,
+      );
+      const project = 'stroyka-staging';
+      final fixtureKey = 'AIza${'x' * 35}';
+      config({
+        String? appId,
+        String? senderId,
+        String? authDomain,
+        String? bucket,
+      }) => webFirebaseOptions(
+        staging: true,
+        projectId: project,
+        apiKey: fixtureKey,
+        appId: appId ?? '1:123456789012:web:abcdef',
+        senderId: senderId ?? '123456789012',
+        authDomain: authDomain ?? '$project.firebaseapp.com',
+        bucket: bucket ?? '$project.firebasestorage.app',
+      );
+      expect(config().projectId, project);
+      expect(config(bucket: '$project.appspot.com').projectId, project);
+      expect(
+        () => config(senderId: webFirebaseOptions().messagingSenderId),
+        throwsStateError,
+      );
+      expect(
+        () => config(appId: '1:999999999999:web:abcdef'),
+        throwsStateError,
+      );
+      expect(
+        () => config(authDomain: 'other-staging.firebaseapp.com'),
+        throwsStateError,
+      );
+      expect(
+        () => config(bucket: 'other-staging.firebasestorage.app'),
+        throwsStateError,
+      );
+    },
+  );
   test('checkout URL is isolated to the GoCardless Sandbox host', () async {
     final repo = ServiceBillingRepository(
-        call: (_, __) async => {
-              'checkoutUrl': 'https://pay.gocardless.com/checkout',
-            });
+      call: (_, __) async => {
+        'checkoutUrl': 'https://pay.gocardless.com/checkout',
+      },
+    );
     await expectLater(repo.start(basic), throwsFormatException);
   });
-  testWidgets('Web setup requires acceptance and never implies activation',
-      (tester) async {
+  testWidgets('Web setup requires acceptance and never implies activation', (
+    tester,
+  ) async {
     final submitted = <Map<String, dynamic>>[];
-    final repo = ServiceBillingRepository(call: (name, data) async {
-      if (name == 'startServiceProviderSandboxBilling') {
-        submitted.add(data);
-        return {'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing'};
-      }
-      return {
-        'status': submitted.isEmpty ? 'inactive' : 'pending',
-        'canStart': submitted.isEmpty,
-        'sandboxCheckout': true,
-        'plans': [basic, professional, featured]
-      };
-    });
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        if (name == 'startServiceProviderSandboxBilling') {
+          submitted.add(data);
+          return {'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing'};
+        }
+        return {
+          'status': submitted.isEmpty ? 'inactive' : 'pending',
+          'canStart': submitted.isEmpty,
+          'sandboxCheckout': true,
+          'plans': [basic, professional, featured],
+        };
+      },
+    );
     await tester.pumpWidget(app(repo, web: true));
     await tester.pumpAndSettle();
     expect(find.text('GBP 19 / per month'), findsOneWidget);
@@ -101,57 +134,68 @@ void main() {
     await tester.tap(find.text('Set up test Direct Debit').first);
     await tester.pumpAndSettle();
     final confirm = find.descendant(
-        of: find.byType(AlertDialog),
-        matching:
-            find.widgetWithText(OutlinedButton, 'Set up test Direct Debit'));
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(OutlinedButton, 'Set up test Direct Debit'),
+    );
     expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     await tester.tap(confirm);
     await tester.pumpAndSettle();
-    expect(submitted.single,
-        {'planId': 'service_basic', 'version': 1, 'accepted': true});
+    expect(submitted.single, {
+      'planId': 'service_basic',
+      'version': 1,
+      'accepted': true,
+    });
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('Open secure test setup'), findsOneWidget);
   });
   testWidgets(
-      'native shows read-only pricing and cancellation, never checkout or change',
-      (tester) async {
-    final calls = <String>[];
-    final repo = ServiceBillingRepository(call: (name, data) async {
-      calls.add(name);
-      return {
-        'status': name.startsWith('cancel') ? 'cancelled' : 'active',
-        'sandboxCheckout': true,
-        'sandboxManagement': true,
-        'canStart': true,
-        'canChange': true,
-        'canCancel': !name.startsWith('cancel'),
-        'currentPlan': basic,
-        'plans': [basic, professional, featured]
-      };
-    });
-    await tester.pumpWidget(app(repo, web: false));
-    await tester.pumpAndSettle();
-    for (final action in [
-      'Set up test Direct Debit',
-      'Open secure test setup',
-      'Change next plan',
-      'Check payment status'
-    ]) {
-      expect(find.text(action), findsNothing);
-    }
-    await tester.tap(find.text('Cancel renewal'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(OutlinedButton, 'Cancel renewal')));
-    await tester.pumpAndSettle();
-    expect(calls,
-        ['getServiceProviderBilling', 'cancelServiceProviderSandboxBilling']);
-  });
+    'native shows read-only pricing and cancellation, never checkout or change',
+    (tester) async {
+      final calls = <String>[];
+      final repo = ServiceBillingRepository(
+        call: (name, data) async {
+          calls.add(name);
+          return {
+            'status': name.startsWith('cancel') ? 'cancelled' : 'active',
+            'sandboxCheckout': true,
+            'sandboxManagement': true,
+            'canStart': true,
+            'canChange': true,
+            'canCancel': !name.startsWith('cancel'),
+            'currentPlan': basic,
+            'plans': [basic, professional, featured],
+          };
+        },
+      );
+      await tester.pumpWidget(app(repo, web: false));
+      await tester.pumpAndSettle();
+      for (final action in [
+        'Set up test Direct Debit',
+        'Open secure test setup',
+        'Change next plan',
+        'Check payment status',
+      ]) {
+        expect(find.text(action), findsNothing);
+      }
+      await tester.tap(find.text('Cancel renewal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(OutlinedButton, 'Cancel renewal'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, [
+        'getServiceProviderBilling',
+        'cancelServiceProviderSandboxBilling',
+      ]);
+    },
+  );
   for (final locale in ['en', 'ru', 'uk', 'pl']) {
     testWidgets('billing fits 320 px in $locale', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -159,15 +203,17 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       final repo = ServiceBillingRepository(
-          call: (_, __) async => {
-                'status': 'active',
-                'currentPlan': professional,
-                'plans': [basic, professional, featured],
-              });
+        call: (_, __) async => {
+          'status': 'active',
+          'currentPlan': professional,
+          'plans': [basic, professional, featured],
+        },
+      );
       await tester.pumpWidget(app(repo, web: false, locale: locale));
       await tester.pumpAndSettle();
-      final s =
-          AppLocalizations.of(tester.element(find.byType(ServiceBillingPanel)));
+      final s = AppLocalizations.of(
+        tester.element(find.byType(ServiceBillingPanel)),
+      );
       expect(find.text(s.serviceBillingUnavailable), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
