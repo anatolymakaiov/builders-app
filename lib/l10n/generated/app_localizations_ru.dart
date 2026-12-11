@@ -9,6 +9,120 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesDirectory => 'Услуги';
+
+  @override
+  String get servicesDirectorySearch =>
+      'Поиск по услугам, кодам или поставщикам';
+
+  @override
+  String get servicesDirectoryLocal => 'Очно';
+
+  @override
+  String get servicesDirectoryOnline => 'Онлайн по всей Великобритании';
+
+  @override
+  String get servicesDirectoryLocation => 'Город, населённый пункт или индекс';
+
+  @override
+  String get servicesDirectoryFindPlace => 'Найти место';
+
+  @override
+  String get servicesDirectoryChoosePlace => 'Выберите место';
+
+  @override
+  String get servicesDirectoryCurrent => 'Моё местоположение';
+
+  @override
+  String get servicesDirectoryCurrentDenied =>
+      'Геопозиция недоступна. Введите город или индекс.';
+
+  @override
+  String get servicesDirectoryNoPlace =>
+      'Место не найдено. Попробуйте ближайший город или индекс.';
+
+  @override
+  String get servicesDirectoryLocationFailed =>
+      'Не удалось найти это место. Попробуйте ещё раз.';
+
+  @override
+  String get servicesDirectoryRadius => 'Радиус';
+
+  @override
+  String get servicesDirectoryMiles => 'миль';
+
+  @override
+  String get servicesDirectoryDistance => 'Примерное расстояние по прямой';
+
+  @override
+  String get servicesDirectoryFind => 'Найти поставщиков';
+
+  @override
+  String get servicesDirectoryClasses => 'Категории услуг';
+
+  @override
+  String get servicesDirectoryAll => 'Все услуги';
+
+  @override
+  String get servicesDirectoryLanguage => 'Язык общения';
+
+  @override
+  String get servicesDirectoryNoResults => 'Нет подходящих поставщиков';
+
+  @override
+  String get servicesDirectoryRefine =>
+      'Слишком много результатов. Выберите услугу, сузьте радиус или уточните запрос.';
+
+  @override
+  String get servicesDirectoryError =>
+      'Не удалось загрузить услуги. Попробуйте ещё раз.';
+
+  @override
+  String get servicesDirectorySponsored => 'Реклама';
+
+  @override
+  String get servicesDirectoryCall => 'Позвонить';
+
+  @override
+  String get servicesDirectoryEmail => 'Написать на email';
+
+  @override
+  String get servicesDirectoryWebsite => 'Открыть сайт';
+
+  @override
+  String get servicesDirectoryContactError => 'Не удалось открыть контакт.';
+
+  @override
+  String get servicesDirectoryReport => 'Пожаловаться на поставщика';
+
+  @override
+  String get servicesDirectoryMisleading => 'Вводящая в заблуждение информация';
+
+  @override
+  String get servicesDirectoryContacts => 'Неверные контакты';
+
+  @override
+  String get servicesDirectoryContent => 'Недопустимый контент';
+
+  @override
+  String get servicesDirectoryClaims => 'Недостоверные сведения об услугах';
+
+  @override
+  String get servicesDirectoryFraud => 'Подозрение на мошенничество';
+
+  @override
+  String get servicesDirectoryNote => 'Подробности (необязательно)';
+
+  @override
+  String get servicesDirectorySend => 'Отправить жалобу';
+
+  @override
+  String get servicesDirectoryReported => 'Жалоба отправлена';
+
+  @override
+  String get servicesDirectoryReportFailed => 'Не удалось отправить жалобу.';
+
+  @override
   String get servicesCompanyLookup => 'Поиск в реестре Companies House';
 
   @override

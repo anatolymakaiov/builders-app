@@ -102,6 +102,222 @@ abstract class AppLocalizations {
     Locale('uk')
   ];
 
+  /// No description provided for @servicesDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get servicesDirectory;
+
+  /// No description provided for @servicesDirectorySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services, codes or provider names'**
+  String get servicesDirectorySearch;
+
+  /// No description provided for @servicesDirectoryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'In person'**
+  String get servicesDirectoryLocal;
+
+  /// No description provided for @servicesDirectoryOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online across the UK'**
+  String get servicesDirectoryOnline;
+
+  /// No description provided for @servicesDirectoryLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Town, city or UK postcode'**
+  String get servicesDirectoryLocation;
+
+  /// No description provided for @servicesDirectoryFindPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Find location'**
+  String get servicesDirectoryFindPlace;
+
+  /// No description provided for @servicesDirectoryChoosePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a location'**
+  String get servicesDirectoryChoosePlace;
+
+  /// No description provided for @servicesDirectoryCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use current location'**
+  String get servicesDirectoryCurrent;
+
+  /// No description provided for @servicesDirectoryCurrentDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is unavailable. Enter a town or postcode.'**
+  String get servicesDirectoryCurrentDenied;
+
+  /// No description provided for @servicesDirectoryNoPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching location. Try a nearby town or postcode.'**
+  String get servicesDirectoryNoPlace;
+
+  /// No description provided for @servicesDirectoryLocationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not look up this location. Try again.'**
+  String get servicesDirectoryLocationFailed;
+
+  /// No description provided for @servicesDirectoryRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Radius'**
+  String get servicesDirectoryRadius;
+
+  /// No description provided for @servicesDirectoryMiles.
+  ///
+  /// In en, this message translates to:
+  /// **'mi'**
+  String get servicesDirectoryMiles;
+
+  /// No description provided for @servicesDirectoryDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate straight-line distance'**
+  String get servicesDirectoryDistance;
+
+  /// No description provided for @servicesDirectoryFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find providers'**
+  String get servicesDirectoryFind;
+
+  /// No description provided for @servicesDirectoryClasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse categories'**
+  String get servicesDirectoryClasses;
+
+  /// No description provided for @servicesDirectoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All services'**
+  String get servicesDirectoryAll;
+
+  /// No description provided for @servicesDirectoryLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken language'**
+  String get servicesDirectoryLanguage;
+
+  /// No description provided for @servicesDirectoryNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching providers'**
+  String get servicesDirectoryNoResults;
+
+  /// No description provided for @servicesDirectoryRefine.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many matches. Choose a service, narrow the radius or enter a more specific search.'**
+  String get servicesDirectoryRefine;
+
+  /// No description provided for @servicesDirectoryError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load Services. Try again.'**
+  String get servicesDirectoryError;
+
+  /// No description provided for @servicesDirectorySponsored.
+  ///
+  /// In en, this message translates to:
+  /// **'Sponsored'**
+  String get servicesDirectorySponsored;
+
+  /// No description provided for @servicesDirectoryCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get servicesDirectoryCall;
+
+  /// No description provided for @servicesDirectoryEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get servicesDirectoryEmail;
+
+  /// No description provided for @servicesDirectoryWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit website'**
+  String get servicesDirectoryWebsite;
+
+  /// No description provided for @servicesDirectoryContactError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this contact action.'**
+  String get servicesDirectoryContactError;
+
+  /// No description provided for @servicesDirectoryReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report provider'**
+  String get servicesDirectoryReport;
+
+  /// No description provided for @servicesDirectoryMisleading.
+  ///
+  /// In en, this message translates to:
+  /// **'Misleading information'**
+  String get servicesDirectoryMisleading;
+
+  /// No description provided for @servicesDirectoryContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect contacts'**
+  String get servicesDirectoryContacts;
+
+  /// No description provided for @servicesDirectoryContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Inappropriate content'**
+  String get servicesDirectoryContent;
+
+  /// No description provided for @servicesDirectoryClaims.
+  ///
+  /// In en, this message translates to:
+  /// **'False service claims'**
+  String get servicesDirectoryClaims;
+
+  /// No description provided for @servicesDirectoryFraud.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspected fraud'**
+  String get servicesDirectoryFraud;
+
+  /// No description provided for @servicesDirectoryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Details (optional)'**
+  String get servicesDirectoryNote;
+
+  /// No description provided for @servicesDirectorySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get servicesDirectorySend;
+
+  /// No description provided for @servicesDirectoryReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Report submitted'**
+  String get servicesDirectoryReported;
+
+  /// No description provided for @servicesDirectoryReportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit this report.'**
+  String get servicesDirectoryReportFailed;
+
   /// No description provided for @servicesCompanyLookup.
   ///
   /// In en, this message translates to:

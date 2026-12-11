@@ -18,6 +18,7 @@ import '../../../widgets/worker_unavailability_panel.dart';
 import '../../../services/job_taxonomy_service.dart';
 import '../../../widgets/trade_selector.dart';
 import '../../../widgets/account_switcher.dart';
+import '../../../widgets/service_directory_page.dart';
 import '../../widgets/web_report_dialog.dart';
 import '../../theme/web_breakpoints.dart';
 import '../../theme/web_theme.dart';
@@ -219,6 +220,13 @@ class _WebProfilePageState extends State<WebProfilePage> {
                       : null,
                   mediaBusy: mediaBusy,
                 ),
+                if (ownProfile &&
+                    !held &&
+                    !widget.adminPreview &&
+                    (isWorker || isEmployer))
+                  ServiceDirectoryEntry(
+                      key: ValueKey('services:$viewedUserId'),
+                      uid: viewedUserId),
                 if (ownProfile && isWorker && !held)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),

@@ -1,5 +1,48 @@
 # STROYKA Services architecture
 
+## Phase 04: directory and discovery
+
+Services is available in the signed-in Worker and Employer's own profile.
+Mobile opens an in-app route; desktop and portrait Web use the same catalogue,
+results and detail widgets. `catalogueEnabled` and `publicDirectoryEnabled`
+must both be true. This phase does not enable them in production.
+
+- The private `service_provider_directory_index` contains coverage/service
+  keys, expiry and the public town's centroid, not a home point. Firestore
+  queries combine 0.5-degree coverage cells (or the online key) with canonical
+  service/ancestor or provider-name keys. They read indexed matches with
+  bounded fan-out, then apply exact great-circle distance, current grants,
+  delivery, language and catalogue relevance. No UK-wide account collection
+  scan. Queries above 360 candidates ask the user to refine the scope.
+  Keyset pagination returns 16 unique results at a time and binds the cursor
+  to the caller and filters. Each page rechecks current availability.
+- Local order: sponsored first, shortest straight-line distance, normalized
+  name, stable provider ID. UK-wide online order: sponsored first, then
+  normalized name and ID; no distance is invented. Rating never changes rank.
+- A server-owned grant requires `status: "active"`, `listing: true` and
+  `listingExpiresAt` (plus optional `listingStartsAt`). Sponsorship additionally
+  requires `featured: true` and `featuredExpiresAt` (optional
+  `featuredStartsAt`). Gallery display requires `gallery: true` and
+  `galleryExpiresAt`. None of these rights are written by discovery or
+  derived from an Employer plan, price or draft. For local/staging tests use
+  isolated, explicit fixture grants. No production grant, payment or automatic
+  migration is created. Existing listings, if introduced later, must be indexed
+  by the server when their grants are provisioned.
+- Provider geography comes only from a named settlement found through
+  Postcodes.io (OS Open Names for Great Britain). Ambiguous or unresolved
+  provider settlements do not qualify for the local search; UK online is
+  unaffected. UK postcode origin search uses the existing Postcodes.io path,
+  including Northern Ireland postcodes. Search-origin coordinates are only
+  request data, not persisted; the server cache stores public settlement
+  centroids only. Distances are approximate and are not driving distances.
+- Details and approved, independently stored public photo renditions are
+  served through role- and grant-checked callables. No private draft original,
+  source address, reviewer account, entitlement, or storage token is returned.
+  Photos and published reviews are shown only when moderated records exist.
+  Contact action hooks expose only provider ID and action type; phase 04 does
+  not record contact events. Reports create a private, rate-limited queue;
+  direct writes and reads from client accounts are denied.
+
 ## Phase 03: provider workspace
 
 - `providerOnboardingEnabled` and `catalogueEnabled` in

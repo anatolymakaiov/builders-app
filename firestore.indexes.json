@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "service_provider_directory_index",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "keys", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "expiresAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "service_taxonomy",
       "queryScope": "COLLECTION",
       "fields": [
@@ -360,6 +368,11 @@
     }
   ],
   "fieldOverrides": [
+    {
+      "collectionGroup": "service_provider_directory_index",
+      "fieldPath": "keys",
+      "indexes": []
+    },
     {
       "collectionGroup": "service_provider_accounts",
       "fieldPath": "serviceIds",

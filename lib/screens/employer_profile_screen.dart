@@ -26,6 +26,7 @@ import '../theme/stroyka_background.dart';
 import '../widgets/app_photo_grid_gallery.dart';
 import '../widgets/company_profile_sections.dart';
 import '../widgets/mobile_language_menu.dart';
+import '../widgets/service_directory_page.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/account_switcher.dart';
 import '../services/multi_account_service.dart';
@@ -643,6 +644,12 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                     avatarUrl: logo.isEmpty ? null : logo,
                     headerImageUrl: headerImage.isEmpty ? null : headerImage,
                     fallbackIcon: Icons.business,
+                    leftBottomAction: isMyCompany && !profileHeld
+                        ? ServiceDirectoryEntry(
+                            key: ValueKey('services:${widget.userId}'),
+                            uid: widget.userId,
+                            iconOnly: true)
+                        : null,
                     rightBottomAction: !isMyCompany
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,

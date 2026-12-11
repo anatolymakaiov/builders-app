@@ -9,6 +9,120 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesDirectory => 'Послуги';
+
+  @override
+  String get servicesDirectorySearch =>
+      'Пошук за послугами, кодами або постачальниками';
+
+  @override
+  String get servicesDirectoryLocal => 'Очно';
+
+  @override
+  String get servicesDirectoryOnline => 'Онлайн по всій Великій Британії';
+
+  @override
+  String get servicesDirectoryLocation => 'Місто, населений пункт або індекс';
+
+  @override
+  String get servicesDirectoryFindPlace => 'Знайти місце';
+
+  @override
+  String get servicesDirectoryChoosePlace => 'Виберіть місце';
+
+  @override
+  String get servicesDirectoryCurrent => 'Моє місцезнаходження';
+
+  @override
+  String get servicesDirectoryCurrentDenied =>
+      'Геопозиція недоступна. Введіть місто або індекс.';
+
+  @override
+  String get servicesDirectoryNoPlace =>
+      'Місце не знайдено. Спробуйте найближче місто або індекс.';
+
+  @override
+  String get servicesDirectoryLocationFailed =>
+      'Не вдалося знайти це місце. Спробуйте ще раз.';
+
+  @override
+  String get servicesDirectoryRadius => 'Радіус';
+
+  @override
+  String get servicesDirectoryMiles => 'миль';
+
+  @override
+  String get servicesDirectoryDistance => 'Приблизна відстань по прямій';
+
+  @override
+  String get servicesDirectoryFind => 'Знайти постачальників';
+
+  @override
+  String get servicesDirectoryClasses => 'Категорії послуг';
+
+  @override
+  String get servicesDirectoryAll => 'Усі послуги';
+
+  @override
+  String get servicesDirectoryLanguage => 'Мова спілкування';
+
+  @override
+  String get servicesDirectoryNoResults => 'Немає відповідних постачальників';
+
+  @override
+  String get servicesDirectoryRefine =>
+      'Забагато результатів. Виберіть послугу, зменште радіус або уточніть запит.';
+
+  @override
+  String get servicesDirectoryError =>
+      'Не вдалося завантажити послуги. Спробуйте ще раз.';
+
+  @override
+  String get servicesDirectorySponsored => 'Реклама';
+
+  @override
+  String get servicesDirectoryCall => 'Зателефонувати';
+
+  @override
+  String get servicesDirectoryEmail => 'Написати на email';
+
+  @override
+  String get servicesDirectoryWebsite => 'Відкрити сайт';
+
+  @override
+  String get servicesDirectoryContactError => 'Не вдалося відкрити контакт.';
+
+  @override
+  String get servicesDirectoryReport => 'Поскаржитися на постачальника';
+
+  @override
+  String get servicesDirectoryMisleading => 'Оманлива інформація';
+
+  @override
+  String get servicesDirectoryContacts => 'Некоректні контакти';
+
+  @override
+  String get servicesDirectoryContent => 'Неприйнятний вміст';
+
+  @override
+  String get servicesDirectoryClaims => 'Неправдиві відомості про послуги';
+
+  @override
+  String get servicesDirectoryFraud => 'Підозра на шахрайство';
+
+  @override
+  String get servicesDirectoryNote => 'Подробиці (необов’язково)';
+
+  @override
+  String get servicesDirectorySend => 'Надіслати скаргу';
+
+  @override
+  String get servicesDirectoryReported => 'Скаргу надіслано';
+
+  @override
+  String get servicesDirectoryReportFailed => 'Не вдалося надіслати скаргу.';
+
+  @override
   String get servicesCompanyLookup => 'Пошук у реєстрі Companies House';
 
   @override

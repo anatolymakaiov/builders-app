@@ -9,6 +9,120 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesDirectory => 'Services';
+
+  @override
+  String get servicesDirectorySearch =>
+      'Search services, codes or provider names';
+
+  @override
+  String get servicesDirectoryLocal => 'In person';
+
+  @override
+  String get servicesDirectoryOnline => 'Online across the UK';
+
+  @override
+  String get servicesDirectoryLocation => 'Town, city or UK postcode';
+
+  @override
+  String get servicesDirectoryFindPlace => 'Find location';
+
+  @override
+  String get servicesDirectoryChoosePlace => 'Choose a location';
+
+  @override
+  String get servicesDirectoryCurrent => 'Use current location';
+
+  @override
+  String get servicesDirectoryCurrentDenied =>
+      'Location is unavailable. Enter a town or postcode.';
+
+  @override
+  String get servicesDirectoryNoPlace =>
+      'No matching location. Try a nearby town or postcode.';
+
+  @override
+  String get servicesDirectoryLocationFailed =>
+      'Could not look up this location. Try again.';
+
+  @override
+  String get servicesDirectoryRadius => 'Radius';
+
+  @override
+  String get servicesDirectoryMiles => 'mi';
+
+  @override
+  String get servicesDirectoryDistance => 'Approximate straight-line distance';
+
+  @override
+  String get servicesDirectoryFind => 'Find providers';
+
+  @override
+  String get servicesDirectoryClasses => 'Browse categories';
+
+  @override
+  String get servicesDirectoryAll => 'All services';
+
+  @override
+  String get servicesDirectoryLanguage => 'Spoken language';
+
+  @override
+  String get servicesDirectoryNoResults => 'No matching providers';
+
+  @override
+  String get servicesDirectoryRefine =>
+      'Too many matches. Choose a service, narrow the radius or enter a more specific search.';
+
+  @override
+  String get servicesDirectoryError => 'Could not load Services. Try again.';
+
+  @override
+  String get servicesDirectorySponsored => 'Sponsored';
+
+  @override
+  String get servicesDirectoryCall => 'Call';
+
+  @override
+  String get servicesDirectoryEmail => 'Email';
+
+  @override
+  String get servicesDirectoryWebsite => 'Visit website';
+
+  @override
+  String get servicesDirectoryContactError =>
+      'Could not open this contact action.';
+
+  @override
+  String get servicesDirectoryReport => 'Report provider';
+
+  @override
+  String get servicesDirectoryMisleading => 'Misleading information';
+
+  @override
+  String get servicesDirectoryContacts => 'Incorrect contacts';
+
+  @override
+  String get servicesDirectoryContent => 'Inappropriate content';
+
+  @override
+  String get servicesDirectoryClaims => 'False service claims';
+
+  @override
+  String get servicesDirectoryFraud => 'Suspected fraud';
+
+  @override
+  String get servicesDirectoryNote => 'Details (optional)';
+
+  @override
+  String get servicesDirectorySend => 'Send report';
+
+  @override
+  String get servicesDirectoryReported => 'Report submitted';
+
+  @override
+  String get servicesDirectoryReportFailed => 'Could not submit this report.';
+
+  @override
   String get servicesCompanyLookup => 'Search Companies House';
 
   @override

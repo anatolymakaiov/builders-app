@@ -24,6 +24,7 @@ import '../services/support_request_service.dart';
 import 'chat_screen.dart';
 import '../widgets/mobile_offer_flow.dart';
 import '../widgets/mobile_language_menu.dart';
+import '../widgets/service_directory_page.dart';
 import 'application_details_screen.dart';
 import '../widgets/phone_link.dart';
 import '../widgets/profile_hamburger_menu.dart';
@@ -1690,18 +1691,23 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                     avatarUrl: photo is String ? photo : null,
                     headerImageUrl: headerImage,
                     fallbackIcon: Icons.person,
-                    leftBottomAction: !isMyProfile && currentRole == "employer"
-                        ? ProfileCommunicationService.circleAction(
-                            icon: Icons.phone,
-                            tooltip: mobileStrings(context).callWorker,
-                            onPressed: () =>
-                                ProfileCommunicationService.callPhone(
-                              context,
-                              profileData: data,
-                              phone: phone?.toString(),
-                            ),
-                          )
-                        : null,
+                    leftBottomAction: isMyProfile && !profileHeld
+                        ? ServiceDirectoryEntry(
+                            key: ValueKey('services:$userId'),
+                            uid: userId,
+                            iconOnly: true)
+                        : !isMyProfile && currentRole == "employer"
+                            ? ProfileCommunicationService.circleAction(
+                                icon: Icons.phone,
+                                tooltip: mobileStrings(context).callWorker,
+                                onPressed: () =>
+                                    ProfileCommunicationService.callPhone(
+                                  context,
+                                  profileData: data,
+                                  phone: phone?.toString(),
+                                ),
+                              )
+                            : null,
                     rightBottomAction: !isMyProfile && currentUser != null
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,

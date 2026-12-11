@@ -23,8 +23,9 @@ function canUseEmploymentFeatures(data) {
 function eligibleProvider(identity) {
   return isServiceProvider(identity) && identity.active !== false &&
     !["deleted", "accountDeleted", "anonymised", "moderationHold", "profileSuspended",
-      "profileHold", "accountOnHold"].some((key) => identity[key] === true) &&
-    !["suspended", "on_hold"].includes(identity.status);
+      "profileHold", "accountOnHold", "held", "suspended", "profileHeld"]
+      .some((key) => identity[key] === true) &&
+    !["suspended", "on_hold"].includes(String(identity.status || "").trim().toLowerCase());
 }
 
 function text(value, maximum) {

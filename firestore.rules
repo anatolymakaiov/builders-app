@@ -745,7 +745,8 @@ service cloud.firestore {
     }
 
     match /service_provider_public_profiles/{providerId} {
-      allow get: if signedIn() && servicesDirectoryEnabled()
+      // Owners may preview this projection. Directory consumers use checked callables.
+      allow get: if isSelf(providerId) && servicesDirectoryEnabled()
         && resource.data.publicationState == "published"
         && isActiveProfile(providerId)
         && get(userPath(providerId)).data.get("role", "") == "service_provider"
@@ -776,6 +777,25 @@ service cloud.firestore {
     }
 
     match /service_provider_review_summaries/{providerId} {
+      allow read, write: if false;
+    }
+
+    match /service_provider_directory_index/{providerId} {
+      allow read, write: if false;
+    }
+    match /service_directory_localities/{id} {
+      allow read, write: if false;
+    }
+    match /service_provider_public_media/{id} {
+      allow read, write: if false;
+    }
+    match /service_provider_published_reviews/{document=**} {
+      allow read, write: if false;
+    }
+    match /service_provider_reports/{id} {
+      allow read, write: if false;
+    }
+    match /service_provider_report_limits/{id} {
       allow read, write: if false;
     }
 

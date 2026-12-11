@@ -9,6 +9,122 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesDirectory => 'Usługi';
+
+  @override
+  String get servicesDirectorySearch => 'Szukaj usług, kodów lub usługodawców';
+
+  @override
+  String get servicesDirectoryLocal => 'Osobiście';
+
+  @override
+  String get servicesDirectoryOnline => 'Online w całej Wielkiej Brytanii';
+
+  @override
+  String get servicesDirectoryLocation =>
+      'Miejscowość lub brytyjski kod pocztowy';
+
+  @override
+  String get servicesDirectoryFindPlace => 'Znajdź lokalizację';
+
+  @override
+  String get servicesDirectoryChoosePlace => 'Wybierz lokalizację';
+
+  @override
+  String get servicesDirectoryCurrent => 'Użyj bieżącej lokalizacji';
+
+  @override
+  String get servicesDirectoryCurrentDenied =>
+      'Lokalizacja jest niedostępna. Wpisz miejscowość lub kod.';
+
+  @override
+  String get servicesDirectoryNoPlace =>
+      'Nie znaleziono miejsca. Wpisz pobliską miejscowość lub kod.';
+
+  @override
+  String get servicesDirectoryLocationFailed =>
+      'Nie udało się wyszukać lokalizacji. Spróbuj ponownie.';
+
+  @override
+  String get servicesDirectoryRadius => 'Promień';
+
+  @override
+  String get servicesDirectoryMiles => 'mil';
+
+  @override
+  String get servicesDirectoryDistance =>
+      'Przybliżona odległość w linii prostej';
+
+  @override
+  String get servicesDirectoryFind => 'Znajdź usługodawców';
+
+  @override
+  String get servicesDirectoryClasses => 'Kategorie usług';
+
+  @override
+  String get servicesDirectoryAll => 'Wszystkie usługi';
+
+  @override
+  String get servicesDirectoryLanguage => 'Język kontaktu';
+
+  @override
+  String get servicesDirectoryNoResults => 'Brak pasujących usługodawców';
+
+  @override
+  String get servicesDirectoryRefine =>
+      'Za dużo wyników. Wybierz usługę, zmniejsz promień lub uściślij wyszukiwanie.';
+
+  @override
+  String get servicesDirectoryError =>
+      'Nie udało się wczytać usług. Spróbuj ponownie.';
+
+  @override
+  String get servicesDirectorySponsored => 'Sponsorowane';
+
+  @override
+  String get servicesDirectoryCall => 'Zadzwoń';
+
+  @override
+  String get servicesDirectoryEmail => 'Wyślij e-mail';
+
+  @override
+  String get servicesDirectoryWebsite => 'Otwórz witrynę';
+
+  @override
+  String get servicesDirectoryContactError => 'Nie można otworzyć kontaktu.';
+
+  @override
+  String get servicesDirectoryReport => 'Zgłoś usługodawcę';
+
+  @override
+  String get servicesDirectoryMisleading => 'Wprowadzające w błąd informacje';
+
+  @override
+  String get servicesDirectoryContacts => 'Nieprawidłowe dane kontaktowe';
+
+  @override
+  String get servicesDirectoryContent => 'Nieodpowiednie treści';
+
+  @override
+  String get servicesDirectoryClaims => 'Nieprawdziwe informacje o usługach';
+
+  @override
+  String get servicesDirectoryFraud => 'Podejrzenie oszustwa';
+
+  @override
+  String get servicesDirectoryNote => 'Szczegóły (opcjonalnie)';
+
+  @override
+  String get servicesDirectorySend => 'Wyślij zgłoszenie';
+
+  @override
+  String get servicesDirectoryReported => 'Zgłoszenie wysłane';
+
+  @override
+  String get servicesDirectoryReportFailed =>
+      'Nie udało się wysłać zgłoszenia.';
+
+  @override
   String get servicesCompanyLookup => 'Szukaj w rejestrze Companies House';
 
   @override

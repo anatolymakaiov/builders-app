@@ -28,6 +28,7 @@ const {publicProfile} = require("./profile_projections");
 const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {createProviderWorkspace} = require("./service_provider_workspace");
 const {createProviderMedia} = require("./service_provider_media");
+const {createDirectory} = require("./service_directory");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -76,6 +77,21 @@ exports.getServiceTaxonomyEntry = onCall(serviceTaxonomy.get);
 exports.proposeServiceTaxonomyEntry = onCall(serviceTaxonomy.propose);
 exports.reviewServiceTaxonomyProposal = onCall(serviceTaxonomy.review);
 exports.putServiceTaxonomyEntry = onCall(serviceTaxonomy.put);
+
+const serviceDirectory = createDirectory({
+  db: () => admin.firestore(),
+  error: (code, message) => new HttpsError(code, message),
+  timestamp: (time) => admin.firestore.Timestamp.fromMillis(time),
+  bucket: () => admin.storage().bucket(),
+  active: isActiveUserDocument,
+});
+exports.serviceDirectoryAvailable = onCall(serviceDirectory.availability);
+exports.findServiceDirectoryLocalities = onCall(serviceDirectory.locality);
+exports.searchServiceDirectory = onCall(serviceDirectory.search);
+exports.getServiceDirectoryProfile = onCall(serviceDirectory.profile);
+exports.getServiceDirectoryImage = onCall({memory: "256MiB", concurrency: 6, maxInstances: 8},
+  serviceDirectory.image);
+exports.reportServiceDirectoryProvider = onCall(serviceDirectory.report);
 
 const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
 
@@ -440,14 +456,25 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
 
 exports.syncPublicServiceProviderProfile = onDocumentWritten(
   `${serviceProviderAccounts}/{providerId}`,
-  (event) => syncProviderProjection(admin.firestore(), event.params.providerId),
+  (event) => Promise.all([syncProviderProjection(admin.firestore(), event.params.providerId),
+    serviceDirectory.sync(event.params.providerId)]),
 );
 
 exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event) => {
   if (!isServiceProvider(event.data?.before.data()) &&
       !isServiceProvider(event.data?.after.data())) return;
-  return syncProviderProjection(admin.firestore(), event.params.userId);
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const directoryRelevant = isServiceProvider(before) !== isServiceProvider(after) ||
+    isActiveUserDocument(before) !== isActiveUserDocument(after);
+  return Promise.all([syncProviderProjection(admin.firestore(), event.params.userId),
+    ...(directoryRelevant ? [serviceDirectory.sync(event.params.userId)] : [])]);
 });
+
+exports.syncServiceDirectoryEntitlement = onDocumentWritten(
+  {document: "service_provider_entitlements/{providerId}", retry: true},
+  (event) => serviceDirectory.sync(event.params.providerId),
+);
 
 exports.resolveTeamWorker = onCall(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");

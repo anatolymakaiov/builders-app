@@ -1,0 +1,130 @@
+import 'dart:convert';
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'geocoding_service.dart';
+import 'service_taxonomy_repository.dart';
+
+class ServiceDirectoryRepository {
+  ServiceDirectoryRepository({TaxonomyCall? call, GeocodingService? geocoding})
+      : _geocoding = geocoding ?? GeocodingService(),
+        _call = call ??
+            ((name, data) async {
+              final response = await FirebaseFunctions.instance
+                  .httpsCallable(name)
+                  .call<dynamic>(data);
+              return Map<String, dynamic>.from(response.data as Map);
+            });
+
+  final TaxonomyCall _call;
+  final GeocodingService _geocoding;
+
+  Future<bool> available() async =>
+      (await _call('serviceDirectoryAvailable', {}))['enabled'] == true;
+
+  Future<List<DirectoryPlace>> places(String text) async {
+    final data = await _call('findServiceDirectoryLocalities', {'name': text});
+    return directoryList(data['items'])
+        .map((item) => DirectoryPlace(
+              [item['name'], item['area']]
+                  .whereType<String>()
+                  .where((part) => part.isNotEmpty)
+                  .toSet()
+                  .join(', '),
+              LatLng((item['lat'] as num).toDouble(),
+                  (item['lng'] as num).toDouble()),
+            ))
+        .toList();
+  }
+
+  Future<DirectoryPlace?> postcode(String text) async {
+    final result = await _geocoding.lookupUKPostcode(text);
+    return result == null
+        ? null
+        : DirectoryPlace(result.postcode, LatLng(result.lat, result.lng));
+  }
+
+  Future<LatLng?> position() async {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return null;
+    }
+    final result = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.low,
+      timeLimit: const Duration(seconds: 12),
+    );
+    return LatLng(double.parse(result.latitude.toStringAsFixed(3)),
+        double.parse(result.longitude.toStringAsFixed(3)));
+  }
+
+  Future<Map<String, dynamic>> search(Map<String, dynamic> filters,
+          {String? cursor}) =>
+      _call('searchServiceDirectory',
+          {...filters, if (cursor != null) 'cursor': cursor});
+
+  Future<Map<String, dynamic>> profile(String id) =>
+      _call('getServiceDirectoryProfile', {'providerId': id});
+
+  Future<Uint8List> image(String provider, String id) async =>
+      base64Decode((await _call('getServiceDirectoryImage', {
+        'providerId': provider,
+        'id': id,
+      }))['jpegBase64'] as String);
+
+  Future<void> report(String provider, String reason, String note) async =>
+      _call('reportServiceDirectoryProvider', {
+        'providerId': provider,
+        'reason': reason,
+        'note': note,
+      });
+}
+
+class DirectoryPlace {
+  const DirectoryPlace(this.label, this.point);
+  final String label;
+  final LatLng point;
+}
+
+List<Map<String, dynamic>> directoryList(Object? value) =>
+    (value as List? ?? [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+
+enum DirectoryContact { call, email, website }
+
+Map<DirectoryContact, Uri> directoryContacts(Map? data) {
+  final contacts = <DirectoryContact, Uri>{};
+  final phone = data?['telephone'];
+  if (phone is String && RegExp(r'^[+() .0-9-]{6,35}$').hasMatch(phone)) {
+    final number = phone.replaceAll(RegExp(r'[^+0-9]'), '');
+    if (RegExp(r'^\+?[0-9]{7,20}$').hasMatch(number)) {
+      contacts[DirectoryContact.call] = Uri(scheme: 'tel', path: number);
+    }
+  }
+  final email = data?['businessEmail'];
+  if (email is String &&
+      RegExp(r'^[a-zA-Z0-9.!+_%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z0-9-]+$')
+          .hasMatch(email)) {
+    contacts[DirectoryContact.email] = Uri(scheme: 'mailto', path: email);
+  }
+  final website = data?['website'];
+  final url = website is String && !RegExp(r'\s').hasMatch(website)
+      ? Uri.tryParse(website)
+      : null;
+  if (url != null &&
+      url.scheme == 'https' &&
+      url.host.contains('.') &&
+      url.userInfo.isEmpty &&
+      !url.authority.contains('@')) {
+    contacts[DirectoryContact.website] = url;
+  }
+  return contacts;
+}

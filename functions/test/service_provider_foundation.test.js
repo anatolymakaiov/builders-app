@@ -159,7 +159,8 @@ test("Firestore and callable rules keep provider accounts out of employment", {
     await assertFails(employee.doc(publicPath).get());
     await assertFails(db.doc(publicPath).set(published));
     await server.doc("feature_flags/stroyka_services").set({publicDirectoryEnabled: true});
-    const snapshot = await assertSucceeds(employee.doc(publicPath).get());
+    await assertFails(employee.doc(publicPath).get());
+    const snapshot = await assertSucceeds(db.doc(publicPath).get());
     assert.equal(snapshot.data().displayName, "Provider revised");
     await assertFails(anon.doc(publicPath).get());
     await assertFails(employee.collection("service_provider_public_profiles").get());
