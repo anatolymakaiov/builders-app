@@ -2,12 +2,22 @@
 
 ## Status as of 2026-12-11
 
-The authenticated Firebase CLI listed only the production project. No isolated
-Firebase project, Web URL, enabled secret version or GoCardless webhook was
-verified. `stroyka-staging` and `https://stroyka-staging.web.app` are proposals,
-not provisioned resources. The proposal requires an available, globally unique
-project ID with a separate `staging` segment. No cloud deployment, cloud seed,
-GoCardless request, live payment or live mandate change was performed.
+The separate project `stroyka-staging` (STROYKA Staging, project number
+`701057393811`) is active. Its default Hosting site is
+[stroyka-staging.web.app](https://stroyka-staging.web.app); no STROYKA Hosting
+release has been uploaded. The Web app is registered
+(`1:701057393811:web:71e7eb0377125d630d5966`); Email/Password Auth is enabled
+with only the two staging Hosting domains authorized. Firestore `(default)`
+is Native Standard in London (`europe-west2`) with deletion protection and
+the initial closed access policy. Blaze is off. Storage, Functions,
+application rules and indexes, hosted catalogue, synthetic accounts, payment
+secrets and the GoCardless webhook are not provisioned yet.
+
+Aliases: `production` and the unchanged `default` point to
+`builder-jobs-app`; `staging` points to `stroyka-staging`. Always use the
+literal project ID or the checked wrapper below. The
+[Auth-only config](../firebase.staging-auth.json) has been applied to staging
+only and deliberately does not change `firebase.json`.
 
 Functions already select Node.js 24 in `functions/package.json`. Google lists
 [Node.js 24 for Cloud Run functions](https://docs.cloud.google.com/functions/docs/runtime-support);
@@ -16,31 +26,49 @@ the Firebase CLI recognizes `nodejs24`. The checked lockfile uses
 under Node.js 24.24.0. Verify `buildConfig.runtime` on the deployed revision:
 the exact managed patch is not inferred from the local binary.
 
-## Owner setup and isolation
+## Billing, regional placement and access
 
-1. Share the exact existing staging project ID and confirm that the deployment
-   operator can access it, or authorize creation of a new project and agree on
-   its billing account and budget first. [Firebase Blaze](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)
-   is required for the planned cloud stack. Budget alerts do not cap charges.
-2. In the isolated project, provision Firebase Authentication (email/password
-   for synthetic test identities and staging authorized domains), default
-   Firestore in Native mode, Storage with its own project bucket, Functions
-   with appropriate runtime/deployment identities, default Hosting and
-   Secret Manager. Scope all access to staging, including the Storage rules
-   service agent and seed operator. Do not copy production users, documents,
-   media, payment credentials or custom domains. Verify project ID and number
-   across every resource and service identity.
-3. Create an isolated [GoCardless Sandbox account and access token](https://docs.gocardless.com/docs/getting-started/set-up).
-   Use a dedicated Services token with write permissions in Sandbox, never a
-   live or Employer token. Set the two secrets with the CLI prompt (not with
-   an inline value, shell history, screenshots, chat or logs):
+1. In [staging billing](https://console.firebase.google.com/project/stroyka-staging/usage)
+   authorize linking the approved account and enable Blaze only on
+   `stroyka-staging`. Create a monthly
+   [Cloud Billing budget](https://docs.cloud.google.com/billing/docs/how-to/budgets)
+   limited to this project: GBP 10 with actual-cost alerts at 50%, 80% and
+   100%. The billing account determines currency; agree an equivalent with
+   the owner if needed. Alerts are not a hard spending limit.
+2. Where available, consider a separate
+   [service-scoped spend cap](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps)
+   for staging Cloud Run functions, within the proposed GBP 10 budget. It
+   pauses eligible workloads only, does not cap Firestore, Storage or other
+   charges, and enforcement is not instantaneous. Skip recurring schedules,
+   warm instances and private networking in initial QA. Target
+   `minInstances: 0` and at most 3 instances per initial staging callable
+   where practical. Check deployed limits before enabling features.
+3. Production metadata was read only: Firestore is in London; Storage and
+   Functions are in `us-central1`. Use `europe-west2` for the new staging
+   Storage bucket as well as Firestore. Keep the initial Functions rollout in
+   `us-central1` for compatibility with existing clients, which use the
+   default callable routing. A European Functions rollout needs a coordinated
+   staging-only region and client-routing change, including triggers and the
+   webhook URL. Auth, Hosting and Secret Manager's default replication do not
+   inherit the Firestore region.
+4. After approval, provision the staging bucket and rules service agent,
+   Functions runtime identities and Secret Manager. Scope permissions and
+   Application Default Credentials (ADC) to the staging operator. No local
+   Google Cloud CLI or ADC was detected during setup. Verify project ID and
+   number across every resource. Never copy production users, documents,
+   media, payment credentials, service-account keys or custom domains.
+
+## Sandbox credentials
+
+Create an isolated [GoCardless Sandbox account and access token](https://docs.gocardless.com/docs/getting-started/set-up).
+Use a dedicated Services token with write permissions in Sandbox, never a
+live or Employer token. Set the two secrets with the CLI prompt (not with
+an inline value, shell history, screenshots, chat or logs):
 
 ```bash
-STAGE='<verified-isolated-project-id>'
+STAGE='stroyka-staging'
 fb_stage() {
-  [[ "$STAGE" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ &&
-    "-$STAGE-" == *-staging-* && "$STAGE" != demo-* &&
-    "$STAGE" != builder-jobs-app ]] || return 1
+  [[ "$STAGE" == 'stroyka-staging' ]] || return 1
   firebase "$@" --project "$STAGE"
 }
 fb_stage functions:secrets:set STROYKA_SERVICES_GC_SANDBOX_TOKEN
@@ -49,7 +77,7 @@ fb_stage functions:secrets:set STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET
 
 Set the second secret from the GoCardless Sandbox webhook configuration. The
 named Firebase HTTPS endpoint is expected to be
-`https://us-central1-<staging-project-id>.cloudfunctions.net/serviceProviderSandboxWebhook`;
+`https://us-central1-stroyka-staging.cloudfunctions.net/serviceProviderSandboxWebhook`;
 confirm the deployed URL before sending events. If the Dashboard requires an
 existing endpoint before setup, bootstrap it with a temporary random secret
 stored only in staging Secret Manager and with billing flags off. Then store
@@ -101,12 +129,19 @@ node functions/service_taxonomy_seed.js --staging --apply --project="$STAGE"
    in `build/stroyka-staging-web.json` using the staging config only. Web Firebase
    API keys are client configuration; GoCardless credentials are server-only.
    Check that ID, sender, app, auth domain and bucket all match the same staging
-   project. Build using these defines and check the output before uploading:
+   project. Keep the build separate from the default output. For the
+   authorized staging deploy, derive a local, ignored Hosting config with
+   the existing headers and rewrites and the staging-specific output folder:
 
 ```sh
 flutter build web --release -t lib/main_web.dart \
-  --dart-define-from-file=build/stroyka-staging-web.json
-fb_stage deploy --only hosting
+  --dart-define-from-file=build/stroyka-staging-web.json \
+  --output=build/stroyka-staging-web
+node -e 'const fs = require("node:fs"); const {hosting} = require("./firebase.json");
+  fs.writeFileSync("build/staging-hosting.json", JSON.stringify({
+    hosting: {...hosting, site: "stroyka-staging", public: "stroyka-staging-web"},
+  }));'
+fb_stage deploy --only hosting --config build/staging-hosting.json
 ```
 
 5. Verify the deployed Web app uses only staging Firebase for Auth, Functions,
@@ -118,12 +153,41 @@ fb_stage deploy --only hosting
    Use privately issued staging Admin access and separate synthetic Provider,
    Worker and Employer accounts. Keep native checkout unavailable.
 
+## Synthetic accounts and physical-device QA
+
+- Use separate controlled test addresses for Worker, Employer, Provider and
+  Admin. Create Worker and Employer through normal registration and verify
+  them through the intended workflow. Use approved staging test phone numbers
+  where needed, never real customer details. Enable Provider onboarding only
+  after catalogue initialization. Only the staging operator should bootstrap
+  the first Admin by assigning an active Admin role server-side in the staging
+  `users` record; ordinary registration must never assign it. Keep credentials
+  in the owner's password manager, not in Git or logs.
+- Current `lib/main.dart` uses production Firebase options at app startup
+  and in the background messaging handler. A Dart flag alone will not isolate
+  iOS or Android native Firebase initialization. Do not use current mobile
+  builds against staging.
+- Proposed QA setup: add an Android staging flavor and iOS staging scheme
+  with distinct IDs (for example `com.makaiov.builderjob.staging`), labels,
+  Firebase app registrations and native config files. Use development signing;
+  leave release IDs, platform configs and signing unchanged. Supply staging
+  Dart options in both initialization paths and fail closed if they disagree
+  with native resources or target the wrong project. Confirm linked-account
+  initialization inherits staging options. Audit hard-coded production email
+  links, native URL schemes, callable region and FCM; leave social login and
+  push disabled until there are dedicated staging integrations.
+- Before sideloading, inspect the APK/app for staging IDs and production
+  connection paths; verify live staging Auth, Firestore, Storage and
+  Functions traffic on device only with synthetic identities. Keep live
+  payments, native checkout and production notifications unavailable. No
+  native tooling, code or signing was changed during this setup.
+
 ## Acceptance evidence
 
 | Area | Local evidence | External staging requirement |
 | --- | --- | --- |
 | Firebase and catalogue | Firestore/Storage emulator; 391 created, 391 unchanged on second import (3 categories, 25 subcategories, 363 entries) | Verify isolated services, ready indexes and repeat the two imports on staging |
-| Web | Default/release and isolated fixture compiled; fixture project and synthetic client config only | Confirm actual startup network targets and auth against staging; no production deployment |
+| Web | The release build using the actual staging Web config passed. Its JS contains the staging App ID/Auth/Storage markers and no production project ID/number or service secret names. The empty Hosting site returns HTTP 404 until the first release. | Confirm actual startup network targets and auth after an approved staging deploy |
 | Basic / Professional / Featured | Local plan access and mocked billing tests | Authorize each price independently in the hosted Sandbox flow with [official test details](https://docs.gocardless.com/docs/developer-resources/testing-and-sandbox); inspect billing requests, mandates, subscriptions and confirmed payment |
 | Payment and webhook | Mock provider API and locally signed webhook payloads exercise confirmation, failure, late failure, chargeback handling, cancellation, expiry, duplicate and out-of-order events, replacement and reactivation | Use authentic Sandbox-signed events; verify signature rejection, event ownership/correlation, no entitlement for hosted return alone, scheduled change/cutoff, and replay where supported. Record unsupported transitions separately; use no real banking data |
 | Entitlements/Admin | Local emulator exercises organic discovery, gallery/statistics gates, Featured priority, review, moderation, audited operations and listing expiry | Repeat grant/management and end-to-end provider/Worker/Admin journeys, including profile retention after expiry |
@@ -140,9 +204,9 @@ Follow the [GoCardless webhook guide](https://docs.gocardless.com/docs/getting-s
 
 ## Remaining gates
 
-An accessible isolated Firebase project, owner's billing approval if needed,
-dedicated Sandbox credentials and end-to-end external evidence are all still
+The staging project, Web app, Auth and initial Firestore are ready. Owner
+Blaze/budget approval, staging ADC and remaining resource deployments,
+dedicated Sandbox credentials and hosted end-to-end evidence are still
 required. Run hosted security, rule/index, device and operational monitoring
-checks before considering production. A production rollout, mobile
-distribution or real commercial payment approval is separate and not part
-of this work.
+checks before considering production. Production rollout, mobile distribution
+and real commercial payments are separate approvals.

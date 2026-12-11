@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "builder-jobs-app"
+    "default": "builder-jobs-app",
+    "production": "builder-jobs-app",
+    "staging": "stroyka-staging"
   }
 }

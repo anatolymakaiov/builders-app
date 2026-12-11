@@ -6,6 +6,11 @@ Keep Services rollout flags false (or missing) outside authorized testing.
 
 ## Release blockers
 
+- The isolated `stroyka-staging` Spark project, staging Email/Password Auth
+  and closed London Firestore exist. Do not publish the app or deploy the
+  remaining stack until the owner has confirmed staging Blaze and the
+  project-scoped GBP 10 budget. Follow the
+  [staging setup and verification runbook](stroyka_services_staging.md).
 - [Security remediation](stroyka_security_remediation.md) records the patched
   SDKs and zero final npm findings. Use Flutter 3.47.8 / Dart 3.13.7 or later
   and keep the verified Firestore Apple 12.19.3 backport or a supported newer
