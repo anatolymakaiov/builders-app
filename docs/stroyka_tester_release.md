@@ -10,7 +10,7 @@ Staging: `stroyka-staging`; no staging changes. Publication is partial.
 | --- | --- |
 | Hosting | Production version `86f66cc63502bbc6`, release `1797104847076000`. Both domains returned HTTP 200 and JavaScript SHA-256 `f29ec8239707f53b82adbb96bfa8ba061ffd788a78cdd3053fe4df2045b8b191`, matching the local release built from `dda6d3577b0f000162d49582eef33dd690bf53ac`. The authenticated Employer Jobs page rendered on desktop (1440 x 900) and portrait (390 x 844); no browser console errors were captured. Other roles were not production-smoked. |
 | Android | `1.0.0 (21)` is active and marked **Available to internal testers** in Play Console. [Join Internal Testing](https://play.google.com/apps/internaltest/4701366047915081385) from an invited Google account, then update without uninstalling. Production showed the app did not have access to that track; neither Production nor Closed Testing was changed. |
-| iOS | Local unsigned `1.0.0 (21)` only. After sign-in, App Store Connect **Build Uploads** showed 19 as the newest upload; neither 20 nor 21 was listed. The Distribution page showed version 1.0 in Prepare for Submission, not a live public release. Apple requests acceptance of the updated Developer Program License Agreement by the Account Holder. The Mac exposes an Apple Development identity but not an Apple Distribution identity. No signed archive, upload or group distribution. |
+| iOS | Production `1.0.0 (21)` archived from `e25a5cf79dfc526449d027fdeab61e2fbb8af5a5`, verified, signed for distribution by Xcode during export, and uploaded successfully as **TestFlight Internal Only** (20:29 London). App Store Connect Build Uploads confirmed **Processing**. Tester availability is not yet confirmed. No public submission. |
 | Firestore indexes | Explicit index deployment completed. Production reported 54 `READY`, including all five chat indexes and both `participants` composite indexes. No rules were deployed. |
 | Chat membership | Projected dry-run (membership fields only): 18 scanned, 18 queryable, 0 to normalize, 0 ambiguous. No chats or files were written or deleted. No previews, messages, media URLs, or account/document IDs were returned to the operator. |
 | Functions | 45 selected functions are `ACTIVE` on `nodejs24`; the Services Sandbox exports are staging-only and no Sandbox functions are deployed to production. `syncServiceDirectoryEntitlement` was withheld: deployment requires an explicit retry-policy acknowledgment. Employer Billing, its secrets and mandates were not modified. |
@@ -40,6 +40,10 @@ versions and public iOS distribution are not verified. Turning on strict
 rules against those clients would break lists and unread badge counts;
 an authorized direct conversation may still work. Firebase evaluates the
 potential result set of each query; it does not filter results for the client.
+Internal Play confirms build 21 is available, not that active testers have
+installed it. Upgrade all active Android and iOS testers to build 21 or newer
+and verify existing chats and historical media on each platform before the
+rules cutover. Tester grants and test entitlements are deferred by the owner.
 Map-only legacy membership can still authorize an individual read but may need
 admin normalization before it appears in a participant array query. A Storage
 rules update does not invalidate old download links; those need a controlled
@@ -140,22 +144,19 @@ needed access and the guarded seed command. Do not pass credentials on the CLI.
   Confirm Worker, Provider and Admin startup with approved accounts.
 - **Android:** `1.0.0 (21)`, `com.makaiov.builderjob`, production connected.
   See the Play Console opt-in link above. Physical-device acceptance is pending.
-- **iOS:** TestFlight **Build Uploads** confirmed `1.0.0 (19)` is the latest
-  upload, leaving build 21 available. The Account Holder must review the
-  updated Apple Developer Program agreement. Existing signing must
-  resolve an Apple Distribution identity or the configured Xcode-managed
-  equivalent for team `89997TGG98`; no local Distribution identity was visible.
-  After signed upload and processing, use the existing **STROYKA Internal**
-  group, complete export compliance according to the actual implementation,
-  then update STROYKA in TestFlight. No public submission.
+- **iOS:** The Account Holder confirmed acceptance of the updated agreement.
+  Xcode signed for distribution with the authorized team `89997TGG98` and
+  uploaded build 21. Once processing and any export compliance are cleared,
+  verify availability in **STROYKA Internal** and update STROYKA in TestFlight.
+  Both current groups with that name are internal and already received build 19.
 - The candidate retains the existing Worker, Employer, Provider and Admin code
   and en/ru/uk/pl locales. Feature flags, production accounts and real-device
   evidence govern actual availability. No new full QA cycle was started.
 
 ## Verified artifacts
 
-Code SHA used for the Android bundle and unsigned iOS candidate:
-`86174081764e1fbc3d9839b2b87760daef39c35b`. Web was rebuilt at
+Code SHA used for the Android bundle: `86174081764e1fbc3d9839b2b87760daef39c35b`.
+iOS was archived at `e25a5cf79dfc526449d027fdeab61e2fbb8af5a5`. Web was rebuilt at
 `dda6d3577b0f000162d49582eef33dd690bf53ac`; the Dart application source is
 unchanged between these SHAs. Local native configuration was
 preserved and deliberately excluded from the commit; the inspected artifacts
@@ -165,7 +166,7 @@ use the production Firebase project, not staging or emulator configuration.
 | --- | --- |
 | Web | `build/web`, JavaScript release. Production project marker confirmed. |
 | Android | `build/app/outputs/bundle/release/app-release.aab`, signed. Bundletool and JAR verification passed. Manifest: `com.makaiov.builderjob`, `1.0.0 (21)`; the arm64 Flutter binary reports Dart 3.13.7. SHA-256: `e46efb08f89a1d2a86b2cce6d23d243c1b701b52309176f7e4fd0fef3552b9e0`. |
-| iOS | `build/ios/iphoneos/Runner.app`, unsigned device Release only. App plist: `com.makaiov.builderjob`, `1.0.0 (21)`; embedded Apple Firestore 12.19.3. Not a signed archive or IPA. |
+| iOS | `build/ios/archive_build21/Runner.xcarchive`, production entry point `lib/main.dart`, archive development-signed and then re-signed by Xcode at export. App: `com.makaiov.builderjob`, `1.0.0 (21)`, team `89997TGG98`, Firebase `builder-jobs-app`, embedded Firestore 12.19.3. The Internal Only upload finished successfully. |
 
 `flutter gen-l10n`, `flutter analyze` and `git diff --check` passed.
 Flutter: 475 passed, 11 emulator-only cases skipped in the VM run. Backend
