@@ -67,6 +67,8 @@ dependencies:
   flutter_secure_storage: ^9.2.2
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   cloud_firestore_web: 5.7.3
   cloud_functions_web: 5.1.13
   firebase_auth_web: 6.3.0

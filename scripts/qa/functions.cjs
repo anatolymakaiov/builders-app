@@ -38,4 +38,5 @@ for (const name of [
   "checkRegistrationIdentity",
   "serviceProviderRegistrationAvailable", "beginServiceProviderRegistration",
   "getServiceProviderWorkspace", "saveServiceProviderWorkspace",
+  "browseServiceTaxonomy", "getServiceTaxonomyEntry",
 ]) exports[name] = source[name];

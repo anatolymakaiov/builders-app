@@ -1,6 +1,6 @@
 # STROYKA automated QA
 
-This is QA 01 of 03, a local harness and coverage audit, not a declaration of
+This is the local QA harness for QA 01 and QA 02, not a declaration of
 complete E2E coverage. See the [master matrix](stroyka_master_qa_matrix.md).
 No Firebase credentials or cloud setup are required. Budget: GBP 0.
 
@@ -25,14 +25,18 @@ node scripts/qa/run.cjs browser test/web_auth_presentation_test.dart
 node scripts/qa/run.cjs web
 STROYKA_QA_TEST_NAME='Provider|390px' node scripts/qa/run.cjs web
 node scripts/qa/run.cjs all
-node scripts/qa/run.cjs android    # BLOCKED until isolated APK exists
-node scripts/qa/run.cjs ios        # BLOCKED until isolated simulator app exists
-node scripts/qa/run.cjs cross      # BLOCKED until native QA targets exist
+node scripts/qa/run.cjs android
+node scripts/qa/run.cjs ios
+node scripts/qa/run.cjs cross-platform  # same demo data across Android/Chrome/iOS
+node scripts/qa/run.cjs full           # full regression plus cross-platform suite
 ```
 
 `flutter`, `browser`, `backend` and `web` accept explicit test-file paths.
 Run one emulator suite at a time; it owns fixed local ports and starts from
-empty state. Browser-widget and Node steps can be selected separately. For
+empty state. The cross-platform suite runs sequentially with the same data:
+Chrome writes the event and Provider draft; Android opens the event and
+sends a chat message; iOS edits the event and replies; a new Chrome client
+verifies both. Browser-widget and Node steps can be selected separately. For
 diagnostics use the ignored `build/qa/<run>/` logs and JSON/Markdown reports.
 Never direct this runner to either hosted project.
 
@@ -44,7 +48,7 @@ Never direct this runner to either hosted project.
 | Authentication | 19099 |
 | Firestore | 18080 |
 | Storage | 19199 |
-| Functions (five auth/workspace callables only) | 15001 |
+| Functions (auth/workspace and catalogue callables only) | 15001 |
 | Cached Firebase JS SDK modules for the browser | 14557 |
 
 `demo-stroyka-qa` is reserved for new multi-client QA; the legacy Rules
@@ -99,15 +103,36 @@ at legal onboarding after checking the draft from the server; it does not
 treat email/phone verification as complete. Provider smoke checks a separate
 account and its private workspace. No physical device was used.
 
-The Android SDK contains the Pixel 9 AVD and Xcode has multiple iOS runtimes.
-Current native artifacts ship production Firebase resources that can load
-before Dart. To enable Mobile, add dedicated emulator-only build variants
-using distinct IDs and test Firebase resources, audit startup and messaging,
-then run Flutter `integration_test` against the same loopback ports
-(Android uses `10.0.2.2`; iOS simulator uses loopback). Add per-device logs
-and failure screenshots after launch is proven safe. Do not modify existing
-signing or replace native production files. This work and cross-platform
-handoffs are not yet implemented.
+Native QA uses Flutter `integration_test` and a debug-only test entry point,
+not the production entry point. Boot a local Pixel AVD and/or an iOS
+Simulator before running the commands; optional
+`STROYKA_QA_ANDROID_DEVICE` and `STROYKA_QA_IOS_DEVICE` select only local
+emulators. A physical device is rejected.
+
+- Android disables the Google Services Gradle plugin for the explicit QA
+  build, uses the `.qa` app ID, and allows HTTP for its debug emulator routes.
+  The runner checks the APK package and absence of Firebase resource keys
+  before installing. It uses `10.0.2.2` to reach the host.
+- iOS builds only for Simulator, then prepares an isolated copy: removes the
+  production Firebase plist and provider URL/credential settings, sets the
+  `.qa` bundle ID, verifies the result and uses ad-hoc simulator signing
+  with a separate Simulator-only Keychain identity before installation.
+  The source plist, production app ID and signing
+  configuration never change. It uses `127.0.0.1` to reach the host.
+- Before mounting the auth UI, the QA entry point requires the exact demo
+  project and reachable emulator ports, configures all four FlutterFire
+  SDKs and probes the local Functions SDK. Production startup, background
+  messaging and real payment flows are not run. This does not assert
+  system-wide network isolation or capture unrelated OS traffic.
+- Firebase CLI requires JDK 21+; on the QA Mac its runner uses the Android
+  Studio JBR. Gradle 8.14 uses JDK 17 via local QA configuration
+  (`STROYKA_QA_GRADLE_JAVA_HOME` overrides); JDK 25 is incompatible with
+  that Gradle. Native build and UI durations are reported separately, with
+  failure screenshots and an explicit device result so a driver timeout
+  cannot be reported as success.
+
+See the [QA 02 report](stroyka_e2e_qa02_report.md) for actual scenario results
+and remaining end-to-end gaps.
 
 Use existing deterministic OpenAI and GoCardless mocks in the Node suites;
 address lookup is stubbed in UI smoke. Real Sandbox, payment clearing, FCM

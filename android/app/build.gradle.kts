@@ -1,13 +1,24 @@
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
     // END: FlutterFire Configuration
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val qaBuild = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").contains(Base64.getEncoder().encodeToString("STROYKA_QA=true".toByteArray()))
+if (qaBuild) {
+    check(gradle.startParameter.taskNames.none {
+        it.contains("Release", ignoreCase = true) || it.contains("Profile", ignoreCase = true)
+    }) { "STROYKA QA is debug-only." }
+} else {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val keystoreProperties = Properties()
@@ -59,6 +70,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["stroykaQaCleartext"] = qaBuild.toString()
+            if (qaBuild) applicationIdSuffix = ".qa"
+        }
         release {
             if (releaseBuildRequested && !keystorePropertiesFile.exists()) {
                 throw GradleException(

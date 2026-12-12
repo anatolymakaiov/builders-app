@@ -16,6 +16,7 @@ const users = [
   ["provider-featured", "service_provider", true, "featured"],
   ["provider-expired", "service_provider", true, "basic"],
   ["provider-inactive", "service_provider", true], ["qa-admin", "admin", true],
+  ["provider-reset", "service_provider", true],
 ];
 const epoch = Date.UTC(2030, 0, 7, 9);
 const at = (days = 0) => Timestamp.fromMillis(epoch + days * 86400000);
@@ -45,7 +46,8 @@ async function seed() {
       if (role !== "service_provider") continue;
       const expired = uid === "provider-expired";
       await db.doc("service_provider_accounts/" + uid).set({
-        providerId: uid, displayName: "QA " + uid, publicationState: "draft", serviceIds: [], createdAt: at(),
+        providerId: uid, providerType: "individual_specialist", step: 0, revision: 0,
+        displayName: "QA " + uid, publicationState: "draft", serviceIds: [], createdAt: at(),
       });
       await db.doc("service_provider_entitlements/" + uid).set({
         active: Boolean(plan), source: "test", planId: plan || "basic",
@@ -69,8 +71,11 @@ async function seed() {
       "teams/qa-team": {ownerId: "worker-a", name: "QA Team", members: ["worker-a", "worker-b"]},
       "site_events/qa-event": {employerContextId: "employer-a", siteId: "qa-site",
         title: "QA briefing", startsAt: at(1)},
-      "chats/qa-chat": {members: ["worker-a", "employer-a"]},
-      "chats/qa-chat/messages/qa-message": {senderId: "worker-a", text: "QA hello", createdAt: at()},
+      "chats/qa-chat": {workerId: "worker-a", employerId: "employer-a",
+        memberIds: ["worker-a", "employer-a"], participants: ["worker-a", "employer-a"],
+        participantIds: ["worker-a", "employer-a"], lastMessage: "QA hello", updatedAt: at()},
+      "chats/qa-chat/messages/qa-message": {senderId: "worker-a", type: "text",
+        text: "QA hello", createdAt: at(), readBy: ["worker-a"]},
       "service_reviews/qa-review": {providerId: "provider-basic", reviewerId: "worker-a",
         state: "pending", rating: 4, text: "Synthetic review", createdAt: at()},
     };

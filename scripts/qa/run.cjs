@@ -5,9 +5,11 @@ const path = require("node:path");
 const {spawn} = require("node:child_process");
 const {project, ports, requireHub, requireEnvironment} = require("./safety.cjs");
 const {webSdk} = require("./web_sdk.cjs");
+const {nativeSuite} = require("./native.cjs");
 const root = path.resolve(__dirname, "../..");
 process.chdir(root);
-const [mode = "smoke", ...files] = process.argv.slice(2);
+const [requested = "smoke", ...files] = process.argv.slice(2);
+const mode = {full: "all", "cross-platform": "cross"}[requested] || requested;
 const suites = ["smoke", "flutter", "backend", "browser", "web", "android", "ios", "cross", "all"];
 const internal = mode.startsWith("_internal-");
 if (!internal && !suites.includes(mode)) {
@@ -28,19 +30,30 @@ const smoke = "test/qa/registration_smoke_test.dart";
 const results = [];
 fs.mkdirSync(reportDir, {recursive: true});
 
-async function run(name, area, platform, command, args, accountRole = "all", backend = "not asserted") {
+async function run(name, area, platform, command, args, accountRole = "all", backend = "not asserted",
+  {timeoutMs = 900000} = {}) {
   const start = Date.now();
   const result = await new Promise((resolve) => {
     const logfile = fs.createWriteStream(path.join(reportDir, name + ".log"));
     const child = spawn(command, args, {env: childEnv, stdio: ["ignore", "pipe", "pipe"]});
     let tail = "";
+    let deadline;
+    const timeout = setTimeout(() => {
+      tail += "\nQA process timed out.\n";
+      child.kill("SIGTERM");
+      deadline = setTimeout(() => child.kill("SIGKILL"), 7000);
+    }, timeoutMs);
     for (const pipe of [child.stdout, child.stderr]) pipe.on("data", (s) => {
       logfile.write(s);
       tail = (tail + s).slice(-6000);
     });
     const finish = (code) => logfile.end(() => resolve({code, tail}));
     child.once("error", (e) => { tail = e.message; });
-    child.once("close", (code) => finish(code));
+    child.once("close", (code) => {
+      clearTimeout(timeout);
+      clearTimeout(deadline);
+      finish(code);
+    });
   });
   const dart = [...result.tail.matchAll(/\+(\d+)(?: ~([0-9]+))?(?: -([0-9]+))?: (?:All tests passed!|Some tests failed\.)/g)].at(-1);
   const count = (n) => {
@@ -49,7 +62,8 @@ async function run(name, area, platform, command, args, accountRole = "all", bac
   };
   const counts = dart ? {passed: Number(dart[1]), skipped: Number(dart[2] || 0),
     failed: Number(dart[3] || 0)} : {passed: count("pass"), skipped: count("skipped"), failed: count("fail")};
-  const captures = name === "web-registration" ? fs.readdirSync(reportDir).filter((file) => file.endsWith(".png")) : [];
+  const captures = name === "web-registration" || name.endsWith("-ui")
+    ? fs.readdirSync(reportDir).filter((file) => file.endsWith(".png")) : [];
   results.push({name, area, platform, accountRole, durationMs: Date.now() - start,
     status: result.code === 0 ? "PASS" : "FAIL", exitCode: result.code,
     log: name + ".log", screenshots: captures, backendVerification: result.code === 0 ? backend : "not established",
@@ -59,9 +73,9 @@ async function run(name, area, platform, command, args, accountRole = "all", bac
   return result.code === 0;
 }
 
-function emulatorConfig(demoProject) {
+function emulatorConfig(demoProject, suite) {
   const config = require("../../firebase.json");
-  const work = path.join(reportDir, "emulator");
+  const work = path.join(reportDir, "emulator", suite);
   const functionsDir = path.join(work, "functions");
   fs.mkdirSync(functionsDir, {recursive: true});
   for (const name of ["firestore.rules", "firestore.indexes.json", "storage.rules"]) {
@@ -93,7 +107,7 @@ function emulatorConfig(demoProject) {
 
 function emulated(suite, selection = []) {
   const demoProject = suite === "backend" ? "demo-stroyka-services" : project;
-  const config = emulatorConfig(demoProject);
+  const config = emulatorConfig(demoProject, suite);
   return run(suite, suite === "backend" ? "Rules and business contracts" : "Authentication and persistence",
     suite, firebase, ["emulators:exec", "--project", demoProject, "--config", config, "--only",
       suite === "backend" ? "firestore,storage" : "auth,firestore,storage,functions",
@@ -129,9 +143,9 @@ async function main() {
     if (!await run("fixtures", "Seed", "Firebase emulators", node, ["scripts/qa/fixtures.cjs"])) return;
     if (!await run("emulator-probe", "Provider registration and isolation", "Firebase REST", node,
       ["scripts/qa/emulator_probe.cjs"], "Provider and Worker", "Auth, Functions, server Firestore reads and denials")) return;
-    if (target !== "web") {
-      console.error("BLOCKED: this checkout has no isolated native QA Firebase resources. Never install using production configs.");
-      process.exitCode = 2;
+    const native = (platform, phase) => nativeSuite({platform, phase, run, childEnv, reportDir, flutter});
+    if (target === "android" || target === "ios") {
+      await native(target, "solo");
       return;
     }
     const defs = ["--dart-define=STROYKA_QA=true", `--dart-define=STROYKA_QA_PROJECT=${project}`];
@@ -143,11 +157,27 @@ async function main() {
       childEnv.STROYKA_QA_CHROME_BINARY = process.env.CHROME_EXECUTABLE || (process.platform === "darwin"
         ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
       childEnv.CHROME_EXECUTABLE = browser;
-      await run("web-registration", "Registration and persistence", "Chrome", flutter, [
-        ...flutterBase, "--platform", "chrome", ...defs,
-        ...(process.env.STROYKA_QA_TEST_NAME ? ["--name", process.env.STROYKA_QA_TEST_NAME] : []),
-        ...(files.length ? files : [smoke]),
-      ], "Worker, Employer, Provider", "Auth, Functions and server Firestore reads");
+      const calendar = "test/qa/calendar_persistence_test.dart";
+      const workspace = "test/qa/provider_handoff_test.dart";
+      const web = (name, labels, paths, options = []) =>
+        run(name, labels, "Chrome", flutter, [
+          ...flutterBase, "--platform", "chrome", ...defs, ...options, ...paths,
+        ], "Worker, Employer, Provider", "Auth, Functions and server Firestore reads");
+      if (target === "cross") {
+        const created = await web("web-handoff-write", "Provider draft and Worker calendar creation",
+          [calendar, workspace]);
+        const read = await native("android", created ? "read" : "solo");
+        const edited = await native("ios", created && read ? "edit" : "solo");
+        if (created && read && edited) {
+          await web("web-handoff-read", "Worker calendar readback and cross-client chat history",
+            [calendar, "test/qa/chat_handoff_test.dart"],
+            ["--dart-define=STROYKA_QA_CALENDAR_READBACK=true"]);
+        }
+      } else {
+        await web("web-registration", "Registration and persistence", files.length ? files :
+          [smoke, calendar, "test/qa/password_reset_e2e_test.dart"],
+          process.env.STROYKA_QA_TEST_NAME ? ["--name", process.env.STROYKA_QA_TEST_NAME] : []);
+      }
     } finally { server.close(); }
     return;
   }
@@ -159,17 +189,9 @@ async function main() {
   if (mode === "browser" || mode === "all") await flutterSuite(true, files.length ? files : browserDefault);
   if (mode === "backend" || mode === "all") await emulated("backend", files);
   if (["smoke", "all", "web"].includes(mode)) await emulated("web", files);
-  if (["android", "ios", "cross"].includes(mode)) {
-    results.push({name: mode, status: "BLOCKED", platform: mode,
-      errorDetails: "Isolated native QA Firebase variants are not installed; production resources are not acceptable."});
-    process.exitCode = 2;
-  }
+  if (["android", "ios", "cross"].includes(mode)) await emulated(mode, files);
   if (mode === "all") {
-    for (const platform of ["android", "ios", "cross"]) {
-      results.push({name: platform, status: "BLOCKED", platform,
-        errorDetails: "Isolated native QA Firebase variants are not installed."});
-    }
-    process.exitCode ||= 2;
+    await emulated("cross");
   }
 }
 
@@ -181,7 +203,8 @@ main().catch((e) => {
   const basename = internal ? mode.slice(10) + "-detail" : "report";
   const report = {project: mode.endsWith("backend") ? "demo-stroyka-services" : project,
     mode, results, untested: ["Physical devices", "External payment and AI",
-    "Cross-platform employment", "Hosted Firebase"], blocked: ["Native isolated QA variants"]};
+    "Cross-platform employment", "Hosted Firebase"], blocked: results
+    .filter((result) => result.status === "BLOCKED").map((result) => result.name)};
   fs.writeFileSync(path.join(reportDir, basename + ".json"), JSON.stringify(report, null, 2) + "\n");
   fs.writeFileSync(path.join(reportDir, basename + ".md"), "# STROYKA QA\n\n" +
     results.map((r) => {
@@ -189,7 +212,7 @@ main().catch((e) => {
         ` (${r.counts.passed} passed, ${r.counts.failed ?? 0} failed, ${r.counts.skipped ?? 0} skipped)`;
       const diagnostic = r.log ? ` [log](${r.log})` : "";
       const images = (r.screenshots ?? []).map((f) => ` [screenshot](${f})`).join("");
-      const detail = !internal && ["web", "backend"].includes(r.name)
+      const detail = !internal && ["web", "backend", "android", "ios", "cross"].includes(r.name)
         ? ` [details](${r.name}-detail.md)` : "";
       return `- ${r.status} ${r.name}: ${r.durationMs ?? "n/a"} ms${count}${diagnostic}${images}${detail}`;
     }).join("\n") + "\n\nBlocked: " + report.blocked.join(", ") +
