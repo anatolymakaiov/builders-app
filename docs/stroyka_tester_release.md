@@ -10,7 +10,7 @@ Staging: `stroyka-staging`; no staging changes. Publication is partial.
 | --- | --- |
 | Hosting | Production version `86f66cc63502bbc6`, release `1797104847076000`. Both domains returned HTTP 200 and JavaScript SHA-256 `f29ec8239707f53b82adbb96bfa8ba061ffd788a78cdd3053fe4df2045b8b191`, matching the local release built from `dda6d3577b0f000162d49582eef33dd690bf53ac`. The authenticated Employer Jobs page rendered on desktop (1440 x 900) and portrait (390 x 844); no browser console errors were captured. Other roles were not production-smoked. |
 | Android | `1.0.0 (21)` is active and marked **Available to internal testers** in Play Console. [Join Internal Testing](https://play.google.com/apps/internaltest/4701366047915081385) from an invited Google account, then update without uninstalling. Production showed the app did not have access to that track; neither Production nor Closed Testing was changed. |
-| iOS | Local unsigned `1.0.0 (21)` only. App Store Connect still asks for sign-in and the full build history is unverified. No signed archive, upload or group distribution. The previously observed TestFlight build was 19, not confirmation of the highest or publicly distributed build. |
+| iOS | Local unsigned `1.0.0 (21)` only. After sign-in, App Store Connect **Build Uploads** showed 19 as the newest upload; neither 20 nor 21 was listed. The Distribution page showed version 1.0 in Prepare for Submission, not a live public release. Apple requests acceptance of the updated Developer Program License Agreement by the Account Holder. The Mac exposes an Apple Development identity but not an Apple Distribution identity. No signed archive, upload or group distribution. |
 | Firestore indexes | Explicit index deployment completed. Production reported 54 `READY`, including all five chat indexes and both `participants` composite indexes. No rules were deployed. |
 | Chat membership | Projected dry-run (membership fields only): 18 scanned, 18 queryable, 0 to normalize, 0 ambiguous. No chats or files were written or deleted. No previews, messages, media URLs, or account/document IDs were returned to the operator. |
 | Functions | 45 selected functions are `ACTIVE` on `nodejs24`; the Services Sandbox exports are staging-only and no Sandbox functions are deployed to production. `syncServiceDirectoryEntitlement` was withheld: deployment requires an explicit retry-policy acknowledgment. Employer Billing, its secrets and mandates were not modified. |
@@ -140,9 +140,9 @@ needed access and the guarded seed command. Do not pass credentials on the CLI.
   Confirm Worker, Provider and Admin startup with approved accounts.
 - **Android:** `1.0.0 (21)`, `com.makaiov.builderjob`, production connected.
   See the Play Console opt-in link above. Physical-device acceptance is pending.
-- **iOS:** TestFlight showed `1.0.0 (19)`; App Store Connect required a new
-  login before the complete upload history could be checked. Confirm build 21
-  is unused in **TestFlight → iOS → Build Uploads**. Existing signing must
+- **iOS:** TestFlight **Build Uploads** confirmed `1.0.0 (19)` is the latest
+  upload, leaving build 21 available. The Account Holder must review the
+  updated Apple Developer Program agreement. Existing signing must
   resolve an Apple Distribution identity or the configured Xcode-managed
   equivalent for team `89997TGG98`; no local Distribution identity was visible.
   After signed upload and processing, use the existing **STROYKA Internal**
@@ -170,6 +170,10 @@ use the production Firebase project, not staging or emulator configuration.
 `flutter gen-l10n`, `flutter analyze` and `git diff --check` passed.
 Flutter: 475 passed, 11 emulator-only cases skipped in the VM run. Backend
 and Emulator Suite (Firestore/Storage): 123 passed.
+The focused cross-platform suite passed with 4 Chrome cases, 5 Android
+Emulator cases and 5 iOS Simulator cases, including chat history and calendar
+readback. This is isolated synthetic QA, not an authenticated production chat
+or historical attachment playback test.
 
 Firestore/Storage rules and legacy tokens are unchanged in production.
 Services payments are off, Employer Billing is unchanged, staging was not
