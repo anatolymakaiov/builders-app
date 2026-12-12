@@ -126,6 +126,23 @@ needed access and the guarded seed command. Do not pass credentials on the CLI.
   and en/ru/uk/pl locales. Feature flags, production accounts and real-device
   evidence govern actual availability. No new full QA cycle was started.
 
+## Verified artifacts
+
+Code SHA used for all three local builds: `86174081764e1fbc3d9839b2b87760daef39c35b`.
+No deployment SHA exists for this candidate. Local native configuration was
+preserved and deliberately excluded from the commit; the inspected artifacts
+use the production Firebase project, not staging or emulator configuration.
+
+| Target | Verified local result |
+| --- | --- |
+| Web | `build/web`, JavaScript release. Production project marker confirmed. |
+| Android | `build/app/outputs/bundle/release/app-release.aab`, signed. Bundletool and JAR verification passed. Manifest: `com.makaiov.builderjob`, `1.0.0 (21)`; the arm64 Flutter binary reports Dart 3.13.7. SHA-256: `e46efb08f89a1d2a86b2cce6d23d243c1b701b52309176f7e4fd0fef3552b9e0`. |
+| iOS | `build/ios/iphoneos/Runner.app`, unsigned device Release only. App plist: `com.makaiov.builderjob`, `1.0.0 (21)`; embedded Apple Firestore 12.19.3. Not a signed archive or IPA. |
+
+`flutter gen-l10n`, `flutter analyze` and `git diff --check` passed.
+Flutter: 475 passed, 11 emulator-only cases skipped in the VM run. Backend
+and Emulator Suite (Firestore/Storage): 123 passed.
+
 Never claim the Web and store releases are available merely because local
 builds completed. No hosted rules, Functions, indexes, Hosting, payments,
 staging Blaze or store release changed during this preparation.
