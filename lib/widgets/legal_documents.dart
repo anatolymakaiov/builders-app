@@ -652,21 +652,24 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                             : Colors.black.withValues(alpha: 0.08),
                       ),
                     ),
-                    child: CheckboxListTile(
-                      value: consentAccepted,
-                      onChanged: (value) {
-                        setState(() {
-                          consentAccepted = value ?? false;
-                          if (consentAccepted) validationAttempted = false;
-                        });
-                      },
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        mobileStrings(context).legalAgeConfirm,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        value: consentAccepted,
+                        onChanged: (value) {
+                          setState(() {
+                            consentAccepted = value ?? false;
+                            if (consentAccepted) validationAttempted = false;
+                          });
+                        },
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          mobileStrings(context).legalAgeConfirm,
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                          ),
                         ),
                       ),
                     ),

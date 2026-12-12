@@ -35,6 +35,7 @@ class LoginScreen extends StatefulWidget {
   final Widget Function(Widget)? authPageBuilder;
   final bool initialRegistration;
   final bool resumeRegistration;
+  final RegistrationAddressLookupService? registrationAddressLookup;
 
   const LoginScreen({
     super.key,
@@ -44,6 +45,7 @@ class LoginScreen extends StatefulWidget {
     this.authPageBuilder,
     this.initialRegistration = false,
     this.resumeRegistration = false,
+    this.registrationAddressLookup,
   });
 
   @override
@@ -72,7 +74,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final phoneController = TextEditingController();
   final authPreferences = AuthPreferencesService();
   final registrationValidation = RegistrationValidationService();
-  final registrationAddressLookup = RegistrationAddressLookupService();
+  late final registrationAddressLookup =
+      widget.registrationAddressLookup ?? RegistrationAddressLookupService();
   final postRegistrationRefresh = PostRegistrationRefreshService();
 
   String role = "worker";
@@ -1225,12 +1228,20 @@ class _LoginScreenState extends State<LoginScreen> {
               style:
                   const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
-          MobileSocialAuthButtons(
-            enabled: !loading,
-            registration: true,
-            onEmail: () => setState(() => registrationMethodSelected = true),
-            onSelected: signInSocial,
-          ),
+          if (kIsWeb)
+            OutlinedButton(
+              onPressed: loading
+                  ? null
+                  : () => setState(() => registrationMethodSelected = true),
+              child: Text(mobileStrings(context).registerWithEmail),
+            )
+          else
+            MobileSocialAuthButtons(
+              enabled: !loading,
+              registration: true,
+              onEmail: () => setState(() => registrationMethodSelected = true),
+              onSelected: signInSocial,
+            ),
         ],
       );
 
