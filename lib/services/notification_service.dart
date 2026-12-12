@@ -11,6 +11,7 @@ import 'dart:convert';
 import '../screens/notifications_screen.dart';
 import 'app_navigation.dart';
 import 'calendar_service.dart';
+import 'chat_access_query.dart';
 
 class NotificationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -351,16 +352,15 @@ class NotificationService {
         .collection("notifications")
         .where("read", isEqualTo: false)
         .get();
-    final chats = await _db
-        .collection("chats")
-        .where("unreadFor", arrayContains: userId)
-        .get();
+    final chats = await chatsForParticipant(_db, userId).get();
+    final unreadChats =
+        chats.docs.where((doc) => chatIsUnread(doc.data(), userId)).length;
     final count = (prefs["badges"] == false)
         ? 0
-        : notifications.docs.length + chats.docs.length;
+        : notifications.docs.length + unreadChats;
     await _db.collection("users").doc(userId).set({
       "notificationState.unreadCount": notifications.docs.length,
-      "notificationState.unreadChatCount": chats.docs.length,
+      "notificationState.unreadChatCount": unreadChats,
       "notificationState.badgeCount": count,
       "notificationState.updatedAt": FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));

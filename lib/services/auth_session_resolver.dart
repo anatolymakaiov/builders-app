@@ -169,6 +169,21 @@ class AuthSessionResolver {
           profile: {});
     }
 
+    // Approved production testers authenticate before entering Provider onboarding.
+    try {
+      if (await ServiceProviderWorkspaceRepository()
+          .canBeginTesterRegistration()
+          .timeout(const Duration(seconds: 4))) {
+        return const AuthSessionResolution(
+          destination: AuthSessionDestination.serviceProviderStart,
+          role: serviceProviderRole,
+          profile: {},
+        );
+      }
+    } catch (_) {
+      // A Services outage must not block employment registration.
+    }
+
     final draftRef =
         _firestore.collection('pending_registrations').doc(user.uid);
     final draftSnapshot = await draftRef.get();

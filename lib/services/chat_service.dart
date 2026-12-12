@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ChatService {
   static final _firestore = FirebaseFirestore.instance;
@@ -207,12 +208,16 @@ class ChatService {
   }) async {
     final chatsRef = FirebaseFirestore.instance.collection("chats");
 
-    final existing = await chatsRef
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in to open a chat.');
+    var lookup = chatsRef
         .where("teamId", isEqualTo: teamId)
         .where("employerId", isEqualTo: employerId)
-        .where("jobId", isEqualTo: jobId)
-        .limit(1)
-        .get();
+        .where("jobId", isEqualTo: jobId);
+    if (uid != employerId) {
+      lookup = lookup.where("participants", arrayContains: uid);
+    }
+    final existing = await lookup.limit(1).get();
 
     if (existing.docs.isNotEmpty) {
       final participantIds = uniqueParticipantIds([...members, employerId]);
@@ -256,9 +261,12 @@ class ChatService {
   }) async {
     final chatsRef = FirebaseFirestore.instance.collection("chats");
 
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in to open a chat.');
     final existing = await chatsRef
         .where("type", isEqualTo: "internal_team")
         .where("teamId", isEqualTo: teamId)
+        .where("participants", arrayContains: uid)
         .limit(1)
         .get();
 

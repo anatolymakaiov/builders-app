@@ -7,7 +7,8 @@ const path = require("node:path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("@firebase/rules-unit-testing");
 const {initializeApp, deleteApp} = require("firebase-admin/app");
 const {getFirestore, Timestamp} = require("firebase-admin/firestore");
-const {load, counts, planSeed, importSeed, seedTarget, requireStagingSeedMarker} = require("../service_taxonomy_seed");
+const {load, counts, planSeed, importSeed, seedTarget, requireStagingSeedMarker,
+  requireProductionSeedMarker} = require("../service_taxonomy_seed");
 const {validateTree, indexEntry, entryHash, normalize, saveEntry} = require("../service_taxonomy");
 const {createTaxonomyHandlers} = require("../service_taxonomy_api");
 
@@ -76,6 +77,21 @@ test("catalogue import requires a matching isolated staging target or a loopback
     {...flags, sandboxBillingEnabled: true}, {stagingProjectId: "stroyka-staging"}]) {
     assert.throws(() => requireStagingSeedMarker("stroyka-staging", invalid), /turn Sandbox billing off/);
   }
+});
+
+test("production catalogue import requires both explicit targeting and closed feature flags", () => {
+  const target = {production: true, expectedProject: "builder-jobs-app"};
+  assert.equal(seedTarget("builder-jobs-app", target), "production");
+  assert.throws(() => seedTarget("builder-jobs-app", {...target, expectedProject: undefined}));
+  assert.throws(() => seedTarget("stroyka-staging", target));
+  assert.throws(() => seedTarget("builder-jobs-app", {...target, staging: true}));
+  assert.throws(() => seedTarget("builder-jobs-app", {...target, emulator: "localhost:8080"}));
+  const flags = {catalogueImportProjectId: "builder-jobs-app",
+    catalogueEnabled: false, providerOnboardingEnabled: false,
+    publicDirectoryEnabled: false, sandboxBillingEnabled: false};
+  assert.doesNotThrow(() => requireProductionSeedMarker(flags));
+  assert.throws(() => requireProductionSeedMarker({...flags, publicDirectoryEnabled: true}));
+  assert.throws(() => requireProductionSeedMarker({...flags, catalogueImportProjectId: undefined}));
 });
 
 test("emulator: bounded search, admin catalogue, request privacy, approvals and seed updates", {

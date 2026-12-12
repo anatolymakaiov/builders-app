@@ -21,6 +21,7 @@ import 'employer_profile_screen.dart';
 import 'admin_dashboard_screen.dart';
 import '../services/app_navigation.dart';
 import '../services/application_activity_service.dart';
+import '../services/chat_access_query.dart';
 import '../services/notification_service.dart';
 import '../services/web_chat_data_service.dart';
 import '../services/web_home_badge_service.dart';
@@ -328,13 +329,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return WebChatDataService().unreadChats(userId!);
     }
 
-    return FirebaseFirestore.instance
-        .collection("chats")
-        .where("unreadFor", arrayContains: userId)
+    final uid = userId!;
+    return chatsForParticipant(FirebaseFirestore.instance, uid)
         .snapshots()
         .map((snapshot) {
-      unawaited(NotificationService().syncUnreadBadgeCount(userId!));
-      return snapshot.docs.length;
+      unawaited(NotificationService().syncUnreadBadgeCount(uid));
+      return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
     });
   }
 

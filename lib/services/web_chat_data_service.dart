@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'chat_access_query.dart';
+
 class WebChatListItem {
   const WebChatListItem({
     required this.chat,
@@ -48,15 +50,8 @@ class WebChatDataService {
   Stream<int> unreadChats(String uid) {
     return _poll(
       () async {
-        final snapshot = await _firestore
-            .collection("chats")
-            .where("unreadFor", arrayContains: uid)
-            .get();
-        return snapshot.docs.where((doc) {
-          final data = doc.data();
-          final hiddenForUsers = data["hiddenForUsers"];
-          return hiddenForUsers is! List || !hiddenForUsers.contains(uid);
-        }).length;
+        final snapshot = await chatsForParticipant(_firestore, uid).get();
+        return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
       },
       interval: unreadInterval,
       fallback: 0,
@@ -116,9 +111,10 @@ class WebChatDataService {
   }
 
   Future<List<WebChatListItem>> _loadChatList(String uid) async {
-    final snapshot = await _firestore.collection("chats").get();
+    final snapshot = await chatsForParticipant(_firestore, uid).get();
     final chats = snapshot.docs.where((doc) {
-      return _chatBelongsToUser(doc.data(), uid);
+      final hidden = doc.data()['hiddenForUsers'];
+      return hidden is! List || !hidden.contains(uid);
     }).toList();
 
     chats.sort((a, b) {
@@ -234,19 +230,6 @@ class WebChatDataService {
     }
 
     return null;
-  }
-
-  bool _chatBelongsToUser(Map<String, dynamic> data, String uid) {
-    final hiddenForUsers = data["hiddenForUsers"];
-    if (hiddenForUsers is List && hiddenForUsers.contains(uid)) {
-      return false;
-    }
-
-    return data["workerId"]?.toString() == uid ||
-        data["employerId"]?.toString() == uid ||
-        _idsFrom(data["participants"]).contains(uid) ||
-        _idsFrom(data["participantIds"]).contains(uid) ||
-        _idsFrom(data["members"]).contains(uid);
   }
 
   List<String> _idsFrom(dynamic value) {

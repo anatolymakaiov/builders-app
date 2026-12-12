@@ -1,0 +1,42 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const {withServiceTesterAccess} = require("../service_tester_access");
+
+test("hosted Services requires an authenticated UID grant; registration has a separate grant", async () => {
+  const values = new Map([
+    ["feature_flags/stroyka_services", {testerAccessEnabled: true}],
+    ["service_tester_access/worker", {enabled: true}],
+    ["service_tester_access/provider", {enabled: true, providerRegistration: true}],
+  ]);
+  const doc = (path) => ({exists: values.has(path), get: (key) => values.get(path)?.[key]});
+  const db = () => ({doc: (path) => ({path, get: async () => doc(path)}),
+    getAll: async (...refs) => refs.map(({path}) => doc(path))});
+  const options = {db, project: () => "builder-jobs-app",
+    error: (code, message) => Object.assign(new Error(message), {code})};
+  const handler = async () => ({enabled: true});
+  const request = (uid, provider = "password", verified = true) =>
+    ({auth: {uid, token: {email_verified: verified, firebase: {sign_in_provider: provider}}}});
+  const availability = withServiceTesterAccess(handler,
+    {...options, availability: true, registrationStatus: true});
+  assert.deepEqual(await availability({}), {enabled: false});
+  assert.deepEqual(await availability(request("provider", "anonymous")), {enabled: false});
+  assert.deepEqual(await availability(request("unrelated")), {enabled: false});
+  assert.deepEqual(await availability(request("worker")), {enabled: true});
+  assert.deepEqual(await availability(request("provider")), {enabled: true, canBegin: true});
+  assert.deepEqual(await availability(request("provider", "password", false)), {enabled: true});
+  values.set("users/provider", {role: "service_provider"});
+  assert.deepEqual(await availability(request("provider")), {enabled: true, canBegin: false});
+  const begin = withServiceTesterAccess(handler, {...options, registration: true});
+  await assert.rejects(begin(request("worker")), {code: "permission-denied"});
+  await assert.rejects(begin(request("provider", "password", false)), {code: "permission-denied"});
+  assert.deepEqual(await begin(request("provider")), {enabled: true});
+  values.set("feature_flags/stroyka_services", {testerAccessEnabled: false});
+  assert.deepEqual(await availability(request("provider")), {enabled: false});
+  await assert.rejects(begin(request("provider")), {code: "permission-denied"});
+  for (const project of ["stroyka-staging", "demo-stroyka-qa"]) {
+    const local = withServiceTesterAccess(handler, {...options, project: () => project});
+    assert.deepEqual(await local({}), {enabled: true});
+  }
+});

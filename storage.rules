@@ -15,9 +15,34 @@ service firebase.storage {
         || firestore.get(userPath()).data.get("role", "") != "service_provider");
     }
 
+    function chatParticipant(chatId) {
+      let chat = firestore.get(/databases/(default)/documents/chats/$(chatId)).data;
+      let user = request.auth.uid;
+      return chat.get("workerId", "") == user
+        || chat.get("employerId", "") == user
+        || chat.get("senderId", "") == user
+        || chat.get("receiverId", "") == user
+        || chat.get("targetProfileId", "") == user
+        || user in chat.get("participants", [])
+        || user in chat.get("participantIds", [])
+        || user in chat.get("members", [])
+        || user in chat.get("userIds", []);
+    }
+
+    function canReadChatMedia(chatId) {
+      return signedIn()
+        && (request.auth.token.get("admin", false) == true
+          || (employmentSession() && chatParticipant(chatId)));
+    }
+
     function eligibleServiceProvider() {
       let identity = firestore.get(userPath()).data;
-      return identity.get("role", "") == "service_provider"
+      let flags = /databases/(default)/documents/feature_flags/stroyka_services;
+      return (!firestore.exists(flags)
+          || firestore.get(flags).data.get("testerAccessEnabled", false) != true
+          || firestore.get(/databases/(default)/documents/service_tester_access/$(request.auth.uid))
+            .data.get("enabled", false) == true)
+        && identity.get("role", "") == "service_provider"
         && identity.get("active", true) != false
         && identity.get("accountDeleted", false) != true
         && identity.get("deleted", false) != true
@@ -86,29 +111,30 @@ service firebase.storage {
       allow write: if employmentSession();
     }
 
-    match /chat_media/{allPaths=**} {
-      allow read: if employmentSession();
-      allow write: if employmentSession();
+    match /chat_media/{chatId}/{fileName} {
+      allow get: if canReadChatMedia(chatId);
+      allow write: if employmentSession() && chatParticipant(chatId);
     }
 
-    match /chat_audio/{allPaths=**} {
-      allow read: if employmentSession();
-      allow write: if employmentSession();
+    match /chat_audio/{chatId}/{fileName} {
+      allow get: if canReadChatMedia(chatId);
+      allow write: if employmentSession() && chatParticipant(chatId);
     }
 
-    match /chat_video/{allPaths=**} {
-      allow read: if employmentSession();
-      allow write: if employmentSession();
+    match /chat_video/{chatId}/{fileName} {
+      allow get: if canReadChatMedia(chatId);
+      allow write: if employmentSession() && chatParticipant(chatId);
     }
 
-    match /chat_voice/{allPaths=**} {
-      allow read: if employmentSession();
-      allow write: if employmentSession();
+    match /chat_voice/{chatId}/{fileName} {
+      allow get: if canReadChatMedia(chatId);
+      allow write: if employmentSession() && chatParticipant(chatId);
     }
 
     match /chat_attachments/{chatId}/{messageId}/{senderId}/{fileName} {
-      allow read: if employmentSession();
+      allow get: if canReadChatMedia(chatId);
       allow write: if employmentSession()
+        && chatParticipant(chatId)
         && request.auth.uid == senderId;
     }
 
@@ -134,6 +160,7 @@ service firebase.storage {
       allow read: if root != "service_provider_drafts"
         && root != "service_provider_private_media"
         && root != "service_provider_public_media"
+        && !(root in ["chat_media", "chat_audio", "chat_video", "chat_voice", "chat_attachments"])
         && employmentSession();
       allow write: if false;
     }

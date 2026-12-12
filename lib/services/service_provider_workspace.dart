@@ -138,6 +138,9 @@ class ServiceProviderWorkspaceRepository {
   Future<bool> available() async =>
       (await _call('serviceProviderRegistrationAvailable', {}))['enabled'] ==
       true;
+  Future<bool> canBeginTesterRegistration() async =>
+      (await _call('serviceProviderRegistrationAvailable', {}))['canBegin'] ==
+      true;
   Future<void> begin() async => _call('beginServiceProviderRegistration', {});
   Future<ProviderWorkspace> get() async =>
       ProviderWorkspace(await _call('getServiceProviderWorkspace', {}));

@@ -27,12 +27,24 @@ service cloud.firestore {
     }
 
     function isServiceProvider() {
-      return role() == "service_provider" && isActiveProfile(uid());
+      return role() == "service_provider" && isActiveProfile(uid())
+        && isServicesTester();
+    }
+
+    function isServicesTester() {
+      let flags = /databases/$(database)/documents/feature_flags/stroyka_services;
+      return !exists(flags) || get(flags).data.get("testerAccessEnabled", false) != true
+        || get(/databases/$(database)/documents/service_tester_access/$(uid()))
+          .data.get("enabled", false) == true;
     }
 
     function servicesDirectoryEnabled() {
       let path = /databases/$(database)/documents/feature_flags/stroyka_services;
       return exists(path) && get(path).data.get("publicDirectoryEnabled", false) == true;
+    }
+
+    match /service_tester_access/{userId} {
+      allow read, write: if false;
     }
 
     function isAdmin() {
@@ -318,44 +330,19 @@ service cloud.firestore {
         && isOpenApplicationJob(data.jobId);
     }
 
+    function chatIncludes(data) {
+      return data.workerId == uid() || data.employerId == uid()
+        || data.senderId == uid() || data.receiverId == uid()
+        || data.targetProfileId == uid()
+        || uid() in data.participants
+        || uid() in data.participantIds
+        || uid() in data.members
+        || uid() in data.userIds;
+    }
+
     function isChatParticipant(chatId) {
-      return employmentSession()
-        && exists(/databases/$(database)/documents/chats/$(chatId))
-        && (
-          get(/databases/$(database)/documents/chats/$(chatId)).data.workerId == uid()
-          || get(/databases/$(database)/documents/chats/$(chatId)).data.employerId == uid()
-          || get(/databases/$(database)/documents/chats/$(chatId)).data.senderId == uid()
-          || get(/databases/$(database)/documents/chats/$(chatId)).data.receiverId == uid()
-          || get(/databases/$(database)/documents/chats/$(chatId)).data.targetProfileId == uid()
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.participants is list
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.participants is map
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is list
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is map
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.userIds is list
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.members is list
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
-          )
-          || (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.members is map
-            && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
-          )
-        );
+      let path = /databases/$(database)/documents/chats/$(chatId);
+      return employmentSession() && exists(path) && chatIncludes(get(path).data);
     }
 
     function isChatActive(chatId) {
@@ -749,7 +736,8 @@ service cloud.firestore {
 
     match /service_provider_public_profiles/{providerId} {
       // Owners may preview this projection. Directory consumers use checked callables.
-      allow get: if isSelf(providerId) && servicesDirectoryEnabled()
+      allow get: if isSelf(providerId) && isServiceProvider()
+        && servicesDirectoryEnabled()
         && resource.data.publicationState == "published"
         && isActiveProfile(providerId)
         && get(userPath(providerId)).data.get("role", "") == "service_provider"
@@ -1143,8 +1131,8 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow create: if employmentSession();
-      allow read: if employmentSession();
+      allow create: if employmentSession() && chatIncludes(request.resource.data);
+      allow read: if isAdmin() || (employmentSession() && chatIncludes(resource.data));
       allow update: if isAdmin() || isChatParticipant(chatId);
       allow delete: if isAdmin();
 

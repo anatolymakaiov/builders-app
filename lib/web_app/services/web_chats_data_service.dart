@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../services/chat_access_query.dart';
 import 'web_chat_media_service.dart';
 import 'web_data_state.dart';
 import 'web_profile_data_service.dart';
@@ -148,27 +149,9 @@ class WebChatsDataService {
   }
 
   Future<List<WebChatSummary>> loadChats(String uid) async {
-    final docsById = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
-    for (final query in [
-      _firestore.collection('chats').where('workerId', isEqualTo: uid),
-      _firestore.collection('chats').where('employerId', isEqualTo: uid),
-      _firestore.collection('chats').where('senderId', isEqualTo: uid),
-      _firestore.collection('chats').where('receiverId', isEqualTo: uid),
-      _firestore.collection('chats').where('targetProfileId', isEqualTo: uid),
-      _firestore.collection('chats').where('participants', arrayContains: uid),
-      _firestore
-          .collection('chats')
-          .where('participantIds', arrayContains: uid),
-      _firestore.collection('chats').where('members', arrayContains: uid),
-    ]) {
-      final snapshot = await query.get();
-      for (final doc in snapshot.docs) {
-        docsById[doc.id] = doc;
-      }
-    }
-
+    final snapshot = await chatsForParticipant(_firestore, uid).get();
     final chats = <WebChatSummary>[];
-    for (final doc in docsById.values) {
+    for (final doc in snapshot.docs) {
       final data = doc.data();
       if (_isHiddenFor(data, uid)) continue;
       chats.add(await _summary(doc.id, data, uid));

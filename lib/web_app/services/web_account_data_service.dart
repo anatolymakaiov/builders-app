@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/job.dart';
 import '../../services/billing_service.dart';
+import '../../services/chat_access_query.dart';
 import '../../services/job_alert_service.dart';
 import 'web_applications_data_service.dart';
 import 'web_data_state.dart';
@@ -159,30 +160,8 @@ class WebAccountDataService {
 
   Future<int> unreadChats(String uid) async {
     try {
-      final snapshot = await _firestore
-          .collection('chats')
-          .where('unreadFor', arrayContains: uid)
-          .get();
-      return snapshot.docs.where((doc) {
-        final data = doc.data();
-        final hidden = data['hiddenForUsers'];
-        if (hidden is List && hidden.contains(uid)) return false;
-        for (final key in const [
-          'workerId',
-          'employerId',
-          'senderId',
-          'receiverId',
-          'targetProfileId'
-        ]) {
-          if (data[key]?.toString() == uid) return true;
-        }
-        for (final key in const ['members', 'participants', 'participantIds']) {
-          final value = data[key];
-          if (value is List && value.contains(uid)) return true;
-          if (value is Map && value.containsKey(uid)) return true;
-        }
-        return false;
-      }).length;
+      final snapshot = await chatsForParticipant(_firestore, uid).get();
+      return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
     } catch (error) {
       debugPrint('WEB CHAT BADGE LOAD ERROR $error');
       return _lastBadges.chats;

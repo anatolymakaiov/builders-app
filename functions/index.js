@@ -9,6 +9,7 @@ const {FieldPath, FieldValue, getFirestore, Timestamp} = require("firebase-admin
 const {getMessaging} = require("firebase-admin/messaging");
 const {getStorage} = require("firebase-admin/storage");
 const {convertHeicToJpeg} = require("./web_image_derivative");
+const {chatIdForMedia, includesChatParticipant} = require("./chat_media_access");
 const {
   SUCCESSFUL_PAYMENT_STATUSES,
   PENDING_PAYMENT_STATUSES,
@@ -38,6 +39,7 @@ const {createProviderStats} = require("./service_provider_stats");
 const {createServiceBilling} = require("./service_billing");
 const {createServiceAdmin} = require("./service_admin");
 const {createServiceAdminMedia} = require("./service_admin_media");
+const {withServiceTesterAccess} = require("./service_tester_access");
 const {stageOrigin} = require("./service_billing_environment");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
@@ -63,21 +65,30 @@ const {validateVoiceRequest, transcribeWithOpenAI, voiceRoleAllowed} =
 
 initializeApp();
 
+function serviceCall(handler, {availability = false, registration = false,
+  registrationStatus = false, ...options} = {}) {
+  return onCall(options, withServiceTesterAccess(handler, {
+    db: getFirestore, project: () => process.env.GCLOUD_PROJECT ||
+      process.env.GCP_PROJECT || getApp().options.projectId || "",
+    error: (code, message) => new HttpsError(code, message),
+    availability, registration, registrationStatus,
+  }));
+}
+
 const providerWorkspace = createProviderWorkspace(() => getFirestore(),
   (code, message, details) => new HttpsError(code, message, details),
   () => FieldValue.serverTimestamp());
-exports.serviceProviderRegistrationAvailable = onCall(providerWorkspace.availability);
-exports.beginServiceProviderRegistration = onCall(providerWorkspace.begin);
-exports.getServiceProviderWorkspace = onCall(providerWorkspace.get);
-exports.saveServiceProviderWorkspace = onCall(providerWorkspace.save);
+exports.serviceProviderRegistrationAvailable = serviceCall(providerWorkspace.availability,
+  {availability: true, registrationStatus: true});
+exports.beginServiceProviderRegistration = serviceCall(providerWorkspace.begin, {registration: true});
+exports.getServiceProviderWorkspace = serviceCall(providerWorkspace.get);
+exports.saveServiceProviderWorkspace = serviceCall(providerWorkspace.save);
 const providerMedia = createProviderMedia(() => getFirestore(), () => getStorage().bucket(),
   (code, message) => new HttpsError(code, message), () => FieldValue.serverTimestamp());
-exports.listServiceProviderMedia = onCall(providerMedia.list);
-exports.readServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxInstances: 6},
-  providerMedia.read);
-exports.addServiceProviderMedia = onCall({memory: "256MiB", concurrency: 4, maxInstances: 6},
-  providerMedia.add);
-exports.removeServiceProviderMedia = onCall(providerMedia.remove);
+exports.listServiceProviderMedia = serviceCall(providerMedia.list);
+exports.readServiceProviderMedia = serviceCall(providerMedia.read, {memory: "256MiB", concurrency: 4, maxInstances: 6});
+exports.addServiceProviderMedia = serviceCall(providerMedia.add, {memory: "256MiB", concurrency: 4, maxInstances: 6});
+exports.removeServiceProviderMedia = serviceCall(providerMedia.remove);
 
 const serviceTaxonomy = createTaxonomyHandlers(() => getFirestore(),
   (code, message) => new HttpsError(code, message),
@@ -93,12 +104,12 @@ const serviceTaxonomy = createTaxonomyHandlers(() => getFirestore(),
     await reviewNotification(tx, owner, "service-proposal-" + id, {type: "service_proposal_" + status,
       category: "system", title, body: "STROYKA Services", targetType: "service_proposal", targetId: id});
   });
-exports.browseServiceTaxonomy = onCall(serviceTaxonomy.browse);
-exports.getServiceTaxonomyEntry = onCall(serviceTaxonomy.get);
-exports.proposeServiceTaxonomyEntry = onCall(serviceTaxonomy.propose);
-exports.reviewServiceTaxonomyProposal = onCall(serviceTaxonomy.review);
-exports.putServiceTaxonomyEntry = onCall(serviceTaxonomy.put);
-exports.manageOwnServiceProposals = onCall(serviceTaxonomy.ownerRequests);
+exports.browseServiceTaxonomy = serviceCall(serviceTaxonomy.browse);
+exports.getServiceTaxonomyEntry = serviceCall(serviceTaxonomy.get);
+exports.proposeServiceTaxonomyEntry = serviceCall(serviceTaxonomy.propose);
+exports.reviewServiceTaxonomyProposal = serviceCall(serviceTaxonomy.review);
+exports.putServiceTaxonomyEntry = serviceCall(serviceTaxonomy.put);
+exports.manageOwnServiceProposals = serviceCall(serviceTaxonomy.ownerRequests);
 
 const serviceDirectory = createDirectory({
   db: () => getFirestore(),
@@ -107,27 +118,26 @@ const serviceDirectory = createDirectory({
   bucket: () => getStorage().bucket(),
   active: isActiveUserDocument,
 });
-exports.serviceDirectoryAvailable = onCall(serviceDirectory.availability);
-exports.findServiceDirectoryLocalities = onCall(serviceDirectory.locality);
-exports.searchServiceDirectory = onCall(serviceDirectory.search);
+exports.serviceDirectoryAvailable = serviceCall(serviceDirectory.availability, {availability: true});
+exports.findServiceDirectoryLocalities = serviceCall(serviceDirectory.locality);
+exports.searchServiceDirectory = serviceCall(serviceDirectory.search);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
 const serviceReviewStamp = (time) => Timestamp.fromMillis(time);
 const serviceAdmin = createServiceAdmin({db: () => getFirestore(), error: serviceReviewError,
   active: isActiveUserDocument, stamp: serviceReviewStamp});
-exports.readServiceManagement = onCall(serviceAdmin.read);
-exports.updateServiceManagement = onCall(serviceAdmin.act);
-exports.manageServiceProviderPhotos = onCall({memory: "256MiB", concurrency: 2, maxInstances: 5, timeoutSeconds: 120},
-  createServiceAdminMedia({db: () => getFirestore(), bucket: () => getStorage().bucket(),
-    active: isActiveUserDocument, error: serviceReviewError, stamp: serviceReviewStamp}));
+exports.readServiceManagement = serviceCall(serviceAdmin.read);
+exports.updateServiceManagement = serviceCall(serviceAdmin.act);
+exports.manageServiceProviderPhotos = serviceCall(createServiceAdminMedia({db: () => getFirestore(), bucket: () => getStorage().bucket(),
+    active: isActiveUserDocument, error: serviceReviewError, stamp: serviceReviewStamp}), {memory: "256MiB", concurrency: 2, maxInstances: 5, timeoutSeconds: 120});
 const providerStats = createProviderStats({
   db: () => getFirestore(), directory: serviceDirectory, error: serviceReviewError,
   timestamp: serviceReviewStamp, increment: (amount) => FieldValue.increment(amount),
 });
-exports.getServiceDirectoryProfile = onCall((request) =>
+exports.getServiceDirectoryProfile = serviceCall((request) =>
   serviceDirectory.profile(request, providerStats.record));
-exports.listPublicServiceReviews = onCall(serviceDirectory.listReviews);
-exports.recordServiceProviderContact = onCall(providerStats.interaction);
-exports.getServiceProviderStatistics = onCall(providerStats.dashboard);
+exports.listPublicServiceReviews = serviceCall(serviceDirectory.listReviews);
+exports.recordServiceProviderContact = serviceCall(providerStats.interaction);
+exports.getServiceProviderStatistics = serviceCall(providerStats.dashboard);
 const serviceReviews = createServiceReviews({
   db: () => getFirestore(), error: serviceReviewError, active: isActiveUserDocument,
   notify: reviewNotification, stamp: serviceReviewStamp,
@@ -140,17 +150,16 @@ const serviceReviews = createServiceReviews({
     }
   },
 });
-exports.submitServiceReview = onCall(serviceReviews.submit);
-exports.getOwnServiceReview = onCall(serviceReviews.mine);
-exports.getServiceReviewNotice = onCall(serviceReviews.notice);
-exports.listProviderServiceReviews = onCall(serviceReviews.owned);
-exports.respondToServiceReview = onCall(serviceReviews.respond);
-exports.reportServiceReview = onCall(serviceReviews.report);
-exports.listServiceReviewModeration = onCall(serviceReviews.queue);
-exports.moderateServiceReview = onCall(serviceReviews.moderate);
-exports.getServiceDirectoryImage = onCall({memory: "256MiB", concurrency: 6, maxInstances: 8},
-  serviceDirectory.image);
-exports.reportServiceDirectoryProvider = onCall(serviceDirectory.report);
+exports.submitServiceReview = serviceCall(serviceReviews.submit);
+exports.getOwnServiceReview = serviceCall(serviceReviews.mine);
+exports.getServiceReviewNotice = serviceCall(serviceReviews.notice);
+exports.listProviderServiceReviews = serviceCall(serviceReviews.owned);
+exports.respondToServiceReview = serviceCall(serviceReviews.respond);
+exports.reportServiceReview = serviceCall(serviceReviews.report);
+exports.listServiceReviewModeration = serviceCall(serviceReviews.queue);
+exports.moderateServiceReview = serviceCall(serviceReviews.moderate);
+exports.getServiceDirectoryImage = serviceCall(serviceDirectory.image, {memory: "256MiB", concurrency: 6, maxInstances: 8});
+exports.reportServiceDirectoryProvider = serviceCall(serviceDirectory.report);
 
 const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
 
@@ -873,12 +882,12 @@ const servicesBilling = createServiceBilling({
 });
 const servicesBillingOptions = {secrets: [serviceSandboxToken],
   timeoutSeconds: 110, memory: "256MiB", maxInstances: 8};
-exports.getServiceProviderBilling = onCall(servicesBilling.status);
+exports.getServiceProviderBilling = serviceCall(servicesBilling.status);
 exports.startServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.start);
 exports.refreshServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.refresh);
 exports.changeServiceProviderSandboxPlan = onCall(servicesBillingOptions, servicesBilling.change);
 exports.cancelServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.cancel);
-exports.setServiceProviderBillingAdmin = onCall(servicesBilling.changeAdmin);
+exports.setServiceProviderBillingAdmin = serviceCall(servicesBilling.changeAdmin);
 exports.serviceProviderSandboxWebhook = onRequest({
   ...servicesBillingOptions, secrets: [serviceSandboxToken, serviceSandboxWebhookSecret],
 }, async (request, response) => {
@@ -2102,6 +2111,14 @@ exports.getWebCompatibleImage = onCall(
       throw new HttpsError("permission-denied", "Employment media is not available.");
     }
 
+    const chatId = chatIdForMedia(sourcePath);
+    if (chatId !== null) {
+      const chat = chatId ? (await getFirestore().doc("chats/" + chatId).get()).data() : null;
+      if (!includesChatParticipant(chat, request.auth.uid)) {
+        throw new HttpsError("permission-denied", "Chat media is not available.");
+      }
+    }
+
     const bucket = getStorage().bucket();
     const sourceFile = bucket.file(sourcePath);
     const [exists] = await sourceFile.exists();
@@ -2167,7 +2184,8 @@ exports.getWebCompatibleImage = onCall(
         preconditionOpts: {ifGenerationMatch: 0},
         metadata: {
           contentType: "image/jpeg",
-          cacheControl: "public, max-age=31536000, immutable",
+          cacheControl: chatId === null ?
+            "public, max-age=31536000, immutable" : "private, no-store",
           metadata: {
             firebaseStorageDownloadTokens: token,
             sourcePath,

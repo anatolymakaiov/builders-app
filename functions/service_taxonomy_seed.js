@@ -7,6 +7,7 @@ const {COLLECTION, entryHash, validateTree, plainEntry, saveEntry} = require("./
 const {isStagingProject} = require("./service_billing_environment");
 
 const DATA = path.join(__dirname, "data", "service_taxonomy_uk.json");
+const PRODUCTION = "builder-jobs-app";
 
 function counts(entries) {
   const types = {};
@@ -81,12 +82,14 @@ async function importSeed(db, entries, apply) {
   return plan.map(({entry, action}) => ({id: entry.id, action}));
 }
 
-function seedTarget(projectId, {staging = false, emulator, expectedProject} = {}) {
-  if (!staging && typeof projectId === "string" && /^demo-[a-z0-9-]+$/.test(projectId) &&
+function seedTarget(projectId, {staging = false, production = false, emulator, expectedProject} = {}) {
+  if (production && !staging && !emulator && projectId === PRODUCTION &&
+      expectedProject === PRODUCTION) return "production";
+  if (!staging && !production && typeof projectId === "string" && /^demo-[a-z0-9-]+$/.test(projectId) &&
       /^(127\.0\.0\.1|localhost):[0-9]+$/.test(emulator || "")) return "emulator";
-  if (staging && !emulator && isStagingProject(projectId) &&
+  if (staging && !production && !emulator && isStagingProject(projectId) &&
       projectId === expectedProject) return "staging";
-  throw Error("Use a local demo emulator or an explicitly approved, isolated staging project.");
+  throw Error("Use a local demo emulator, isolated staging, or explicitly authorized production.");
 }
 
 function requireStagingSeedMarker(projectId, flags) {
@@ -95,12 +98,24 @@ function requireStagingSeedMarker(projectId, flags) {
   }
 }
 
+function requireProductionSeedMarker(flags) {
+  if (flags?.catalogueImportProjectId !== PRODUCTION ||
+      flags?.catalogueEnabled !== false ||
+      flags?.providerOnboardingEnabled !== false ||
+      flags?.publicDirectoryEnabled !== false ||
+      flags?.sandboxBillingEnabled !== false) {
+    throw Error("Authorize this import on builder-jobs-app and keep Services exposure and billing off.");
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args.some((arg) => !["--dry-run", "--apply", "--staging"].includes(arg) &&
+  if (args.some((arg) => !["--dry-run", "--apply", "--staging", "--production"].includes(arg) &&
       !arg.startsWith("--file=") && !arg.startsWith("--project=")) ||
       (args.includes("--dry-run") && args.includes("--apply")) ||
-      (args.includes("--staging") && (!args.some((arg) => arg.startsWith("--project=")) ||
+      (args.includes("--staging") && args.includes("--production")) ||
+      ((args.includes("--staging") || args.includes("--production")) &&
+        (!args.some((arg) => arg.startsWith("--project=")) ||
         !args.some((arg) => ["--dry-run", "--apply"].includes(arg)) ||
         args.some((arg) => arg.startsWith("--file="))))) throw Error("Invalid arguments");
   const entries = load(args.find((arg) => arg.startsWith("--file="))?.slice(7));
@@ -108,7 +123,9 @@ async function main() {
   const projectId = args.find((arg) => arg.startsWith("--project="))?.slice(10);
   if (!projectId && !args.includes("--apply")) return;
   const target = seedTarget(projectId, {staging: args.includes("--staging"),
-    emulator: process.env.FIRESTORE_EMULATOR_HOST, expectedProject: process.env.STROYKA_STAGING_PROJECT_ID});
+    production: args.includes("--production"), emulator: process.env.FIRESTORE_EMULATOR_HOST,
+    expectedProject: args.includes("--production") ? process.env.STROYKA_CATALOGUE_IMPORT_APPROVAL :
+      process.env.STROYKA_STAGING_PROJECT_ID});
   const {initializeApp, deleteApp} = require("firebase-admin/app");
   const {getFirestore} = require("firebase-admin/firestore");
   const app = initializeApp({projectId});
@@ -117,6 +134,10 @@ async function main() {
     if (target === "staging") {
       const flags = await db.doc("feature_flags/stroyka_services").get();
       requireStagingSeedMarker(projectId, flags.data());
+    }
+    if (target === "production") {
+      const flags = await db.doc("feature_flags/stroyka_services").get();
+      requireProductionSeedMarker(flags.data());
     }
     const operations = await importSeed(db, entries, args.includes("--apply"));
     const summary = {};
@@ -133,4 +154,5 @@ if (require.main === module) main().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = {counts, load, planSeed, importSeed, seedTarget, requireStagingSeedMarker};
+module.exports = {counts, load, planSeed, importSeed, seedTarget,
+  requireStagingSeedMarker, requireProductionSeedMarker};

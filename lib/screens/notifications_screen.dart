@@ -12,6 +12,7 @@ import 'employer_calendar_screen.dart';
 import 'worker_calendar_screen.dart';
 import '../models/job.dart';
 import '../services/calendar_service.dart';
+import '../services/chat_access_query.dart';
 import '../services/app_navigation.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
@@ -326,15 +327,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
 
-    final chatQuery = await FirebaseFirestore.instance
-        .collection("chats")
-        .where("jobId", isEqualTo: jobId)
-        .limit(1)
-        .get();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final ownChats =
+        await chatsForParticipant(FirebaseFirestore.instance, uid).get();
+    final chat = ownChats.docs
+        .where((doc) => doc.data()['jobId'] == jobId)
+        .firstOrNull;
 
     if (!context.mounted) return;
 
-    if (chatQuery.docs.isEmpty) {
+    if (chat == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(mobileStrings(context).chatUnavailable)),
       );
@@ -344,7 +347,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ChatScreen(chatId: chatQuery.docs.first.id),
+        builder: (_) => ChatScreen(chatId: chat.id),
       ),
     );
   }

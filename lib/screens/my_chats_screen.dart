@@ -7,6 +7,7 @@ import 'dart:async';
 import 'chat_screen.dart';
 import '../services/chat_profile_navigation_service.dart';
 import '../services/chat_service.dart';
+import '../services/chat_access_query.dart';
 import '../services/web_chat_data_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
@@ -84,15 +85,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       return false;
     }
 
-    bool containsId(dynamic value) {
-      return value is List &&
-          value.map((item) => item.toString()).contains(uid);
-    }
-
-    return data["workerId"]?.toString() == uid ||
-        data["employerId"]?.toString() == uid ||
-        containsId(data["participants"]) ||
-        containsId(data["members"]);
+    return true;
   }
 
   String? otherParticipantId(Map<String, dynamic> data, String uid) {
@@ -905,9 +898,9 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               if (!kIsWeb)
                 Expanded(
                   child: StreamBuilder<QuerySnapshot>(
-                    stream: _chatListStream ??= FirebaseFirestore.instance
-                        .collection("chats")
-                        .snapshots(),
+                    stream: _chatListStream ??=
+                        chatsForParticipant(FirebaseFirestore.instance, uid)
+                            .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
