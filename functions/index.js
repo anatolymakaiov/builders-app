@@ -40,7 +40,7 @@ const {createServiceBilling} = require("./service_billing");
 const {createServiceAdmin} = require("./service_admin");
 const {createServiceAdminMedia} = require("./service_admin_media");
 const {withServiceTesterAccess} = require("./service_tester_access");
-const {stageOrigin} = require("./service_billing_environment");
+const {isStagingProject, stageOrigin} = require("./service_billing_environment");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -851,15 +851,16 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
 const idealPostcodesApiKey = defineSecret("IDEAL_POSTCODES_API_KEY");
 const goCardlessAccessToken = defineSecret("GOCARDLESS_ACCESS_TOKEN");
 const goCardlessWebhookSecret = defineSecret("GOCARDLESS_WEBHOOK_SECRET");
-const serviceSandboxToken = defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN");
-const serviceSandboxWebhookSecret = defineSecret("STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
+const functionsProject = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
+  getApp().options.projectId || "";
+const servicesSandboxStaging = isStagingProject(functionsProject);
+const serviceSandboxToken = servicesSandboxStaging ?
+  defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN") : null;
 const GOCARDLESS_SANDBOX_API_BASE = "https://api-sandbox.gocardless.com";
 const GOCARDLESS_API_VERSION = "2015-07-06";
 
 function servicesSandboxOrigin() {
-  return stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN,
-    process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || getApp().options.projectId ||
-      "builder-jobs-app");
+  return stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN, functionsProject);
 }
 const servicesBilling = createServiceBilling({
   db: () => getFirestore(),
@@ -870,8 +871,11 @@ const servicesBilling = createServiceBilling({
   checkoutOrigin: servicesSandboxOrigin,
   returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + "/" : null,
   api: () => {
+    if (!serviceSandboxToken || !servicesSandboxOrigin()) {
+      throw new HttpsError("failed-precondition", "Services Sandbox is not configured.");
+    }
     const token = serviceSandboxToken.value();
-    if (!token || !servicesSandboxOrigin()) {
+    if (!token) {
       throw new HttpsError("failed-precondition", "Services Sandbox is not configured.");
     }
     return {
@@ -880,26 +884,30 @@ const servicesBilling = createServiceBilling({
     };
   },
 });
-const servicesBillingOptions = {secrets: [serviceSandboxToken],
-  timeoutSeconds: 110, memory: "256MiB", maxInstances: 8};
 exports.getServiceProviderBilling = serviceCall(servicesBilling.status);
-exports.startServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.start);
-exports.refreshServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.refresh);
-exports.changeServiceProviderSandboxPlan = onCall(servicesBillingOptions, servicesBilling.change);
-exports.cancelServiceProviderSandboxBilling = onCall(servicesBillingOptions, servicesBilling.cancel);
 exports.setServiceProviderBillingAdmin = serviceCall(servicesBilling.changeAdmin);
-exports.serviceProviderSandboxWebhook = onRequest({
-  ...servicesBillingOptions, secrets: [serviceSandboxToken, serviceSandboxWebhookSecret],
-}, async (request, response) => {
-  if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
-  try {
-    const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
-      serviceSandboxWebhookSecret.value());
-    return response.sendStatus(status);
-  } catch (_) {
-    return response.sendStatus(503);
-  }
-});
+// Firebase validates declared parameters before applying deployment filters.
+if (servicesSandboxStaging) {
+  const webhookSecret = defineSecret("STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
+  const options = {secrets: [serviceSandboxToken],
+    timeoutSeconds: 110, memory: "256MiB", maxInstances: 8};
+  exports.startServiceProviderSandboxBilling = onCall(options, servicesBilling.start);
+  exports.refreshServiceProviderSandboxBilling = onCall(options, servicesBilling.refresh);
+  exports.changeServiceProviderSandboxPlan = onCall(options, servicesBilling.change);
+  exports.cancelServiceProviderSandboxBilling = onCall(options, servicesBilling.cancel);
+  exports.serviceProviderSandboxWebhook = onRequest({
+    ...options, secrets: [serviceSandboxToken, webhookSecret],
+  }, async (request, response) => {
+    if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
+    try {
+      const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
+        webhookSecret.value());
+      return response.sendStatus(status);
+    } catch (_) {
+      return response.sendStatus(503);
+    }
+  });
+}
 const DEFAULT_FUNCTION_REGION = "us-central1";
 const PAYMENT_GRACE_DAYS = 3;
 const TRIAL_DAYS = 30;

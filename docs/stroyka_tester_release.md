@@ -2,8 +2,26 @@
 
 Baseline: `2778a7cf381873bd5d1f613f38eebc20756db40f`. Repository:
 `anatolymakaiov/builders-app`, `main`. Production: `builder-jobs-app`.
-Staging: `stroyka-staging`; no staging changes. This record covers the
-release candidate, not a completed deployment.
+Staging: `stroyka-staging`; no staging changes. Publication is partial.
+
+## Verified production rollout (12 December 2026)
+
+| Component | Observed result |
+| --- | --- |
+| Hosting | Production version `86f66cc63502bbc6`, release `1797104847076000`. Both domains returned HTTP 200 and JavaScript SHA-256 `f29ec8239707f53b82adbb96bfa8ba061ffd788a78cdd3053fe4df2045b8b191`, matching the local release built from `dda6d3577b0f000162d49582eef33dd690bf53ac`. The authenticated Employer Jobs page rendered on desktop (1440 x 900) and portrait (390 x 844); no browser console errors were captured. Other roles were not production-smoked. |
+| Android | `1.0.0 (21)` is active and marked **Available to internal testers** in Play Console. [Join Internal Testing](https://play.google.com/apps/internaltest/4701366047915081385) from an invited Google account, then update without uninstalling. Production showed the app did not have access to that track; neither Production nor Closed Testing was changed. |
+| iOS | Local unsigned `1.0.0 (21)` only. App Store Connect still asks for sign-in and the full build history is unverified. No signed archive, upload or group distribution. The previously observed TestFlight build was 19, not confirmation of the highest or publicly distributed build. |
+| Firestore indexes | Explicit index deployment completed. Production reported 54 `READY`, including all five chat indexes and both `participants` composite indexes. No rules were deployed. |
+| Chat membership | Projected dry-run (membership fields only): 18 scanned, 18 queryable, 0 to normalize, 0 ambiguous. No chats or files were written or deleted. No previews, messages, media URLs, or account/document IDs were returned to the operator. |
+| Functions | 45 selected functions are `ACTIVE` on `nodejs24`; the Services Sandbox exports are staging-only and no Sandbox functions are deployed to production. `syncServiceDirectoryEntitlement` was withheld: deployment requires an explicit retry-policy acknowledgment. Employer Billing, its secrets and mandates were not modified. |
+| Services | Guarded import inserted 391 records (3 roots, 25 subcategories, 363 entries). Re-run found 391 unchanged. Temporary import marker cleared; catalogue, provider onboarding, directory, proposals, tester access and Sandbox billing flags remain off. No tester grants or test entitlements were assigned. |
+
+Production revision samples: `getwebcompatibleimage-00004-haw`,
+`interpretaskstroyka-00004-nah`, `transcribeaskstroykavoice-00005-wum`,
+`transcribeemployervacancyvoice-00002-lac`,
+`createacceptedworkassignments-00003-lij`,
+`syncpublicserviceproviderprofile-00001-mox`. No AI inference or live payment
+was required to verify revision health.
 
 ## Release gate
 
@@ -15,9 +33,12 @@ admins and protects chat media in SDK access and the Web image converter.
 The local regression covers direct/team/legacy reads, participant list queries,
 ordinary-account denials and attachment/voice permissions.
 
-Older installed Mobile builds subscribe to all chats and query unread chats
-without proving participant access. Turning on strict rules against those
-clients would break list loading and badge counts. Firebase evaluates the
+The legacy Mobile client (confirmed prior Android Internal Testing Build 20,
+and the iOS candidate's predecessor, Build 19) subscribes to all chats and
+queries unread chats without proving participant access. Other installed
+versions and public iOS distribution are not verified. Turning on strict
+rules against those clients would break lists and unread badge counts;
+an authorized direct conversation may still work. Firebase evaluates the
 potential result set of each query; it does not filter results for the client.
 Map-only legacy membership can still authorize an individual read but may need
 admin normalization before it appears in a participant array query. A Storage
@@ -42,10 +63,20 @@ Before publishing strict chat rules:
 4. Verify unrelated users cannot read previews/messages/attachments with
    synthetic accounts. Do not query private production conversations.
 
+Run the membership audit with an explicitly authorized Firestore operator
+credential: `node functions/chat_membership_audit.js builder-jobs-app --dry-run`.
+It projects only fields that already establish membership. Apply requires
+the same project's explicit authorization and a reviewed positive change
+count. It preserves the original maps and uses an update-time precondition.
+Ambiguous maps are never rewritten. The observed zero-write plan did not
+require apply. No legacy download tokens were revoked. Verify authenticated
+retrieval for historical photos, audio and files on each client before any
+scoped token revocation; new SDK rules alone are not sufficient.
+
 ## Coordinated Firebase manifest
 
-All production commands must specify `--project builder-jobs-app`. No
-component in this manifest was deployed. Do not run a generic Firebase deploy.
+All production commands must specify `--project builder-jobs-app`. The status
+above takes precedence over the remaining plans. Do not run a generic deploy.
 
 | Component | Scope |
 | --- | --- |
@@ -68,7 +99,7 @@ production inference was made and their user journeys were not retested.
 
 ## Services catalogue and controlled access
 
-Production catalogue count at audit: **0**. The checked-in catalogue
+Production catalogue count before import: **0**. The checked-in catalogue
 validated as 3 root categories, 25 subcategories, 363 entries (69
 qualifications), 391 records total. Import only after the release gate is
 approved. Use the existing named project, Admin SDK credentials with only the
@@ -105,15 +136,10 @@ needed access and the guarded seed command. Do not pass credentials on the CLI.
 ## Installation and validation
 
 - **Web:** [custom domain](https://www.stroyka.uk) and
-  [Firebase URL](https://builder-jobs-app.web.app) returned HTTP 200 for the
-  existing deployment. This does not prove the candidate or private features
-  are live. Verify actual authenticated Worker/Employer/Provider/Admin startup
-  on desktop and portrait after release.
-- **Android:** Google Play showed `1.0.0 (20)` active on Internal Testing.
-  Candidate: `1.0.0 (21)`, `com.makaiov.builderjob`, production connected.
-  After approval/upload to **Internal Testing only**, use the opt-in link on
-  Play Console → Internal testing → Testers, sign in with the invited Google
-  account, then update without uninstalling. No new opt-in was issued.
+  [Firebase URL](https://builder-jobs-app.web.app) serve the same release.
+  Confirm Worker, Provider and Admin startup with approved accounts.
+- **Android:** `1.0.0 (21)`, `com.makaiov.builderjob`, production connected.
+  See the Play Console opt-in link above. Physical-device acceptance is pending.
 - **iOS:** TestFlight showed `1.0.0 (19)`; App Store Connect required a new
   login before the complete upload history could be checked. Confirm build 21
   is unused in **TestFlight → iOS → Build Uploads**. Existing signing must
@@ -128,8 +154,10 @@ needed access and the guarded seed command. Do not pass credentials on the CLI.
 
 ## Verified artifacts
 
-Code SHA used for all three local builds: `86174081764e1fbc3d9839b2b87760daef39c35b`.
-No deployment SHA exists for this candidate. Local native configuration was
+Code SHA used for the Android bundle and unsigned iOS candidate:
+`86174081764e1fbc3d9839b2b87760daef39c35b`. Web was rebuilt at
+`dda6d3577b0f000162d49582eef33dd690bf53ac`; the Dart application source is
+unchanged between these SHAs. Local native configuration was
 preserved and deliberately excluded from the commit; the inspected artifacts
 use the production Firebase project, not staging or emulator configuration.
 
@@ -143,6 +171,7 @@ use the production Firebase project, not staging or emulator configuration.
 Flutter: 475 passed, 11 emulator-only cases skipped in the VM run. Backend
 and Emulator Suite (Firestore/Storage): 123 passed.
 
-Never claim the Web and store releases are available merely because local
-builds completed. No hosted rules, Functions, indexes, Hosting, payments,
-staging Blaze or store release changed during this preparation.
+Firestore/Storage rules and legacy tokens are unchanged in production.
+Services payments are off, Employer Billing is unchanged, staging was not
+changed or upgraded to Blaze, and neither public store track was published.
+QA 02B/03 remain postponed.
