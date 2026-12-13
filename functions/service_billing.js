@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {randomUUID} = require("node:crypto");
 const {hash, plain} = require("./service_taxonomy");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
@@ -17,8 +19,8 @@ const leased = 115000;
 const valId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const valResource = (value, prefix) => typeof value === "string" && value.startsWith(prefix) &&
   /^[A-Z0-9]{3,45}$/u.test(value);
-const baseEnabled = (flags) => flags.get("providerOnboardingEnabled") === true &&
-  flags.get("catalogueEnabled") === true;
+const baseEnabled = (flags) => serviceFeature(flags, "providerOnboarding") &&
+  serviceFeature(flags, "catalogue");
 const sandboxEnabled = (flags) => baseEnabled(flags) && flags.get("sandboxBillingEnabled") === true;
 const ownerKey = (uid) => hash("stroyka-services:" + uid).slice(0, 32);
 const meta = (uid, attempt) => ({family: "stroyka_services", owner: ownerKey(uid), attempt});

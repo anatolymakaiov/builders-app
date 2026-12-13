@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {COLLECTION, ID, hash, normalize} = require("./service_taxonomy");
 const {validProvider, listing, serviceAllowed} = require("./service_directory");
 const {PRIVATE, eligibleProvider, publicProviderProjection} = require("./service_provider_profiles");
@@ -43,7 +45,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
     ["worker", "employer"].includes(person.get("role"));
   const provider = (person, account) => eligibleProvider(person.data()) &&
     account.get("providerId") === person.id && account.get("publicationState") !== "suspended";
-  const enabled = (doc) => doc.get("publicDirectoryEnabled") === true && doc.get("catalogueEnabled") === true;
+  const enabled = (doc) => serviceFeature(doc, "publicDirectory") && serviceFeature(doc, "catalogue");
   const admin = (person) => active(person.data()) && person.get("role") === "admin" &&
     person.get("profileHold") !== true && person.get("accountOnHold") !== true;
   const accountEmail = (value) => text(value, 3, 254)?.toLowerCase();

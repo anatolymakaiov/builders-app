@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {isDeepStrictEqual} = require("node:util");
 const {COLLECTION, ID, hash, normalize} = require("./service_taxonomy");
 const {PRIVATE, publicProviderProjection} = require("./service_provider_profiles");
@@ -21,8 +23,8 @@ const taxonomyLeaf = (entry) => entry?.active === true &&
   entry.type !== "category" && entry.type !== "subcategory";
 const serviceAllowed = (entry, approvals, now) => entry?.policy !== "authorisation_required" ||
   (Number.isSafeInteger(approvals?.[entry.id]) && approvals[entry.id] > now);
-const directoryEnabled = (flag) => flag.get("publicDirectoryEnabled") === true &&
-  flag.get("catalogueEnabled") === true;
+const directoryEnabled = (flag) => serviceFeature(flag, "publicDirectory") &&
+  serviceFeature(flag, "catalogue");
 
 function listing(entitlement, now) {
   const expires = millis(entitlement?.listingExpiresAt);

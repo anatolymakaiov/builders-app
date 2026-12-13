@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {hash} = require("./service_taxonomy");
 const {listing, validProvider} = require("./service_directory");
 const {eligibleProvider, publicProviderProjection, PRIVATE} = require("./service_provider_profiles");
@@ -68,7 +70,7 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
     if (!eligibleProvider(owner.data()) || account.get("providerId") !== uid ||
         account.get("publicationState") === "suspended") throw error("permission-denied", "Provider required.");
     const time = now();
-    if (flag.get("publicDirectoryEnabled") !== true || flag.get("catalogueEnabled") !== true ||
+    if (!serviceFeature(flag, "publicDirectory") || !serviceFeature(flag, "catalogue") ||
         (entitlement.get("source") === "gocardless_sandbox" && flag.get("sandboxBillingEnabled") !== true) ||
         !access(entitlement.data(), time)) return {enabled: false};
     const stats = db.doc("service_provider_statistics/" + uid);

@@ -1,6 +1,14 @@
 "use strict";
 
+const {AsyncLocalStorage} = require("node:async_hooks");
 const {isStagingProject} = require("./service_billing_environment");
+const authorizedPilot = new AsyncLocalStorage();
+
+function serviceFeature(flags, name) {
+  return flags.get(name + "Enabled") === true ||
+    (!!authorizedPilot.getStore() && flags.get("testerAccessEnabled") === true &&
+      flags.get("testerPilot." + name) === true);
+}
 
 function requiresTesterAccess(project) {
   return !(/^demo-[a-z0-9-]+$/.test(project) || isStagingProject(project));
@@ -28,7 +36,8 @@ function withServiceTesterAccess(handler, {db, project, error, availability = fa
         request.auth.token?.email_verified !== true)) {
       throw error("permission-denied", "Provider registration requires a tester grant.");
     }
-    const result = await handler(request);
+    // Only a verified UID grant can make pilot flags visible to a handler.
+    const result = await authorizedPilot.run(uid, () => handler(request));
     if (!registrationStatus || !result.enabled ||
         access.get("providerRegistration") !== true ||
         request.auth.token?.email_verified !== true) {
@@ -39,4 +48,4 @@ function withServiceTesterAccess(handler, {db, project, error, availability = fa
   };
 }
 
-module.exports = {requiresTesterAccess, withServiceTesterAccess};
+module.exports = {requiresTesterAccess, withServiceTesterAccess, serviceFeature};

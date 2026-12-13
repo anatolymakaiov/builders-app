@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
   require("./service_provider_profiles");
 const {COLLECTION, ID, httpsSource, normalize} = require("./service_taxonomy");
@@ -69,8 +71,8 @@ function createProviderWorkspace(getDb, error, serverTime) {
     return request.auth.uid;
   }
   const invalid = () => { throw error("invalid-argument", "Invalid workspace input."); };
-  const enabled = (flag) => flag.get("providerOnboardingEnabled") === true &&
-    flag.get("catalogueEnabled") === true;
+  const enabled = (flag) => serviceFeature(flag, "providerOnboarding") &&
+    serviceFeature(flag, "catalogue");
   const unavailable = () => { throw error("permission-denied", "Services onboarding is disabled."); };
   const ensureOwner = (identity, profile, owner) => {
     if (!eligibleProvider(identity) || profile?.providerId !== owner ||

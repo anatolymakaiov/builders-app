@@ -540,7 +540,9 @@ exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event
 });
 
 exports.syncServiceDirectoryEntitlement = onDocumentWritten(
-  {document: "service_provider_entitlements/{providerId}", retry: true},
+  {document: "service_provider_entitlements/{providerId}",
+    retry: isStagingProject(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
+      getApp().options.projectId || "")},
   (event) => serviceDirectory.sync(event.params.providerId),
 );
 

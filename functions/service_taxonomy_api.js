@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {COLLECTION, ID, TYPES, hash, normalize, plain, httpsSource, validateEntry,
   plainEntry, saveEntry} = require("./service_taxonomy");
 const {PRIVATE, eligibleProvider} = require("./service_provider_profiles");
@@ -36,7 +38,7 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
 
   async function requireRead(db, user, includeInactive) {
     const flags = await db.doc(FLAGS).get();
-    if ((flags.get("catalogueEnabled") !== true || includeInactive) && !await isAdmin(db, user)) {
+    if ((!serviceFeature(flags, "catalogue") || includeInactive) && !await isAdmin(db, user)) {
       throw error("permission-denied", "Catalogue access is not enabled for this account.");
     }
   }
@@ -119,8 +121,8 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
         db.collection("users").doc(user), db.collection(PRIVATE).doc(user), db.doc(FLAGS),
         db.collection(COLLECTION).doc(input.categoryId), proposal, quota);
       if (!eligibleProvider(person.data()) || profile.get("providerId") !== user ||
-          profile.get("publicationState") === "suspended" || flags.get("catalogueEnabled") !== true ||
-          flags.get("catalogueProposalsEnabled") !== true) {
+          profile.get("publicationState") === "suspended" || !serviceFeature(flags, "catalogue") ||
+          !serviceFeature(flags, "catalogueProposals")) {
         throw error("permission-denied", "An eligible Services provider is required.");
       }
       if (!category.get("active") || !["category", "subcategory"].includes(category.get("type"))) {

@@ -2,7 +2,25 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {withServiceTesterAccess} = require("../service_tester_access");
+const {withServiceTesterAccess, serviceFeature} = require("../service_tester_access");
+
+test("pilot flags cannot activate without a server-verified UID grant", async () => {
+  const values = {testerAccessEnabled: true, "testerPilot.publicDirectory": true};
+  const flags = {get: (key) => values[key]};
+  const db = () => ({doc: (path) => path, getAll: async (grant) => [
+    {get: () => grant === "service_tester_access/approved"}, flags,
+  ]});
+  const available = withServiceTesterAccess(async () => {
+    await Promise.resolve();
+    return {enabled: serviceFeature(flags, "publicDirectory")};
+  }, {db, project: () => "builder-jobs-app", availability: true});
+  assert.equal(serviceFeature(flags, "publicDirectory"), false);
+  assert.deepEqual(await Promise.all([available({auth: {uid: "approved"}}),
+    available({auth: {uid: "outside"}})]), [{enabled: true}, {enabled: false}]);
+  assert.equal(serviceFeature(flags, "publicDirectory"), false);
+  values.testerAccessEnabled = false;
+  assert.deepEqual(await available({auth: {uid: "approved"}}), {enabled: false});
+});
 
 test("hosted Services requires an authenticated UID grant; registration has a separate grant", async () => {
   const values = new Map([

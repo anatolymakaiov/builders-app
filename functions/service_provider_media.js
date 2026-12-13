@@ -1,5 +1,7 @@
 "use strict";
 
+const {serviceFeature} = require("./service_tester_access");
+
 const {randomBytes} = require("node:crypto");
 const jpeg = require("jpeg-js");
 const {PRIVATE, eligibleProvider} = require("./service_provider_profiles");
@@ -35,7 +37,7 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
     const db = getDb();
     const [user, account, flag] = await db.getAll(db.doc("users/" + uid),
       db.collection(PRIVATE).doc(uid), db.doc("feature_flags/stroyka_services"));
-    if (flag.get("providerOnboardingEnabled") !== true || flag.get("catalogueEnabled") !== true ||
+    if (!serviceFeature(flag, "providerOnboarding") || !serviceFeature(flag, "catalogue") ||
         !eligibleProvider(user.data()) || account.get("providerId") !== uid ||
         account.get("publicationState") === "suspended") {
       throw error("permission-denied", "Services account required.");
@@ -81,7 +83,7 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
         ]);
         if (!eligibleProvider(identity.data()) || profile.get("providerId") !== uid ||
             profile.get("publicationState") === "suspended" ||
-            flag.get("providerOnboardingEnabled") !== true || flag.get("catalogueEnabled") !== true) {
+            !serviceFeature(flag, "providerOnboarding") || !serviceFeature(flag, "catalogue")) {
           throw error("permission-denied", "Services account required.");
         }
         if (kind === "gallery" && existing.size >= MAX_GALLERY) {
