@@ -42,8 +42,10 @@ class ServiceProviderRegistrationIntent {
   }
 
   static Future<void> waitForAttempt() async {
-    await _attempt?.future
-        .timeout(const Duration(seconds: 30), onTimeout: () {});
+    await _attempt?.future.timeout(
+      const Duration(seconds: 30),
+      onTimeout: () {},
+    );
   }
 
   static void release() {
@@ -64,18 +66,28 @@ class ServiceProviderRegistrationIntent {
 }
 
 class SelectedProviderService {
-  SelectedProviderService(this.id, this.name, this.rootId, this.parentId,
-      {this.code});
+  SelectedProviderService(
+    this.id,
+    this.name,
+    this.rootId,
+    this.parentId, {
+    this.code,
+  });
   factory SelectedProviderService.fromJson(Map data) => SelectedProviderService(
-      data['id'] as String,
-      data['name'] as String,
-      data['rootId'] as String,
-      data['parentId'] as String,
-      code: data['code'] as String?);
+        data['id'] as String,
+        data['name'] as String,
+        data['rootId'] as String,
+        data['parentId'] as String,
+        code: data['code'] as String?,
+      );
   factory SelectedProviderService.fromEntry(ServiceTaxonomyEntry value) =>
       SelectedProviderService(
-          value.id, value.name, value.rootId, value.parentId!,
-          code: value.officialCode);
+        value.id,
+        value.name,
+        value.rootId,
+        value.parentId!,
+        code: value.officialCode,
+      );
 
   final String id;
   final String name;
@@ -104,6 +116,7 @@ class ProviderWorkspace {
   int get step => (data['step'] as int? ?? 0).clamp(0, 6);
   int get revision => data['revision'] as int? ?? 0;
   bool get completed => data['completed'] == true;
+  String? get preferredPlanId => data['preferredPlanId'] as String?;
   String get visibility => text('publicationState');
   String text(String key) => data[key] as String? ?? '';
   bool enabled(String key) => data[key] == true;
@@ -122,9 +135,11 @@ class ProviderMediaItem {
 }
 
 class ServiceProviderWorkspaceRepository {
-  ServiceProviderWorkspaceRepository(
-      {FirebaseFunctions? functions, this._auth, TaxonomyCall? call})
-      : _call = call ??
+  ServiceProviderWorkspaceRepository({
+    FirebaseFunctions? functions,
+    this._auth,
+    TaxonomyCall? call,
+  }) : _call = call ??
             ((name, data) async {
               final result = await (functions ?? FirebaseFunctions.instance)
                   .httpsCallable(name)
@@ -141,7 +156,13 @@ class ServiceProviderWorkspaceRepository {
   Future<bool> canBeginTesterRegistration() async =>
       (await _call('serviceProviderRegistrationAvailable', {}))['canBegin'] ==
       true;
-  Future<void> begin() async => _call('beginServiceProviderRegistration', {});
+  Future<void> begin({
+    required String termsVersion,
+    required String language,
+  }) async =>
+      _call('beginServiceProviderRegistration', {
+        'terms': {'version': termsVersion, 'language': language},
+      });
   Future<ProviderWorkspace> get() async =>
       ProviderWorkspace(await _call('getServiceProviderWorkspace', {}));
   Future<ProviderWorkspace> save(
@@ -150,14 +171,18 @@ class ServiceProviderWorkspaceRepository {
     List<String>? serviceIds,
     int? step,
     String? action,
+    String? preferredPlanId,
   }) async =>
-      ProviderWorkspace(await _call('saveServiceProviderWorkspace', {
-        'revision': revision,
-        'fields': fields,
-        if (serviceIds != null) 'serviceIds': serviceIds,
-        if (step != null) 'step': step,
-        if (action != null) 'action': action,
-      }));
+      ProviderWorkspace(
+        await _call('saveServiceProviderWorkspace', {
+          'revision': revision,
+          'fields': fields,
+          if (serviceIds != null) 'serviceIds': serviceIds,
+          if (step != null) 'step': step,
+          if (action != null) 'action': action,
+          if (preferredPlanId != null) 'preferredPlanId': preferredPlanId,
+        }),
+      );
   Future<void> refreshIdentity() async {
     final user = (_auth ?? FirebaseAuth.instance).currentUser;
     await user?.reload();
@@ -180,20 +205,24 @@ class ServiceProviderWorkspaceRepository {
   }
 
   Future<Uint8List> imageBytes(String id) async => base64Decode(
-      (await _call('readServiceProviderMedia', {'id': id}))['jpegBase64']
-          as String);
+        (await _call('readServiceProviderMedia', {'id': id}))['jpegBase64']
+            as String,
+      );
 
   Future<bool> pickAndUpload(String kind) async {
     final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 2000,
-        maxHeight: 2000,
-        imageQuality: 90);
+      source: ImageSource.gallery,
+      maxWidth: 2000,
+      maxHeight: 2000,
+      imageQuality: 90,
+    );
     if (file == null) return false;
     if (await file.length() > 15 * 1024 * 1024) throw const FormatException();
     final bytes = await compute(encodeProviderImage, await file.readAsBytes());
-    await _call('addServiceProviderMedia',
-        {'kind': kind, 'jpegBase64': base64Encode(bytes)});
+    await _call('addServiceProviderMedia', {
+      'kind': kind,
+      'jpegBase64': base64Encode(bytes),
+    });
     return true;
   }
 
@@ -212,11 +241,16 @@ Uint8List encodeProviderImage(Uint8List bytes) {
   final oriented = image.bakeOrientation(decoded);
   final scaled = oriented.width <= 1800 && oriented.height <= 1800
       ? oriented
-      : image.copyResize(oriented,
+      : image.copyResize(
+          oriented,
           width: oriented.width >= oriented.height ? 1800 : null,
-          height: oriented.height > oriented.width ? 1800 : null);
-  final output =
-      image.Image(width: scaled.width, height: scaled.height, numChannels: 3);
+          height: oriented.height > oriented.width ? 1800 : null,
+        );
+  final output = image.Image(
+    width: scaled.width,
+    height: scaled.height,
+    numChannels: 3,
+  );
   image.fill(output, color: image.ColorRgb8(255, 255, 255));
   image.compositeImage(output, scaled);
   final jpeg = image.encodeJpg(output, quality: 82);

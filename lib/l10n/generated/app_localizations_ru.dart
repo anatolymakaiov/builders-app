@@ -885,7 +885,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesVerify =>
-      'Подтвердите email для входа перед завершением регистрации.';
+      'Подтвердите адрес для входа перед отправкой профиля в публичный каталог.';
+
+  @override
+  String get servicesTermsTitle => 'Условия использования';
+
+  @override
+  String get servicesAcceptTerms => 'Я принимаю условия использования.';
+
+  @override
+  String get servicesSelectPlan => 'Выбрать тариф';
+
+  @override
+  String get servicesPreferredPlan => 'Выбранный тариф (не активирован)';
 
   @override
   String get servicesSendVerification => 'Отправить письмо для подтверждения';

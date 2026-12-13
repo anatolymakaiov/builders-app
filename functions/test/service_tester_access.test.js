@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {withServiceTesterAccess, serviceFeature} = require("../service_tester_access");
 
-test("universal Services bypasses legacy grants but not auth or email verification", async () => {
+test("universal Provider registration needs authentication but no grant or verified email", async () => {
   const values = new Map([
     ["feature_flags/stroyka_services", {universalAccessEnabled: true,
       catalogueEnabled: true, providerOnboardingEnabled: true}],
@@ -27,7 +27,10 @@ test("universal Services bypasses legacy grants but not auth or email verificati
   assert.deepEqual(await status({}), {enabled: true});
   assert.deepEqual(await status(call("no-profile", true)), {enabled: true});
   const begin = withServiceTesterAccess(handler, {...opts, registration: true});
-  await assert.rejects(begin(call("no-profile")), {code: "permission-denied"});
+  await assert.rejects(begin({}), {code: "unauthenticated"});
+  await assert.rejects(begin({auth: {uid: "anon", token: {firebase: {sign_in_provider: "anonymous"}}}}),
+    {code: "unauthenticated"});
+  assert.deepEqual(await begin(call("no-profile")), {enabled: true});
   assert.deepEqual(await begin(call("no-profile", true)), {enabled: true});
 });
 
@@ -70,12 +73,12 @@ test("hosted Services requires an authenticated UID grant; registration has a se
   assert.deepEqual(await availability(request("unrelated")), {enabled: false});
   assert.deepEqual(await availability(request("worker")), {enabled: true});
   assert.deepEqual(await availability(request("provider")), {enabled: true, canBegin: true});
-  assert.deepEqual(await availability(request("provider", "password", false)), {enabled: true});
+  assert.deepEqual(await availability(request("provider", "password", false)), {enabled: true, canBegin: true});
   values.set("users/provider", {role: "service_provider"});
   assert.deepEqual(await availability(request("provider")), {enabled: true, canBegin: false});
   const begin = withServiceTesterAccess(handler, {...options, registration: true});
   await assert.rejects(begin(request("worker")), {code: "permission-denied"});
-  await assert.rejects(begin(request("provider", "password", false)), {code: "permission-denied"});
+  assert.deepEqual(await begin(request("provider", "password", false)), {enabled: true});
   assert.deepEqual(await begin(request("provider")), {enabled: true});
   values.set("feature_flags/stroyka_services", {testerAccessEnabled: false});
   assert.deepEqual(await availability(request("provider")), {enabled: false});

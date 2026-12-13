@@ -880,7 +880,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesVerify =>
-      'Verify your sign-in email before finishing registration.';
+      'Verify your sign-in email before submitting your public listing.';
+
+  @override
+  String get servicesTermsTitle => 'Terms & Conditions';
+
+  @override
+  String get servicesAcceptTerms => 'I agree to the Terms & Conditions.';
+
+  @override
+  String get servicesSelectPlan => 'Select plan';
+
+  @override
+  String get servicesPreferredPlan => 'Preferred plan (not active)';
 
   @override
   String get servicesSendVerification => 'Send verification email';

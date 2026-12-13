@@ -1797,8 +1797,32 @@ abstract class AppLocalizations {
   /// No description provided for @servicesVerify.
   ///
   /// In en, this message translates to:
-  /// **'Verify your sign-in email before finishing registration.'**
+  /// **'Verify your sign-in email before submitting your public listing.'**
   String get servicesVerify;
+
+  /// No description provided for @servicesTermsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & Conditions'**
+  String get servicesTermsTitle;
+
+  /// No description provided for @servicesAcceptTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree to the Terms & Conditions.'**
+  String get servicesAcceptTerms;
+
+  /// No description provided for @servicesSelectPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Select plan'**
+  String get servicesSelectPlan;
+
+  /// No description provided for @servicesPreferredPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferred plan (not active)'**
+  String get servicesPreferredPlan;
 
   /// No description provided for @servicesSendVerification.
   ///

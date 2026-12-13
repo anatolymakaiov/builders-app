@@ -47,6 +47,7 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     ({auth: {uid, token: {email: "login@example.test", email_verified: verified}}, data});
   const owner = "provider-workspace";
   const outsider = "provider-workspace-other";
+  const terms = {terms: {version: "2026-05-20", language: "en"}};
   const flag = db.doc("feature_flags/stroyka_services");
   const leaves = Array.from({length: 32}, (_, i) => "tax_service_" + i);
   const ids = [...leaves, "qual_ipaf_3a", "qual_ipaf_3b"];
@@ -66,11 +67,18 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     await assert.rejects(workspace.begin({auth: {uid: owner, token: {}}, data: {}}),
       {code: "failed-precondition"});
     await db.doc("pending_registrations/" + owner).set({role: "worker", registrationFormComplete: false});
-    assert.deepEqual(await workspace.begin(request(owner)), {created: true});
+    await assert.rejects(workspace.begin(request(owner, {}, false)),
+      {code: "failed-precondition", details: {missing: ["termsAndConditions"]}});
+    assert.equal((await db.doc("users/" + owner).get()).exists, false);
+    assert.deepEqual(await workspace.begin(request(owner, terms, false)), {created: true});
     assert.deepEqual(await workspace.begin(request(owner)), {created: false});
     assert.equal((await db.doc("pending_registrations/" + owner).get()).exists, false);
     assert.equal((await db.doc("users/" + owner).get()).get("role"), "service_provider");
-    await workspace.begin(request(outsider));
+    const consent = (await db.doc("service_provider_accounts/" + owner).get()).get("termsAcceptance");
+    assert.equal(consent.version, terms.terms.version);
+    assert.equal(consent.language, "en");
+    assert.ok(consent.acceptedAt instanceof Timestamp);
+    await workspace.begin(request(outsider, terms, false));
     await assertFails(env.authenticatedContext(owner).firestore()
       .doc("users/" + owner).update({role: "worker"}));
     await assertFails(env.authenticatedContext("old-workspace-employer").firestore()
@@ -112,16 +120,22 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.deepEqual(edited.preview.contacts, {telephone: "0161 123 4567"});
     assert.equal(edited.preview.address, undefined);
     assert.equal(edited.preview.professionalInfo, undefined);
-    await assert.rejects(workspace.save(request(owner, {revision: 2, action: "complete"}, false)),
-      {code: "failed-precondition", details: {missing: ["verifiedEmail"]}});
-    const complete = await workspace.save(request(owner, {revision: 2, action: "complete"}));
+    await assert.rejects(workspace.save(request(owner, {revision: 2, preferredPlanId: "fake_plan"}, false)),
+      {code: "invalid-argument"});
+    const complete = await workspace.save(request(owner,
+      {revision: 2, action: "complete", preferredPlanId: "service_featured"}, false));
     assert.equal(complete.completed, true);
     assert.equal(complete.publicationState, "draft");
+    assert.equal(complete.preferredPlanId, "service_featured");
+    assert.equal((await db.doc("service_provider_entitlements/" + owner).get()).exists, false);
+    assert.equal((await db.doc("service_provider_billing/" + owner).get()).exists, false);
+    await assert.rejects(workspace.save(request(owner, {revision: 3, action: "request_review"}, false)),
+      {code: "failed-precondition", details: {missing: ["verifiedEmail"]}});
     const review = await workspace.save(request(owner, {revision: 3, action: "request_review"}));
     assert.equal(review.publicationState, "pending");
     assert.equal((await workspace.save(request(owner, {revision: 4, action: "hide"}))).publicationState, "draft");
 
-    const logo = await media.add(request(owner, {kind: "logo", jpegBase64}));
+    const logo = await media.add(request(owner, {kind: "logo", jpegBase64}, false));
     assert.equal((await media.list(request(owner))).items[0].id, logo.id);
     assert.equal((await media.list(request(outsider))).items.length, 0);
     await assert.rejects(media.read(request(outsider, {id: logo.id})), {code: "not-found"});
@@ -133,6 +147,13 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.equal([...objects.values()][0].options.metadata.firebaseStorageDownloadTokens, undefined);
     await media.remove(request(owner, {id: replacement.id}));
     assert.equal(objects.size, 0);
+    const company = await workspace.save(request(outsider, {revision: 0, action: "complete",
+      fields: {providerType: "limited_company", displayName: "Test company", bio: "Synthetic", online: true},
+      serviceIds: [leaves[0]]}, false));
+    assert.equal(company.completed, true);
+    assert.equal(company.publicationState, "draft");
+    await assert.rejects(workspace.save(request(outsider, {revision: 1, action: "request_review"})),
+      {code: "failed-precondition", details: {missing: ["contact"]}});
   } finally {
     await env.cleanup();
     await deleteApp(app);

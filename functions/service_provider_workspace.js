@@ -5,7 +5,10 @@ const {serviceFeature} = require("./service_tester_access");
 const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
   require("./service_provider_profiles");
 const {COLLECTION, ID, httpsSource, normalize} = require("./service_taxonomy");
+const {PLAN_IDS} = require("./service_billing_plans");
 const FLAG = "feature_flags/stroyka_services";
+const TERMS_VERSION = "2026-05-20";
+const TERMS_LANGUAGES = ["en", "ru", "uk", "pl"];
 const LIMITS = {displayName: 100, bio: 1200, townCity: 80, address: 220, postcode: 12,
   telephone: 35, businessEmail: 160, website: 250, spokenLanguages: 160,
   professionalInfo: 600, companyNumber: 12};
@@ -17,7 +20,7 @@ const telephone = (value) => typeof value === "string" && /^[+() .\d-]{6,35}$/u.
   (value.match(/\d/g) || []).length >= 7;
 const postcode = (value) => /^(?:GIR\s?0AA|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})$/i.test(value);
 
-function completion(profile) {
+function completion(profile, {forListing = true} = {}) {
   const missing = [];
   if (!TYPES.has(profile.providerType)) missing.push("providerType");
   if (!profile.serviceIds?.length) missing.push("serviceIds");
@@ -26,7 +29,7 @@ function completion(profile) {
   if (!profile.online && !profile.inPerson) missing.push("delivery");
   if (profile.inPerson && !profile.townCity) missing.push("townCity");
   if (profile.townCity && !/^[\p{L}\p{M} .’'-]+$/u.test(profile.townCity)) missing.push("townCity");
-  if ((!profile.publishEmail || !email(profile.businessEmail)) &&
+  if (forListing && (!profile.publishEmail || !email(profile.businessEmail)) &&
       (!profile.publishTelephone || !telephone(profile.telephone)) &&
       (!profile.publishWebsite || !httpsSource(profile.website))) missing.push("contact");
   if ((profile.businessEmail && !email(profile.businessEmail)) ||
@@ -59,6 +62,7 @@ function sanitizeFields(input, invalid) {
 function snapshot(data, identity, owner) {
   return {...Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key))),
     step: data.step ?? 0, revision: data.revision ?? 0, completed: data.onboardingComplete === true,
+    ...(PLAN_IDS.includes(data.preferredPlanId) ? {preferredPlanId: data.preferredPlanId} : {}),
     publicationState: data.listingSuspended === true ? "suspended" : data.publicationState,
     selections: data.selections || [],
     preview: publicProviderProjection(owner, identity,
@@ -99,10 +103,16 @@ function createProviderWorkspace(getDb, error, serverTime) {
       if (user.exists || existing.exists || draft.get("registrationFormComplete") === true) {
         throw error("already-exists", "Use a separate account for Services.");
       }
+      const consent = request.data?.terms;
+      if (consent?.version !== TERMS_VERSION || !TERMS_LANGUAGES.includes(consent.language)) {
+        throw error("failed-precondition", "Accept the current Terms and Conditions.",
+          {missing: ["termsAndConditions"]});
+      }
       tx.create(identity, {uid: owner, role: ROLE, active: true, createdAt: serverTime()});
       tx.create(account, {providerId: owner, providerType: "individual_specialist",
         publicationState: "draft", displayName: "", searchName: "", bio: "", serviceIds: [],
-        selections: [], step: 0, revision: 0, updatedAt: serverTime()});
+        selections: [], step: 0, revision: 0, updatedAt: serverTime(),
+        termsAcceptance: {version: TERMS_VERSION, language: consent.language, acceptedAt: serverTime()}});
       if (draft.exists) tx.delete(pending);
       return {created: true};
     });
@@ -120,10 +130,12 @@ function createProviderWorkspace(getDb, error, serverTime) {
     const owner = uid(request);
     const input = request.data;
     if (!input || typeof input !== "object" || Array.isArray(input) ||
-        Object.keys(input).some((key) => !["fields", "serviceIds", "step", "revision", "action"].includes(key)) ||
+        Object.keys(input).some((key) =>
+          !["fields", "serviceIds", "step", "revision", "action", "preferredPlanId"].includes(key)) ||
         !Number.isSafeInteger(input.revision) || input.revision < 0 ||
         (input.step != null && (!Number.isInteger(input.step) || input.step < 0 || input.step > 6)) ||
-        (input.action != null && !["complete", "request_review", "hide"].includes(input.action))) invalid();
+        (input.action != null && !["complete", "request_review", "hide"].includes(input.action)) ||
+        ("preferredPlanId" in input && !PLAN_IDS.includes(input.preferredPlanId))) invalid();
     const patch = sanitizeFields(input.fields ?? {}, invalid);
     const requested = input.serviceIds;
     // A Firestore document/transaction size guard, independent of plan or category.
@@ -141,6 +153,7 @@ function createProviderWorkspace(getDb, error, serverTime) {
         throw error("aborted", "This profile changed. Reload it before saving.");
       }
       const next = {...before, ...patch, revision: input.revision + 1,
+        ...("preferredPlanId" in input ? {preferredPlanId: input.preferredPlanId} : {}),
         ...(input.step != null ? {step: input.step} : {})};
       next.searchName = normalize(next.displayName || "");
       if (requested != null) {
@@ -163,10 +176,11 @@ function createProviderWorkspace(getDb, error, serverTime) {
         next.selections = ids.map((id) => saved.get(id));
       }
       if (input.action === "complete" || input.action === "request_review") {
-        if (request.auth.token?.email_verified !== true) {
-          throw error("failed-precondition", "Verify your sign-in email.", {missing: ["verifiedEmail"]});
+        if (input.action === "request_review" && request.auth.token?.email_verified !== true) {
+          throw error("failed-precondition", "Verify your sign-in email before submitting the listing.",
+            {missing: ["verifiedEmail"]});
         }
-        const missing = completion(next);
+        const missing = completion(next, {forListing: input.action === "request_review"});
         if (missing.length) throw error("failed-precondition", "Complete the profile first.", {missing});
         if (input.action === "request_review" && next.onboardingComplete !== true) {
           throw error("failed-precondition", "Complete onboarding first.");

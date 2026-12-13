@@ -14,6 +14,7 @@ import '../services/service_directory_repository.dart';
 import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_theme.dart';
+import 'profile_circle_icon.dart';
 import 'service_review_views.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
@@ -70,16 +71,10 @@ class _EntryState extends State<ServiceDirectoryEntry> {
       );
       const icon = Icon(Icons.home_repair_service_outlined);
       if (widget.mobileCatalogue && widget.iconOnly) {
-        final colors = Theme.of(context).colorScheme;
         return IconButton(
           tooltip: name,
           onPressed: open,
-          icon: CircleAvatar(
-            radius: 12,
-            backgroundColor: colors.secondaryContainer,
-            foregroundColor: colors.onSecondaryContainer,
-            child: const Icon(Icons.handshake_outlined, size: 16),
-          ),
+          icon: const ProfileCircleIcon(Icons.handshake_outlined),
         );
       }
       return widget.iconOnly

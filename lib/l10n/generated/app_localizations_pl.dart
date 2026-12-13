@@ -885,7 +885,19 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesVerify =>
-      'Przed zakończeniem rejestracji potwierdź adres do logowania.';
+      'Potwierdź adres logowania przed zgłoszeniem profilu do publicznego katalogu.';
+
+  @override
+  String get servicesTermsTitle => 'Regulamin';
+
+  @override
+  String get servicesAcceptTerms => 'Akceptuję regulamin.';
+
+  @override
+  String get servicesSelectPlan => 'Wybierz plan';
+
+  @override
+  String get servicesPreferredPlan => 'Wybrany plan (nieaktywny)';
 
   @override
   String get servicesSendVerification => 'Wyślij wiadomość weryfikacyjną';

@@ -35,9 +35,6 @@ function withServiceTesterAccess(handler, {db, project, error, availability = fa
       flagsRef,
     );
     if (flags.get("universalAccessEnabled") === true) {
-      if (registration && request.auth.token?.email_verified !== true) {
-        throw error("permission-denied", "Verify your email before registering.");
-      }
       if (!registration && !registrationStatus) {
         const person = await firestore.doc("users/" + uid).get();
         if (!["worker", "employer", "admin", "service_provider"].includes(person.get("role"))) {
@@ -52,15 +49,12 @@ function withServiceTesterAccess(handler, {db, project, error, availability = fa
       if (availability) return {enabled: false};
       throw error("permission-denied", "Services is limited to approved testers.");
     }
-    if (registration && (access.get("providerRegistration") !== true ||
-        request.auth.token?.email_verified !== true)) {
+    if (registration && access.get("providerRegistration") !== true) {
       throw error("permission-denied", "Provider registration requires a tester grant.");
     }
     // Only a verified UID grant can make pilot flags visible to a handler.
     const result = await authorizedPilot.run(uid, () => handler(request));
-    if (!registrationStatus || !result.enabled ||
-        access.get("providerRegistration") !== true ||
-        request.auth.token?.email_verified !== true) {
+    if (!registrationStatus || !result.enabled || access.get("providerRegistration") !== true) {
       return result;
     }
     const person = await firestore.doc("users/" + uid).get();

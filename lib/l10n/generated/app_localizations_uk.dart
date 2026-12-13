@@ -885,7 +885,19 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesVerify =>
-      'Підтвердьте адресу для входу перед завершенням реєстрації.';
+      'Підтвердьте адресу для входу перед поданням профілю до публічного каталогу.';
+
+  @override
+  String get servicesTermsTitle => 'Умови використання';
+
+  @override
+  String get servicesAcceptTerms => 'Я приймаю умови використання.';
+
+  @override
+  String get servicesSelectPlan => 'Вибрати тариф';
+
+  @override
+  String get servicesPreferredPlan => 'Вибраний тариф (не активований)';
 
   @override
   String get servicesSendVerification => 'Надіслати лист для підтвердження';

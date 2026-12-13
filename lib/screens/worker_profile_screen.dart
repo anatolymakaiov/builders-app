@@ -24,6 +24,7 @@ import '../services/support_request_service.dart';
 import 'chat_screen.dart';
 import '../widgets/mobile_offer_flow.dart';
 import '../widgets/mobile_language_menu.dart';
+import '../widgets/profile_circle_icon.dart';
 import '../widgets/service_directory_page.dart';
 import 'application_details_screen.dart';
 import '../widgets/phone_link.dart';
@@ -1779,7 +1780,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                                 ));
                                               }
                                             },
-                                      icon: const Icon(Icons.edit_outlined),
+                                      icon: ProfileCircleIcon(
+                                        Icons.edit_outlined,
+                                        enabled: !profileHeld,
+                                      ),
                                     ),
                                   )
                                 : null,

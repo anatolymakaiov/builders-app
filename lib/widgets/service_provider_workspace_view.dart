@@ -11,6 +11,7 @@ import '../services/service_provider_workspace.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_profile_widgets.dart';
 import 'mobile_language_menu.dart';
+import 'legal_documents.dart';
 import 'service_provider_picker.dart';
 import 'service_review_views.dart';
 import 'service_billing_panel.dart';
@@ -54,7 +55,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     'inPerson',
     'publishTelephone',
     'publishEmail',
-    'publishWebsite'
+    'publishWebsite',
   ];
   static const _sectionFields = <int, List<String>>{
     0: ['providerType'],
@@ -65,7 +66,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       'professionalInfo',
       'companyNumber',
       'online',
-      'inPerson'
+      'inPerson',
     ],
     3: ['townCity', 'address', 'postcode'],
     4: [
@@ -74,7 +75,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       'website',
       'publishTelephone',
       'publishEmail',
-      'publishWebsite'
+      'publishWebsite',
     ],
   };
   late final _repo = widget.repository ?? ServiceProviderWorkspaceRepository();
@@ -95,7 +96,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _mediaError = false,
       _loadError = false;
   bool _verify = false, _conflict = false;
-  bool _verifyBeforeCreation = false;
+  bool _termsAccepted = false;
+  late bool _needsCreation = widget.resumeCreation;
   List<String> _missing = [];
 
   @override
@@ -114,29 +116,26 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
   }
 
   Future<void> _load() async {
+    if (_needsCreation && !_termsAccepted) return;
     setState(() {
       _busy = true;
       _loadError = false;
     });
     try {
-      if (widget.resumeCreation) {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null) {
-          await user.reload();
-          final refreshed = FirebaseAuth.instance.currentUser;
-          if (refreshed?.uid != widget.uid || refreshed?.emailVerified != true) {
-            if (mounted) setState(() => _verifyBeforeCreation = true);
-            return;
-          }
-          await refreshed?.getIdToken(true);
+      if (_needsCreation) {
+        if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+          throw StateError('Provider registration session changed');
         }
-        await _repo.begin();
+        await _repo.begin(
+          termsVersion: LegalDocuments.termsAndConditions.version,
+          language: Localizations.localeOf(context).languageCode,
+        );
+        _needsCreation = false;
         await ServiceProviderRegistrationIntent.clear();
       }
       final loaded = await _repo.get();
       if (!mounted) return;
       setState(() {
-        _verifyBeforeCreation = false;
         _workspace = loaded;
         _basket = ProviderServiceBasket(loaded.selections);
         _type = loaded.text('providerType');
@@ -168,11 +167,13 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
               : _options[name] ?? _text[name]!.text,
       };
 
-  Future<bool> _save(
-      {Map<String, dynamic> fields = const {},
-      int? step,
-      List<String>? ids,
-      String? action}) async {
+  Future<bool> _save({
+    Map<String, dynamic> fields = const {},
+    int? step,
+    List<String>? ids,
+    String? action,
+    String? preferredPlanId,
+  }) async {
     if (_busy || _conflict || _workspace == null) return false;
     final s = mobileStrings(context);
     setState(() {
@@ -181,11 +182,17 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _missing = [];
     });
     try {
-      if (action == 'complete' || action == 'request_review') {
+      if (action == 'request_review') {
         await _repo.refreshIdentity();
       }
-      final updated = await _repo.save(_workspace!.revision,
-          fields: fields, step: step, serviceIds: ids, action: action);
+      final updated = await _repo.save(
+        _workspace!.revision,
+        fields: fields,
+        step: step,
+        serviceIds: ids,
+        action: action,
+        preferredPlanId: preferredPlanId,
+      );
       if (!mounted) return false;
       setState(() => _workspace = updated);
       return true;
@@ -200,13 +207,15 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         _verify = missing.contains('verifiedEmail');
         _conflict = error.code == 'aborted';
       });
-      _note(_verify
-          ? s.servicesVerify
-          : _conflict
-              ? s.servicesDraftConflict
-              : missing.isNotEmpty
-                  ? s.servicesRequired
-                  : s.servicesCouldNotSave);
+      _note(
+        _verify
+            ? s.servicesVerify
+            : _conflict
+                ? s.servicesDraftConflict
+                : missing.isNotEmpty
+                    ? s.servicesRequired
+                    : s.servicesCouldNotSave,
+      );
       return false;
     } catch (_) {
       if (mounted) _note(s.servicesCouldNotSave);
@@ -349,7 +358,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           decoration: InputDecoration(labelText: s.servicesProviderType),
           items: [
             for (final type in _types(s).entries)
-              DropdownMenuItem(value: type.key, child: Text(type.value))
+              DropdownMenuItem(value: type.key, child: Text(type.value)),
           ],
           onChanged: _busy
               ? null
@@ -373,9 +382,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
               _text['companyNumber']!.text.isNotEmpty) ...[
             _field('companyNumber', s.servicesCompanyNumber),
             _actions([
-              _action(s.servicesCompanyLookup,
-                  _busy ? null : () => _openCompanyRegister(s),
-                  icon: Icons.open_in_new)
+              _action(
+                s.servicesCompanyLookup,
+                _busy ? null : () => _openCompanyRegister(s),
+                icon: Icons.open_in_new,
+              ),
             ]),
           ],
         ]),
@@ -416,8 +427,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           if (contacts[name] case final String value) SelectableText(value),
       if (ids.isNotEmpty) ...[
         Text(s.servicesSelect),
-        for (final item
-            in _basket.values.where((item) => ids.contains(item.id)))
+        for (final item in _basket.values.where(
+          (item) => ids.contains(item.id),
+        ))
           Text(item.code == null ? item.name : '${item.name} · ${item.code}'),
       ],
     ]);
@@ -437,17 +449,16 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       icon == null
           ? OutlinedButton(
               onPressed: action,
-              child: Text(label, textAlign: TextAlign.center))
+              child: Text(label, textAlign: TextAlign.center),
+            )
           : OutlinedButton.icon(
               onPressed: action,
               icon: Icon(icon),
-              label: Text(label, textAlign: TextAlign.center));
+              label: Text(label, textAlign: TextAlign.center),
+            );
 
-  Widget _actions(List<Widget> actions) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: actions,
-      );
+  Widget _actions(List<Widget> actions) =>
+      Wrap(spacing: 8, runSpacing: 8, children: actions);
 
   String _sectionTitle(int step, AppLocalizations s) => [
         s.servicesProviderType,
@@ -465,8 +476,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       if (_verify) ...[
         Text(s.servicesVerify),
         _actions([
-          _action(s.servicesSendVerification, _busy ? null : _sendVerification,
-              icon: Icons.mail_outline)
+          _action(
+            s.servicesSendVerification,
+            _busy ? null : _sendVerification,
+            icon: Icons.mail_outline,
+          ),
         ]),
       ],
       if (_missing.isNotEmpty && !_verify)
@@ -485,30 +499,35 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         _notices(s),
         _actions([
           if (step > 0)
-            _action(s.back, _busy ? null : () => _move(step, step - 1),
-                icon: Icons.arrow_back),
+            _action(
+              s.back,
+              _busy ? null : () => _move(step, step - 1),
+              icon: Icons.arrow_back,
+            ),
           if (_sectionFields.containsKey(step))
             _action(
-                s.save,
-                _busy
-                    ? null
-                    : () async {
-                        if (await _save(fields: _fieldsFor(step)) && mounted) {
-                          _note(s.servicesDraftSaved);
-                        }
-                      }),
-          _action(
-              step == 6 ? s.completeRegistration : s.continueAction,
-              _busy || _conflict
+              s.save,
+              _busy
                   ? null
                   : () async {
-                      if (step == 6) {
-                        if (await _save(action: 'complete') && mounted) _top();
-                      } else {
-                        await _move(step, step + 1);
+                      if (await _save(fields: _fieldsFor(step)) && mounted) {
+                        _note(s.servicesDraftSaved);
                       }
                     },
-              icon: Icons.arrow_forward),
+            ),
+          _action(
+            step == 6 ? s.completeRegistration : s.continueAction,
+            _busy || _conflict
+                ? null
+                : () async {
+                    if (step == 6) {
+                      if (await _save(action: 'complete') && mounted) _top();
+                    } else {
+                      await _move(step, step + 1);
+                    }
+                  },
+            icon: Icons.arrow_forward,
+          ),
         ]),
       ]);
 
@@ -539,22 +558,26 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     }
     if (!mounted) return;
     await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: Text(public ? s.servicesViewPublic : s.servicesReview),
-              content: SizedBox(
-                  width: 460,
-                  child: SingleChildScrollView(
-                      child: _column([
-                    if (!public) Text(s.servicesHidden),
-                    _preview(s, data),
-                  ]))),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(s.close))
-              ],
-            ));
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(public ? s.servicesViewPublic : s.servicesReview),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: _column([
+              if (!public) Text(s.servicesHidden),
+              _preview(s, data),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.close),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _profile(AppLocalizations s, ProviderWorkspace workspace) {
@@ -566,36 +589,38 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         _notices(s),
         _actions([
           _action(
-              s.back,
-              _busy
-                  ? null
-                  : () {
-                      for (final key
-                          in _sectionFields[edit] ?? const <String>[]) {
-                        if (_text.containsKey(key)) {
-                          _text[key]!.text = workspace.text(key);
-                        }
-                        if (_options.containsKey(key)) {
-                          _options[key] = workspace.enabled(key);
-                        }
-                        if (key == 'providerType') _type = workspace.text(key);
+            s.back,
+            _busy
+                ? null
+                : () {
+                    for (final key
+                        in _sectionFields[edit] ?? const <String>[]) {
+                      if (_text.containsKey(key)) {
+                        _text[key]!.text = workspace.text(key);
                       }
-                      setState(() => _edit = null);
-                      _top();
-                    }),
+                      if (_options.containsKey(key)) {
+                        _options[key] = workspace.enabled(key);
+                      }
+                      if (key == 'providerType') _type = workspace.text(key);
+                    }
+                    setState(() => _edit = null);
+                    _top();
+                  },
+          ),
           if (edit != 1)
             _action(
-                s.save,
-                _busy || _conflict
-                    ? null
-                    : () async {
-                        if (await _save(fields: _fieldsFor(edit)) && mounted) {
-                          setState(() => _edit = null);
-                          _note(s.profileSaved);
-                          _top();
-                        }
-                      },
-                icon: Icons.save_outlined),
+              s.save,
+              _busy || _conflict
+                  ? null
+                  : () async {
+                      if (await _save(fields: _fieldsFor(edit)) && mounted) {
+                        setState(() => _edit = null);
+                        _note(s.profileSaved);
+                        _top();
+                      }
+                    },
+              icon: Icons.save_outlined,
+            ),
         ]),
       ]);
     }
@@ -621,16 +646,17 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           2: s.editProfile,
           1: s.servicesManageServices,
           3: s.servicesEditLocation,
-          4: s.servicesEditContacts
+          4: s.servicesEditContacts,
         }.entries)
           _action(
-              section.value,
-              _busy
-                  ? null
-                  : () {
-                      setState(() => _edit = section.key);
-                      _top();
-                    }),
+            section.value,
+            _busy
+                ? null
+                : () {
+                    setState(() => _edit = section.key);
+                    _top();
+                  },
+          ),
       ]),
       const Divider(),
       _heading(s.servicesVisibility),
@@ -642,11 +668,16 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       }),
       _notices(s),
       _actions([
-        _action(s.servicesViewPublic, () => _viewPublic(s),
-            icon: Icons.visibility_outlined),
+        _action(
+          s.servicesViewPublic,
+          () => _viewPublic(s),
+          icon: Icons.visibility_outlined,
+        ),
         if (workspace.visibility == 'draft')
-          _action(s.servicesRequestReview,
-              _busy ? null : () => _save(action: 'request_review')),
+          _action(
+            s.servicesRequestReview,
+            _busy ? null : () => _save(action: 'request_review'),
+          ),
         if (['published', 'pending'].contains(workspace.visibility))
           _action(s.servicesHide, _busy ? null : () => _save(action: 'hide')),
       ]),
@@ -656,37 +687,50 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _actions([
         _action(s.servicesLogo, _mediaBusy ? null : () => _changeImage('logo')),
         _action(
-            s.servicesCover, _mediaBusy ? null : () => _changeImage('cover')),
-        _action(s.servicesAddPhoto,
-            _mediaBusy ? null : () => _changeImage('gallery'),
-            icon: Icons.add_photo_alternate_outlined),
+          s.servicesCover,
+          _mediaBusy ? null : () => _changeImage('cover'),
+        ),
+        _action(
+          s.servicesAddPhoto,
+          _mediaBusy ? null : () => _changeImage('gallery'),
+          icon: Icons.add_photo_alternate_outlined,
+        ),
         if (_mediaError) _action(s.retry, _mediaBusy ? null : _loadMedia),
       ]),
       if (_mediaBusy) const LinearProgressIndicator(),
-      Wrap(spacing: 12, runSpacing: 12, children: [
-        for (final item in _media.take(_visiblePhotos))
-          SizedBox(
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final item in _media.take(_visiblePhotos))
+            SizedBox(
               width: 120,
-              child: Column(children: [
-                AspectRatio(
+              child: Column(
+                children: [
+                  AspectRatio(
                     aspectRatio: 1,
                     child: FutureBuilder<Uint8List?>(
                       future: _bytes(item.id),
                       builder: (_, snap) => snap.data == null
                           ? const Icon(Icons.image_outlined)
                           : Image.memory(snap.data!, fit: BoxFit.cover),
-                    )),
-                IconButton(
+                    ),
+                  ),
+                  IconButton(
                     tooltip: s.removePhoto,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: _mediaBusy
                         ? null
-                        : () => _changeImage(item.kind, remove: item.id)),
-              ])),
-      ]),
+                        : () => _changeImage(item.kind, remove: item.id),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
       if (_media.length > _visiblePhotos)
         _actions([
-          _action(s.servicesMore, () => setState(() => _visiblePhotos += 8))
+          _action(s.servicesMore, () => setState(() => _visiblePhotos += 8)),
         ]),
     ]);
   }
@@ -714,88 +758,119 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _top();
     }
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 760;
-      final content = _loadError
-          ? _column([
-              Text(s.servicesCouldNotSave),
-              _actions([_action(s.retry, _busy ? null : _load)])
-            ])
-          : _verifyBeforeCreation
-              ? _column([
-                  Text(s.servicesVerify),
-                  _actions([
-                    _action(s.servicesSendVerification, _busy ? null : _sendVerification),
-                    _action(s.retry, _busy ? null : _load),
-                  ]),
-                ])
-          : workspace == null
-              ? const Center(child: CircularProgressIndicator())
-              : !complete
-                  ? _onboarding(s, workspace.step)
-                  : switch (_tab) {
-                      1 => const ServiceProviderReviewsPanel(),
-                      2 => const ServiceBillingPanel(),
-                      3 => _profile(s, workspace),
-                      _ => _column([
-                          _heading(workspace.text('displayName')),
-                          _actions([
-                            _action(s.editProfile, _openProfile,
-                                icon: Icons.edit_outlined)
-                          ]),
-                          const ServiceProviderStatsPanel(),
-                        ]),
-                    };
-      return Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
-          actions: [
-            if (!complete) const MobileLanguageMenu(),
-            if (complete)
-              ServiceReviewInboxButton(uid: widget.uid, catalogue: _catalogue),
-            IconButton(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 760;
+        final content = _loadError
+            ? _column([
+                Text(s.servicesCouldNotSave),
+                _actions([_action(s.retry, _busy ? null : _load)]),
+              ])
+            : _needsCreation
+                ? _column([
+                    ServiceProviderTermsConsent(
+                      accepted: _termsAccepted,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                              setState(() => _termsAccepted = value == true),
+                    ),
+                    _actions([
+                      _action(
+                        s.createAccount,
+                        _busy || !_termsAccepted ? null : _load,
+                      ),
+                    ]),
+                  ])
+                : workspace == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : !complete
+                        ? _onboarding(s, workspace.step)
+                        : switch (_tab) {
+                            1 => const ServiceProviderReviewsPanel(),
+                            2 => ServiceBillingPanel(
+                                preferredPlanId: workspace.preferredPlanId,
+                                onPlanPreferred: (id) =>
+                                    _save(preferredPlanId: id),
+                              ),
+                            3 => _profile(s, workspace),
+                            _ => _column([
+                                _heading(workspace.text('displayName')),
+                                _actions([
+                                  _action(
+                                    s.editProfile,
+                                    _openProfile,
+                                    icon: Icons.edit_outlined,
+                                  ),
+                                ]),
+                                const ServiceProviderStatsPanel(),
+                              ]),
+                          };
+        return Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
+            actions: [
+              if (!complete) const MobileLanguageMenu(),
+              if (complete)
+                ServiceReviewInboxButton(
+                  uid: widget.uid,
+                  catalogue: _catalogue,
+                ),
+              IconButton(
                 onPressed: _busy || _mediaBusy ? null : widget.onSignOut,
                 tooltip: s.servicesSignOut,
-                icon: const Icon(Icons.logout)),
-          ],
-        ),
-        bottomNavigationBar: !complete || wide
-            ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: select,
-                destinations: [
-                  for (var i = 0; i < labels.length; i++)
-                    NavigationDestination(
-                        icon: Icon(destinations[i]), label: labels[i])
-                ],
+                icon: const Icon(Icons.logout),
               ),
-        body: SafeArea(
-            child: Row(children: [
-          if (complete && wide)
-            NavigationRail(
-              selectedIndex: _tab,
-              onDestinationSelected: select,
-              labelType: NavigationRailLabelType.all,
-              destinations: [
-                for (var i = 0; i < labels.length; i++)
-                  NavigationRailDestination(
-                      icon: Icon(destinations[i]), label: Text(labels[i]))
+            ],
+          ),
+          bottomNavigationBar: !complete || wide
+              ? null
+              : NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: select,
+                  destinations: [
+                    for (var i = 0; i < labels.length; i++)
+                      NavigationDestination(
+                        icon: Icon(destinations[i]),
+                        label: labels[i],
+                      ),
+                  ],
+                ),
+          body: SafeArea(
+            child: Row(
+              children: [
+                if (complete && wide)
+                  NavigationRail(
+                    selectedIndex: _tab,
+                    onDestinationSelected: select,
+                    labelType: NavigationRailLabelType.all,
+                    destinations: [
+                      for (var i = 0; i < labels.length; i++)
+                        NavigationRailDestination(
+                          icon: Icon(destinations[i]),
+                          label: Text(labels[i]),
+                        ),
+                    ],
+                  ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 780),
+                      child: ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(16),
+                        children: [content],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
-          Expanded(
-              child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
-                child: ListView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    children: [content])),
-          )),
-        ])),
-      );
-    });
+          ),
+        );
+      },
+    );
   }
 }

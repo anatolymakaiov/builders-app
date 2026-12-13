@@ -1,4 +1,5 @@
 import '../l10n/mobile_strings.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -192,16 +193,11 @@ class LegalDocuments {
       ];
     }
 
-    return [
-      ...commonRequired,
-      workerTerms,
-    ];
+    return [...commonRequired, workerTerms];
   }
 
   static Map<String, bool> acceptedMapForRole(String role) {
-    return {
-      for (final doc in requiredForRole(role)) doc.key: true,
-    };
+    return {for (final doc in requiredForRole(role)) doc.key: true};
   }
 
   static List<String> acceptedIdsForRole(String role) {
@@ -213,8 +209,9 @@ class LegalDocuments {
     String role,
   ) {
     if (data == null) return false;
-    final acceptedDocuments =
-        Map<String, dynamic>.from(data["acceptedDocuments"] ?? {});
+    final acceptedDocuments = Map<String, dynamic>.from(
+      data["acceptedDocuments"] ?? {},
+    );
     final acceptedIds = List<String>.from(data["acceptedDocumentIds"] ?? []);
     final acceptedVersion = data["acceptedPolicyVersion"] ??
         data["legalVersion"] ??
@@ -279,18 +276,13 @@ class LegalDocuments {
 class LegalAcceptanceResult {
   final String language;
 
-  const LegalAcceptanceResult({
-    required this.language,
-  });
+  const LegalAcceptanceResult({required this.language});
 }
 
 class LegalDocumentScreen extends StatelessWidget {
   final LegalDocument document;
 
-  const LegalDocumentScreen({
-    super.key,
-    required this.document,
-  });
+  const LegalDocumentScreen({super.key, required this.document});
 
   Map<String, String> parseMetadata(String content) {
     final metadata = <String, String>{};
@@ -319,7 +311,8 @@ class LegalDocumentScreen extends StatelessWidget {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Center(
-                  child: Text(mobileStrings(context).couldNotLoadDocument));
+                child: Text(mobileStrings(context).couldNotLoadDocument),
+              );
             }
 
             if (!snapshot.hasData) {
@@ -384,6 +377,42 @@ class LegalDocumentScreen extends StatelessWidget {
   }
 }
 
+class ServiceProviderTermsConsent extends StatelessWidget {
+  const ServiceProviderTermsConsent({
+    super.key,
+    required this.accepted,
+    required this.onChanged,
+  });
+
+  final bool accepted;
+  final ValueChanged<bool?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentScreen(
+                  document: LegalDocuments.termsAndConditions,
+                ),
+              ),
+            ),
+            child: Text(mobileStrings(context).servicesTermsTitle),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(mobileStrings(context).servicesAcceptTerms),
+            value: accepted,
+            onChanged: onChanged,
+          ),
+        ],
+      );
+}
+
 class LegalAcceptanceScreen extends StatefulWidget {
   final String role;
   final String? userId;
@@ -417,11 +446,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
     if (!consentAccepted) {
       setState(() => validationAttempted = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            mobileStrings(context).legalConfirmRead,
-          ),
-        ),
+        SnackBar(content: Text(mobileStrings(context).legalConfirmRead)),
       );
       return;
     }
@@ -443,9 +468,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
         debugPrint("Legal acceptance save error: $e");
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(mobileStrings(context).couldNotSaveConsent),
-          ),
+          SnackBar(content: Text(mobileStrings(context).couldNotSaveConsent)),
         );
       } finally {
         if (mounted) setState(() => saving = false);
@@ -521,9 +544,11 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(mobileStrings(context).couldNotDiscardRegistration),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(mobileStrings(context).couldNotDiscardRegistration),
+          ),
+        );
       }
     }
   }
@@ -718,10 +743,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                     child: DropdownButton<String>(
                       value: language,
                       items: const [
-                        DropdownMenuItem(
-                          value: "en",
-                          child: Text("English"),
-                        ),
+                        DropdownMenuItem(value: "en", child: Text("English")),
                         DropdownMenuItem(
                           value: "ru",
                           enabled: false,
@@ -766,10 +788,7 @@ class _LegalMetaChip extends StatelessWidget {
   final String label;
   final String value;
 
-  const _LegalMetaChip({
-    required this.label,
-    required this.value,
-  });
+  const _LegalMetaChip({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
