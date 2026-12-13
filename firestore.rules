@@ -446,25 +446,14 @@ service cloud.firestore {
 	      ];
     }
 
-    function protectedBillingKeysChanged() {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
+    function protectedBillingKeysChanged(changed) {
+      let before = resource.data.get("billing", null);
+      let after = request.resource.data.get("billing", null);
       return changed.hasAny(["directDebit"])
-        || (
-          changed.hasAny(["billing"])
-          && request.resource.data.get("billing", null) is map
-          && (
-            (
-              resource.data.get("billing", null) is map
-              && request.resource.data.billing.diff(resource.data.get("billing", {}))
-                .affectedKeys()
-                .hasAny(protectedBillingKeys())
-            )
-            || (
-              !(resource.data.get("billing", null) is map)
-              && request.resource.data.billing.keys().hasAny(protectedBillingKeys())
-            )
-          )
-        );
+        || (changed.hasAny(["billing"]) && after is map
+          && (before is map
+            ? after.diff(before).affectedKeys().hasAny(protectedBillingKeys())
+            : after.keys().hasAny(protectedBillingKeys())));
     }
 
     function registrationComplete(data) {
@@ -490,8 +479,8 @@ service cloud.firestore {
         );
     }
 
-    function protectedUserFieldsChanged() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+    function protectedUserFieldsChanged(changed) {
+      return changed.hasAny([
         "admin", "isAdmin", "moderator", "isModerator", "permissions",
         "customClaims", "companyId", "employerId", "ownerId",
         "accountOwnerId", "linkedAccountIds", "entitlements",
@@ -539,22 +528,47 @@ service cloud.firestore {
               request.auth.token.get("phone_number", null)));
     }
 
-    function completionTransitionAllowed() {
-      return (!registrationComplete(resource.data)
-          && (!registrationComplete(request.resource.data)
-            || verifiedCompletionIdentity(request.resource.data)))
-        || (registrationComplete(resource.data)
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+    function completionTransitionAllowed(changed) {
+      return registrationComplete(resource.data)
+        ? (!changed.hasAny([
             "profileComplete", "onboardingComplete", "profileCreated",
             "registrationFinalizedAt"
           ])
           || (request.resource.data.get("accountDeleted", false) == true
-            && request.resource.data.get("deleted", false) == true)));
+            && request.resource.data.get("deleted", false) == true))
+        : (!registrationComplete(request.resource.data)
+          || verifiedCompletionIdentity(request.resource.data));
+    }
+
+    function keepsServicesRole(before, after) {
+      return (before.get("role", "") == "service_provider")
+        == (after.get("role", "") == "service_provider");
+    }
+
+    function employmentProfileUpdateAllowed(userId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return isSelf(userId)
+        && before.get("role", "") != "service_provider"
+        && !protectedBillingKeysChanged(changed)
+        && (!("role" in after) || after.role in ["worker", "employer", "company"])
+        && !protectedUserFieldsChanged(changed)
+        && after.get("uid", userId) == userId
+        && after.get("userId", userId) == userId
+        && (before.get("role", null) == after.get("role", null)
+          || (!registrationComplete(before)
+            && before.get("accountDeleted", false) != true
+            && before.get("deleted", false) != true))
+        && completionTransitionAllowed(changed)
+        && (before.get("accountDeleted", false) != true
+          || after.get("accountDeleted", false) == true)
+        && verifiedIdentityAllowed(changed);
     }
 
     match /users/{userId} {
-      allow create: if (isAdmin()
-        && request.resource.data.get("role", "") != "service_provider") || (
+      allow create: if request.resource.data.get("role", "") != "service_provider"
+        && (isAdmin() || (
         isSelf(userId)
         && (!("role" in request.resource.data)
           || request.resource.data.role in ["worker", "employer", "company"])
@@ -575,32 +589,12 @@ service cloud.firestore {
         && verifiedIdentityAllowed(request.resource.data.keys())
         && (!registrationComplete(request.resource.data)
           || verifiedCompletionIdentity(request.resource.data))
-      );
+      ));
       allow get: if isAdmin() || isSelf(userId);
       allow list: if isAdmin();
-      allow update: if (isAdmin()
-          && (resource.data.get("role", "") == request.resource.data.get("role", "")
-            || (resource.data.get("role", "") != "service_provider"
-              && request.resource.data.get("role", "") != "service_provider")))
-        || (
-          isSelf(userId)
-          && resource.data.get("role", "") != "service_provider"
-          && !protectedBillingKeysChanged()
-          && (!("role" in request.resource.data)
-            || request.resource.data.role in ["worker", "employer", "company"])
-          && !protectedUserFieldsChanged()
-          && request.resource.data.get("uid", userId) == userId
-          && request.resource.data.get("userId", userId) == userId
-          && (resource.data.get("role", null) == request.resource.data.get("role", null)
-            || (!registrationComplete(resource.data)
-              && resource.data.get("accountDeleted", false) != true
-              && resource.data.get("deleted", false) != true))
-          && completionTransitionAllowed()
-          && (resource.data.get("accountDeleted", false) != true
-            || request.resource.data.get("accountDeleted", false) == true)
-          && verifiedIdentityAllowed(
-            request.resource.data.diff(resource.data).affectedKeys())
-        );
+      allow update: if keepsServicesRole(resource.data, request.resource.data)
+        ? (isAdmin() || employmentProfileUpdateAllowed(userId))
+        : false;
       allow delete: if resource.data.get("role", "") != "service_provider"
         && (isAdmin() || (isSelf(userId)
           && !registrationComplete(resource.data)

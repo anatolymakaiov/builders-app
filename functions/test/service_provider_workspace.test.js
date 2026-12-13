@@ -56,7 +56,9 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     await flag.delete();
     assert.deepEqual(await workspace.availability(), {enabled: false});
     await assert.rejects(workspace.begin(request(owner)), {code: "permission-denied"});
-    await flag.set({providerOnboardingEnabled: true, catalogueEnabled: true, catalogueProposalsEnabled: true});
+    await flag.set({testerAccessEnabled: true, universalAccessEnabled: true,
+      providerOnboardingEnabled: true, catalogueEnabled: true, catalogueProposalsEnabled: true});
+    assert.deepEqual(await workspace.availability(), {enabled: true});
     await db.doc("users/old-workspace-employer").set({role: "employer", profileComplete: true});
     await db.doc("pending_registrations/old-workspace-worker").set({role: "worker", registrationFormComplete: true});
     await assert.rejects(workspace.begin(request("old-workspace-employer")), {code: "already-exists"});
@@ -69,6 +71,10 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.equal((await db.doc("pending_registrations/" + owner).get()).exists, false);
     assert.equal((await db.doc("users/" + owner).get()).get("role"), "service_provider");
     await workspace.begin(request(outsider));
+    await assertFails(env.authenticatedContext(owner).firestore()
+      .doc("users/" + owner).update({role: "worker"}));
+    await assertFails(env.authenticatedContext("old-workspace-employer").firestore()
+      .doc("users/old-workspace-employer").update({role: "service_provider"}));
     const direct = env.authenticatedContext(owner).firestore().doc("service_provider_accounts/" + owner);
     await assertFails(direct.update({displayName: "Bypass revision",
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()}));

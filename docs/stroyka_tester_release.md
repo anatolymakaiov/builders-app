@@ -215,3 +215,26 @@ Firestore/Storage rules and legacy tokens are unchanged in production.
 Services payments are off, Employer Billing is unchanged, staging was not
 changed or upgraded to Blaze, and neither public store track was published.
 QA 02B/03 remain postponed.
+
+## Build 22 follow-up
+
+- Android `1.0.0 (22)` is published on Google Play Internal Testing. The
+  signed AAB SHA-256 is
+  `6b36ac6f67eca5c93031c898fa25022793b113cd5614654f1c033f22285f4c9d`.
+- iOS `1.0.0 (22)` was signed and uploaded using the Internal Only export.
+  Check the `STROYKA Internal` group in App Store Connect before assuming it
+  is available to testers.
+- The Web release from `lib/main_web.dart` is live on both Hosting domains.
+  No native-specific UI was added to Web.
+- Production Firestore ruleset `bcdf989a-54cc-41d2-b650-a8640ae9b7d5` and
+  Storage ruleset `21c9246a-7e62-4f69-bb21-8d0e7561a6e6` preserve legacy
+  chat access for employment clients while isolating Service Providers.
+  These are compatibility releases, not the repository's separate chat
+  cutover. Do not deploy the root rules as part of a routine Services release.
+- Independent Provider registration is now enabled without a UID grant.
+  Users must register a separate Provider account and verify their email to
+  complete onboarding. The production callable advertises availability and
+  rejects unauthenticated registration. Five focused backend tests and the
+  Firestore/Storage access checks passed. No real Provider account was created.
+- Employer Billing, real Services payments, staging and public store
+  releases were not changed.
