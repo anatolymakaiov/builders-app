@@ -39,6 +39,14 @@ const OUTPUT_SCHEMA = {
   },
 };
 
+class ExtractionError extends Error {
+  constructor(category) {
+    super(category === "invalid_structured_output" ?
+      "Invalid vacancy extraction schema" : "Vacancy extraction failed");
+    this.category = category;
+  }
+}
+
 function exactKeys(value, keys) {
   return value && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === keys.length &&
@@ -125,7 +133,7 @@ function resolveStart(value, today) {
 }
 
 function validateOutput(raw, {today, payContext}) {
-  const invalid = () => { throw Error("Invalid vacancy extraction schema"); };
+  const invalid = () => { throw new ExtractionError("invalid_structured_output"); };
   if (!exactKeys(raw, ["changes", "issues"]) || !Array.isArray(raw.changes) ||
       raw.changes.length > FIELDS.length || !Array.isArray(raw.issues) ||
       raw.issues.length > ISSUES.length || raw.issues.some((issue) => !ISSUES.includes(issue))) {
@@ -215,12 +223,38 @@ async function extractWithOpenAI({apiKey, transcript, today, payContext, fetcher
     }),
   });
   if (!response.ok) throw Error("Assistant provider status " + response.status);
-  const data = await response.json();
-  const texts = (data.output || []).filter((entry) => entry.type === "message")
-    .flatMap((message) => message.content || [])
-    .filter((entry) => entry.type === "output_text").map((entry) => entry.text);
-  if (data.status !== "completed" || texts.length !== 1) throw Error("Incomplete extraction");
-  return validateOutput(JSON.parse(texts[0]), {today, payContext});
+  let data;
+  try {
+    data = await response.json();
+  } catch (cause) {
+    if (cause instanceof SyntaxError) throw new ExtractionError("invalid_provider_envelope");
+    throw cause;
+  }
+  if (data?.status === "incomplete") {
+    const reason = data.incomplete_details?.reason;
+    throw new ExtractionError(reason === "max_output_tokens" ? "provider_output_limit" :
+      reason === "content_filter" ? "provider_content_filter" : "provider_incomplete");
+  }
+  if (data?.status === "failed") throw new ExtractionError("provider_response_failed");
+  if (data?.status !== "completed" || !Array.isArray(data.output)) {
+    throw new ExtractionError("invalid_provider_envelope");
+  }
+  const parts = data.output.filter((entry) => entry?.type === "message" &&
+      Array.isArray(entry.content)).flatMap((message) => message.content);
+  if (parts.some((part) => part?.type === "refusal")) {
+    throw new ExtractionError("provider_refusal");
+  }
+  const texts = parts.filter((part) => part?.type === "output_text").map((part) => part.text);
+  if (texts.length === 0 || texts.some((part) => typeof part !== "string")) {
+    throw new ExtractionError("invalid_provider_envelope");
+  }
+  let output;
+  try {
+    output = JSON.parse(texts.join(""));
+  } catch (_) {
+    throw new ExtractionError("invalid_structured_json");
+  }
+  return validateOutput(output, {today, payContext});
 }
 
 function usageLimits(get) {
@@ -322,11 +356,13 @@ function createHandlers({getDb, secret, error, active, timestampFromMillis,
     const started = Date.now();
     const metadata = () => ({stage, latencyMs: Date.now() - started,
       ...(clip ? {durationMs: clip.durationMs, bytes: clip.audio.length} : {})});
+    let phase = "provider";
     try {
       if (clip) {
         const text = await transcribe({apiKey, audio: clip.audio,
           maxTextLength: MAX_TRANSCRIPT, timeoutMs: 35000});
         if (!text) throw error("invalid-argument", "empty");
+        phase = "recording_state";
         await marker.update({state: "transcribed",
           retryUntil: timestampFromMillis(now.getTime() + 900000)});
         log({...metadata(), outcome: "ok"});
@@ -334,6 +370,7 @@ function createHandlers({getDb, secret, error, active, timestampFromMillis,
       }
       const result = await extract({apiKey, transcript: data.transcript.trim(),
         today: ukDateIso(now), payContext: data.payContext});
+      phase = "recording_state";
       await marker.update({state: "done"});
       log({...metadata(), outcome: "ok"});
       return result;
@@ -346,7 +383,8 @@ function createHandlers({getDb, secret, error, active, timestampFromMillis,
           // Leave the request reserved if its state cannot be safely updated.
         }
       }
-      log({...metadata(), outcome: failureCategory(cause)});
+      log({...metadata(), outcome: phase === "recording_state" ? "recording_state_error" :
+        cause instanceof ExtractionError ? cause.category : failureCategory(cause)});
       throw error("unavailable", stage);
     }
   };

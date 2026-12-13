@@ -120,15 +120,30 @@ test("audio validation rejects oversized, video, short and unfinalized recording
   assert.equal(validatedAudio({...audioData(), audioBase64: "==="}), null);
 });
 
-test("provider HTTP failure, refusal and malformed JSON fail closed", async () => {
-  for (const provider of [
-    {ok: false, status: 503},
-    {ok: true, json: async () => ({status: "incomplete"})},
-    {ok: true, json: async () => ({status: "completed", output: [{type: "message",
-      content: [{type: "output_text", text: "{invalid"}]}]})},
+test("structured patches parse when one provider message has multiple output parts", async () => {
+  const payload = response([entry("city", "Manchester")]);
+  const [part] = payload.output[0].content;
+  payload.output[0].content = [part.text.slice(0, 8), part.text.slice(8)]
+    .map((text) => ({type: "output_text", text}));
+  assert.deepEqual(await extractWithOpenAI({apiKey: "test-only", transcript: "Fixture",
+    today, payContext: null, fetcher: async () => ({ok: true, json: async () => payload})}),
+  {changes: [{field: "city", operation: "set", value: "Manchester"}], issues: []});
+});
+
+test("provider errors retain a bounded category without exposing output", async () => {
+  await assert.rejects(() => extractWithOpenAI({apiKey: "test-only", transcript: "Fixture",
+    today, payContext: null, fetcher: async () => ({ok: false, status: 503})}),
+  /provider status 503/);
+  const message = (content) => ({status: "completed", output: [{type: "message", content}]});
+  for (const [payload, category] of [
+    [{status: "incomplete", incomplete_details: {reason: "max_output_tokens"}}, "provider_output_limit"],
+    [message([{type: "refusal", refusal: "private text"}]), "provider_refusal"],
+    [message([{type: "output_text", text: "{private text"}]), "invalid_structured_json"],
+    [response([entry("unknownField", "private text")]), "invalid_structured_output"],
   ]) {
     await assert.rejects(() => extractWithOpenAI({apiKey: "test-only", transcript: "Fixture",
-      today, payContext: null, fetcher: async () => provider}));
+      today, payContext: null, fetcher: async () => ({ok: true, json: async () => payload})}),
+    (error) => error.category === category && !error.message.includes("private text"));
   }
 });
 
