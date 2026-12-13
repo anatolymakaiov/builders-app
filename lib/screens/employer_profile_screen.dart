@@ -648,7 +648,10 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                         ? ServiceDirectoryEntry(
                             key: ValueKey('services:${widget.userId}'),
                             uid: widget.userId,
-                            iconOnly: true)
+                            iconOnly: true,
+                            mobileCatalogue: true,
+                            initialLocality: _firstProfileText(data,
+                                const ['postcode', 'townCity', 'city', 'location']))
                         : null,
                     rightBottomAction: !isMyCompany
                         ? ProfileCommunicationService.circleAction(

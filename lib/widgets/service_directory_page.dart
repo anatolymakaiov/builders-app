@@ -13,19 +13,24 @@ import '../services/address_lookup_service.dart';
 import '../services/service_directory_repository.dart';
 import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
-import '../theme/app_profile_widgets.dart';
+import '../theme/app_theme.dart';
 import 'service_review_views.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
-  const ServiceDirectoryEntry(
-      {super.key,
-      required this.uid,
-      this.iconOnly = false,
-      this.repository,
-      this.catalogue,
-      this.authIds});
+  const ServiceDirectoryEntry({
+    super.key,
+    required this.uid,
+    this.iconOnly = false,
+    this.mobileCatalogue = false,
+    this.initialLocality,
+    this.repository,
+    this.catalogue,
+    this.authIds,
+  });
   final String uid;
   final bool iconOnly;
+  final bool mobileCatalogue;
+  final String? initialLocality;
   final ServiceDirectoryRepository? repository;
   final ServiceTaxonomyRepository? catalogue;
   final Stream<String?>? authIds;
@@ -37,69 +42,109 @@ class ServiceDirectoryEntry extends StatefulWidget {
 class _EntryState extends State<ServiceDirectoryEntry> {
   late final _repository = widget.repository ?? ServiceDirectoryRepository();
   late final _available = _repository.available().onError((_, __) => false);
-  late final _authIds = widget.authIds ??
+  late final _authIds =
+      widget.authIds ??
       FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
-        future: _available,
-        builder: (context, snapshot) {
-          if (snapshot.data != true) return const SizedBox.shrink();
-          final name = mobileStrings(context).servicesDirectory;
-          void open() => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => _DirectoryAccount(
-                  uid: widget.uid,
-                  authIds: _authIds,
-                  child: ServiceDirectoryPage(
-                      repository: _repository,
-                      catalogue: widget.catalogue,
-                      uid: widget.uid,
-                      authIds: _authIds),
-                ),
-              ));
-          const icon = Icon(Icons.home_repair_service_outlined);
-          return widget.iconOnly
-              ? IconButton.filledTonal(
-                  tooltip: name, onPressed: open, icon: icon)
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                      onPressed: open, icon: icon, label: Text(name)));
-        },
+    future: _available,
+    builder: (context, snapshot) {
+      if (snapshot.data != true) return const SizedBox.shrink();
+      final name = mobileStrings(context).servicesDirectory;
+      void open() => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _DirectoryAccount(
+            uid: widget.uid,
+            authIds: _authIds,
+            child: ServiceDirectoryPage(
+              repository: _repository,
+              catalogue: widget.catalogue,
+              uid: widget.uid,
+              authIds: _authIds,
+              mobileCatalogue: widget.mobileCatalogue,
+              initialLocality: widget.initialLocality,
+            ),
+          ),
+        ),
       );
+      const icon = Icon(Icons.home_repair_service_outlined);
+      if (widget.mobileCatalogue && widget.iconOnly) {
+        final colors = Theme.of(context).colorScheme;
+        return IconButton(
+          tooltip: name,
+          onPressed: open,
+          icon: CircleAvatar(
+            radius: 12,
+            backgroundColor: colors.secondaryContainer,
+            foregroundColor: colors.onSecondaryContainer,
+            child: const Icon(Icons.handshake_outlined, size: 16),
+          ),
+        );
+      }
+      return widget.iconOnly
+          ? IconButton.filledTonal(tooltip: name, onPressed: open, icon: icon)
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: open,
+                icon: icon,
+                label: Text(name),
+              ),
+            );
+    },
+  );
 }
 
 class _DirectoryAccount extends StatelessWidget {
-  const _DirectoryAccount(
-      {required this.uid, required this.authIds, required this.child});
+  const _DirectoryAccount({
+    required this.uid,
+    required this.authIds,
+    required this.child,
+  });
   final String uid;
   final Stream<String?> authIds;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<String?>(
-        stream: authIds,
-        initialData: uid,
-        builder: (context, snapshot) => snapshot.data == uid
-            ? child
-            : Scaffold(
-                appBar: AppBar(
-                    title: Text(mobileStrings(context).servicesDirectory)),
-              ),
-      );
+    stream: authIds,
+    initialData: uid,
+    builder: (context, snapshot) => snapshot.data == uid
+        ? child
+        : Scaffold(
+            appBar: AppBar(
+              title: Text(mobileStrings(context).servicesDirectory),
+            ),
+          ),
+  );
 }
 
 class ServiceDirectoryPage extends StatefulWidget {
-  const ServiceDirectoryPage(
-      {super.key,
-      required this.repository,
-      this.catalogue,
-      this.uid,
-      this.authIds});
+  const ServiceDirectoryPage({
+    super.key,
+    required this.repository,
+    this.catalogue,
+    this.uid,
+    this.authIds,
+    this.mobileCatalogue = false,
+    this.initialLocality,
+    this.advancedSearch = false,
+    this.initialScope,
+    this.initialOrigin,
+    this.initialOnline = true,
+    this.initialRatingOrder = false,
+  });
   final ServiceDirectoryRepository repository;
   final ServiceTaxonomyRepository? catalogue;
   final String? uid;
   final Stream<String?>? authIds;
+  final bool mobileCatalogue;
+  final String? initialLocality;
+  final bool advancedSearch;
+  final ServiceTaxonomyEntry? initialScope;
+  final DirectoryPlace? initialOrigin;
+  final bool initialOnline, initialRatingOrder;
 
   @override
   State<ServiceDirectoryPage> createState() => _DirectoryState();
@@ -119,6 +164,8 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   ServiceTaxonomyEntry? _target;
   DirectoryPlace? _origin;
   bool _online = true, _locating = false, _busy = false, _searched = false;
+  bool _advanced = false, _ratingOrder = false;
+  bool _autoLocating = false;
   bool _loadingCatalogue = true,
       _catalogueFailed = false,
       _showCatalogue = true;
@@ -129,6 +176,13 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   @override
   void initState() {
     super.initState();
+    _advanced = widget.advancedSearch;
+    _target = widget.initialScope;
+    _origin = widget.initialOrigin;
+    _online = widget.initialOnline;
+    _ratingOrder = widget.initialRatingOrder || (widget.mobileCatalogue && _online);
+    _location.text = widget.initialLocality?.trim() ?? '';
+    if (_advanced && _target != null && _branch(_target!)) _path.add(_target!);
     _browse();
   }
 
@@ -157,10 +211,10 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       final page = term != null
           ? await _catalogue.search(term, cursor: cursor)
           : parent == null
-              ? await _catalogue.categories(cursor: cursor)
-              : parent.type == ServiceTaxonomyType.category
-                  ? await _catalogue.subcategories(parent.id, cursor: cursor)
-                  : await _catalogue.services(parent.id, cursor: cursor);
+          ? await _catalogue.categories(cursor: cursor)
+          : parent.type == ServiceTaxonomyType.category
+          ? await _catalogue.subcategories(parent.id, cursor: cursor)
+          : await _catalogue.services(parent.id, cursor: cursor);
       if (!mounted || version != _browsing) return;
       setState(() {
         _catalogueRows.addAll(page.items);
@@ -195,15 +249,67 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       _clearResults();
       _target = item;
       _catalogueQuery = null;
-      _query.clear();
+      if (!_advanced || !_branch(item)) _query.clear();
       if (_branch(item)) {
-        _path.removeWhere((part) => part.id != item.parentId);
+        final parent = _path.indexWhere((part) => part.id == item.parentId);
+        if (parent >= 0) {
+          _path.removeRange(parent + 1, _path.length);
+        } else if (_path.lastOrNull?.id != item.parentId) {
+          _path.clear();
+        }
         _path.add(item);
-      } else {
+      } else if (!widget.mobileCatalogue) {
         _showCatalogue = false;
       }
     });
     if (_branch(item)) _browse();
+    if (widget.mobileCatalogue && !_advanced) _automaticSearch();
+  }
+
+  void _backCatalogue() {
+    setState(() {
+      if (_target == _path.lastOrNull && _path.isNotEmpty) _path.removeLast();
+      _target = _path.lastOrNull;
+      _catalogueQuery = null;
+      _clearResults();
+    });
+    _browse();
+    _automaticSearch();
+  }
+
+  Future<void> _automaticSearch() async {
+    if (_target == null) return;
+    if (!_online && _origin == null) {
+      final request = ++_locatingAt;
+      setState(() => _autoLocating = true);
+      try {
+        final point = await widget.repository.position(
+          requestPermission: false,
+        );
+        if (!mounted || request != _locatingAt || _online) return;
+        if (point != null) {
+          _chooseOrigin(
+            DirectoryPlace(
+              mobileStrings(context).servicesDirectoryCurrent,
+              point,
+            ),
+          );
+        }
+      } catch (_) {
+        // A saved locality remains usable when device positioning is unavailable.
+      } finally {
+        if (mounted && request == _locatingAt) {
+          setState(() => _autoLocating = false);
+        }
+      }
+      if (!mounted || request != _locatingAt || _online) return;
+      if (_origin == null && _location.text.trim().length >= 2) {
+        await _locate();
+        if (!mounted || _online) return;
+      }
+      if (_origin == null) return;
+    }
+    await _search();
   }
 
   void _chooseOrigin(DirectoryPlace origin) {
@@ -280,6 +386,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
         },
         if (term.length >= 2) 'query': term,
         if (_language.text.trim().isNotEmpty) 'language': _language.text.trim(),
+        if (widget.mobileCatalogue && _ratingOrder) 'sort': 'rating',
         if (target != null)
           switch (target.type) {
             ServiceTaxonomyType.category => 'categoryId',
@@ -299,20 +406,26 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       }
     });
     try {
-      final response = await widget.repository
-          .search(_applied, cursor: append ? _cursor : null);
+      final response = await widget.repository.search(
+        _applied,
+        cursor: append ? _cursor : null,
+      );
       if (!mounted || version != _searching) return;
       setState(() {
         final seen = _rows.map((row) => row['providerId']).toSet();
-        _rows.addAll(directoryList(response['items'])
-            .where((row) => seen.add(row['providerId'])));
+        _rows.addAll(
+          directoryList(response['items'])
+              .where((row) => seen.add(row['providerId'])),
+        );
         _cursor = response['nextCursor'] as String?;
       });
     } on FirebaseFunctionsException catch (error) {
       if (mounted && version == _searching) {
-        setState(() => _error = error.code == 'resource-exhausted'
-            ? s.servicesDirectoryRefine
-            : s.servicesDirectoryError);
+        setState(
+          () => _error = error.code == 'resource-exhausted'
+              ? s.servicesDirectoryRefine
+              : s.servicesDirectoryError,
+        );
       }
     } catch (_) {
       if (mounted && version == _searching) {
@@ -325,12 +438,285 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
 
   Future<Uint8List>? _image(Object? provider, Object? id) =>
       provider is String && id is String
-          ? _images.putIfAbsent(
-              (provider, id), () => widget.repository.image(provider, id))
-          : null;
+      ? _images.putIfAbsent((
+          provider,
+          id,
+        ), () => widget.repository.image(provider, id))
+      : null;
+
+  void _openAdvanced() {
+    final uid = widget.uid;
+    final ids = widget.authIds;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) {
+          final page = ServiceDirectoryPage(
+            repository: widget.repository,
+            catalogue: _catalogue,
+            uid: uid,
+            authIds: ids,
+            mobileCatalogue: true,
+            advancedSearch: true,
+            initialScope: _target,
+            initialLocality: _location.text,
+            initialOrigin: _origin,
+            initialOnline: _online,
+            initialRatingOrder: _ratingOrder,
+          );
+          return uid == null || ids == null
+              ? page
+              : _DirectoryAccount(uid: uid, authIds: ids, child: page);
+        },
+      ),
+    );
+  }
+
+  void _changeMode(bool online) {
+    if (_online == online) return;
+    setState(() {
+      _online = online;
+      _clearResults();
+      _locatingAt++;
+      _autoLocating = _locating = false;
+      if (online) _ratingOrder = true;
+      if (!online) _ratingOrder = false;
+    });
+    if (!_advanced) _automaticSearch();
+  }
+
+  void _resetAdvancedFilters() {
+    setState(() {
+      _query.clear();
+      _language.clear();
+      _location.clear();
+      _path.clear();
+      _target = null;
+      _origin = null;
+      _places = [];
+      _locationError = null;
+      _radius = 25;
+      _locatingAt++;
+      _locating = false;
+      _catalogueQuery = null;
+      _clearResults();
+    });
+    _browse();
+  }
+
+  Widget _providerCard(Map<String, dynamic> row) => _DirectoryCard(
+    key: ValueKey(row['providerId']),
+    row: row,
+    image: () => _image(row['providerId'], row['logo']),
+    onOpen: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) {
+          final page = ServiceDirectoryProfilePage(
+            repository: widget.repository,
+            providerId: row['providerId'] as String,
+            reviews: ServiceReviewRepository(),
+          );
+          final uid = widget.uid;
+          final ids = widget.authIds;
+          return uid == null || ids == null
+              ? page
+              : _DirectoryAccount(uid: uid, authIds: ids, child: page);
+        },
+      ),
+    ),
+  );
+
+  Widget _sortControl() {
+    final s = mobileStrings(context);
+    return Wrap(
+      spacing: 8,
+      children: [
+        if (!_online)
+          ChoiceChip(
+            label: Text(s.servicesSortDistance),
+            selected: !_ratingOrder,
+            onSelected: (_) {
+              setState(() => _ratingOrder = false);
+              _search();
+            },
+          ),
+        ChoiceChip(
+          label: Text(s.servicesSortRating),
+          selected: _ratingOrder,
+          onSelected: (selected) {
+            setState(() => _ratingOrder = selected);
+            _search();
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _catalogueTile(ServiceTaxonomyEntry entry, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: AppColors.surfaceAlt,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: AppColors.blueprintLine),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        dense: true,
+        leading: Icon(switch (entry.rootId) {
+          'accounting_tax' => Icons.calculate_outlined,
+          'legal_support' => Icons.gavel_outlined,
+          'training_certification' => Icons.school_outlined,
+          _ => Icons.handshake_outlined,
+        }, color: AppColors.navy),
+        title: Text(label, style: const TextStyle(color: AppColors.deep)),
+        subtitle: entry.officialCode == null
+            ? null
+            : Text(
+                entry.officialCode!,
+                style: const TextStyle(color: AppColors.navy),
+              ),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.navy),
+        onTap: () => _chooseScope(entry),
+      ),
+    ),
+  );
+
+  Widget _mobileBrowser(BuildContext context) {
+    final s = mobileStrings(context);
+    final selected = _target;
+    final working = _busy || _autoLocating || _locating;
+    final showChildren = selected == null || _branch(selected);
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(color: Colors.white),
+      ),
+    );
+    final advanced = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: AppColors.surfaceAlt,
+        foregroundColor: AppColors.deep,
+      ),
+      onPressed: _openAdvanced,
+      icon: const Icon(Icons.search),
+      label: Text(s.servicesUseAdvancedSearch),
+    );
+    return PopScope(
+      canPop: selected == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && selected != null) _backCatalogue();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(s.servicesDirectory),
+          leading: selected == null
+              ? null
+              : BackButton(onPressed: _backCatalogue),
+          actions: [
+            IconButton(
+              tooltip: s.servicesAdvancedSearch,
+              onPressed: _openAdvanced,
+              icon: const Icon(Icons.search),
+            ),
+          ],
+        ),
+        body: CustomPaint(
+          painter: const BlueprintDecorationPainter(
+            fillColor: AppColors.deep,
+            lineColor: AppColors.blueprintLine,
+            gridColor: AppColors.blueprintLine,
+            radius: 0,
+            subtle: true,
+          ),
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ChoiceChip(
+                      label: Text(s.servicesDirectoryLocal),
+                      selected: !_online,
+                      onSelected: (_) => _changeMode(false),
+                    ),
+                    ChoiceChip(
+                      label: Text(s.servicesDirectoryOnline),
+                      selected: _online,
+                      onSelected: (_) => _changeMode(true),
+                    ),
+                  ],
+                ),
+                section(selected?.name ?? s.servicesCategoryHeading),
+                if (showChildren) ...[
+                  if (_loadingCatalogue) const LinearProgressIndicator(),
+                  if (_catalogueFailed)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonal(
+                        onPressed: _browse,
+                        child: Text(s.retry),
+                      ),
+                    ),
+                  for (final entry in _catalogueRows)
+                    _catalogueTile(entry, entry.name),
+                  if (_catalogueCursor != null && !_loadingCatalogue)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonal(
+                        onPressed: () => _browse(next: true),
+                        child: Text(s.servicesMore),
+                      ),
+                    ),
+                ],
+                if (selected != null) ...[
+                  section(s.servicesMatchingProviders),
+                  if (working) const LinearProgressIndicator(),
+                  if (!working && !_online && _origin == null)
+                    ListTile(
+                      tileColor: AppColors.surfaceAlt,
+                      leading: const Icon(Icons.place_outlined),
+                      title: Text(s.servicesDirectoryChoosePlace),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _openAdvanced,
+                    ),
+                  if (_searched && _error == null) _sortControl(),
+                  if (_error != null)
+                    Text(_error!, style: const TextStyle(color: Colors.white)),
+                  if (_searched && !working && _error == null && _rows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        s.servicesMobileNoProviders,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  for (final row in _rows) _providerCard(row),
+                  if (_cursor != null && !working)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonal(
+                        onPressed: () => _search(append: true),
+                        child: Text(s.servicesMore),
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerLeft, child: advanced),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileCatalogue && !_advanced) return _mobileBrowser(context);
     final s = mobileStrings(context);
     final locale = Localizations.localeOf(context).languageCode;
     final scope = _target;
@@ -341,225 +727,291 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       _ => null,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(s.servicesDirectory)),
+      backgroundColor: _advanced ? AppColors.surface : null,
+      appBar: AppBar(
+        title: Text(_advanced ? s.servicesAdvancedSearch : s.servicesDirectory),
+        actions: _advanced ? [
+          IconButton(tooltip: s.clearFilters, onPressed: _resetAdvancedFilters,
+              icon: const Icon(Icons.filter_alt_off_outlined)),
+        ] : null,
+      ),
       body: SafeArea(
-          child: Center(
-              child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          TextField(
-              controller: _query,
-              maxLength: 40,
-              textInputAction: TextInputAction.search,
-              onChanged: (_) => setState(_clearResults),
-              onSubmitted: (_) => _search(),
-              decoration: InputDecoration(
-                  counterText: '',
-                  hintText: s.servicesDirectorySearch,
-                  prefixIcon: const Icon(Icons.search))),
-          const SizedBox(height: 8),
-          Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                OutlinedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _showCatalogue = !_showCatalogue;
-                        _catalogueQuery = null;
-                      });
-                      if (_showCatalogue) _browse();
-                    },
-                    icon: const Icon(Icons.category_outlined),
-                    label: Text(s.servicesDirectoryClasses)),
-                if (_query.text.trim().length >= 2)
-                  OutlinedButton(
+                TextField(
+                  controller: _query,
+                  maxLength: 40,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (_) => setState(_clearResults),
+                  onSubmitted: (_) => _search(),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: s.servicesDirectorySearch,
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
                       onPressed: () {
                         setState(() {
-                          _showCatalogue = true;
-                          _catalogueQuery = _query.text.trim();
+                          _showCatalogue = !_showCatalogue;
+                          _catalogueQuery = null;
                         });
-                        _browse();
+                        if (_showCatalogue) _browse();
                       },
-                      child: Text(s.servicesSelect)),
-                if (scope != null)
-                  InputChip(
-                      label: Text(scope.label(locale)),
-                      onDeleted: () {
-                        setState(() {
-                          _target = null;
-                          _path.clear();
-                          _catalogueQuery = null;
-                          _clearResults();
-                        });
-                        _browse();
-                      }),
-              ]),
-          if (_showCatalogue) ...[
-            if (_path.isNotEmpty || _catalogueQuery != null)
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                      icon: const Icon(Icons.arrow_back),
-                      label: Text(s.back),
-                      onPressed: () {
-                        setState(() {
-                          if (_catalogueQuery == null) _path.removeLast();
-                          _catalogueQuery = null;
-                          _target = _path.lastOrNull;
-                          _clearResults();
-                        });
-                        _browse();
-                      })),
-            if (_loadingCatalogue) const LinearProgressIndicator(),
-            if (_catalogueFailed)
-              TextButton(onPressed: _browse, child: Text(s.retry)),
-            if (!_loadingCatalogue &&
-                !_catalogueFailed &&
-                _catalogueRows.isEmpty)
-              Text(s.servicesNoMatches),
-            for (final item in _catalogueRows)
-              ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(item.label(locale)),
-                  subtitle: item.officialCode == null
-                      ? null
-                      : Text(item.officialCode!),
-                  trailing:
-                      Icon(_branch(item) ? Icons.chevron_right : Icons.add),
-                  onTap: () => _chooseScope(item)),
-            if (_catalogueCursor != null && !_loadingCatalogue)
-              TextButton(
-                  onPressed: () => _browse(next: true),
-                  child: Text(s.servicesMore)),
-            const Divider(),
-          ],
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            ChoiceChip(
-                label: Text(s.servicesDirectoryOnline),
-                selected: _online,
-                onSelected: (_) => setState(() {
-                      _online = true;
-                      _clearResults();
-                    })),
-            ChoiceChip(
-                label: Text(s.servicesDirectoryLocal),
-                selected: !_online,
-                onSelected: (_) => setState(() {
-                      _online = false;
-                      _clearResults();
-                    })),
-          ]),
-          if (!_online) ...[
-            const SizedBox(height: 8),
-            TextField(
-                controller: _location,
-                maxLength: 80,
-                onChanged: (_) {
-                  setState(() {
-                    _locatingAt++;
-                    _locating = false;
-                    _origin = null;
-                    _places = [];
-                    _locationError = null;
-                    _clearResults();
-                  });
-                },
-                onSubmitted: (_) => _locate(),
-                decoration: InputDecoration(
-                    counterText: '', labelText: s.servicesDirectoryLocation)),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton(
-                  onPressed: _locating ? null : _locate,
-                  child: Text(s.servicesDirectoryFindPlace)),
-              OutlinedButton.icon(
-                  onPressed: _locating ? null : () => _locate(current: true),
-                  icon: const Icon(Icons.my_location),
-                  label: Text(s.servicesDirectoryCurrent)),
-            ]),
-            if (_locating) const LinearProgressIndicator(),
-            if (localError != null) Text(localError),
-            if (_places.isNotEmpty) ...[
-              Text(s.servicesDirectoryChoosePlace),
-              for (final place in _places)
-                ListTile(
-                    title: Text(place.label),
-                    onTap: () => _chooseOrigin(place)),
-            ],
-            if (_origin != null) Text(_origin!.label),
-            DropdownButtonFormField<int>(
-                initialValue: _radius,
-                isExpanded: true,
-                decoration:
-                    InputDecoration(labelText: s.servicesDirectoryRadius),
-                items: [
-                  for (final r in _radii)
-                    DropdownMenuItem(
-                        value: r, child: Text('$r ${s.servicesDirectoryMiles}'))
+                      icon: const Icon(Icons.category_outlined),
+                      label: Text(s.servicesDirectoryClasses),
+                    ),
+                    if (_query.text.trim().length >= 2)
+                      OutlinedButton(
+                        onPressed: () {
+                          setState(() {
+                            _showCatalogue = true;
+                            _catalogueQuery = _query.text.trim();
+                          });
+                          _browse();
+                        },
+                        child: Text(s.servicesSelect),
+                      ),
+                    if (scope != null)
+                      InputChip(
+                        label: Text(scope.label(locale)),
+                        onDeleted: () {
+                          setState(() {
+                            _target = null;
+                            _path.clear();
+                            _catalogueQuery = null;
+                            _clearResults();
+                          });
+                          _browse();
+                        },
+                      ),
+                  ],
+                ),
+                if (_showCatalogue) ...[
+                  if (_path.isNotEmpty || _catalogueQuery != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(s.back),
+                        onPressed: () {
+                          setState(() {
+                            if (_catalogueQuery == null) _path.removeLast();
+                            _catalogueQuery = null;
+                            _target = _path.lastOrNull;
+                            _clearResults();
+                          });
+                          _browse();
+                        },
+                      ),
+                    ),
+                  if (_loadingCatalogue) const LinearProgressIndicator(),
+                  if (_catalogueFailed)
+                    TextButton(onPressed: _browse, child: Text(s.retry)),
+                  if (!_loadingCatalogue &&
+                      !_catalogueFailed &&
+                      _catalogueRows.isEmpty)
+                    Text(s.servicesNoMatches),
+                  for (final item in _catalogueRows)
+                    if (_advanced)
+                      _catalogueTile(item, item.name)
+                    else
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(item.label(locale)),
+                        subtitle: item.officialCode == null
+                            ? null
+                            : Text(item.officialCode!),
+                        trailing: Icon(
+                          _branch(item) ? Icons.chevron_right : Icons.add,
+                        ),
+                        onTap: () => _chooseScope(item),
+                      ),
+                  if (_catalogueCursor != null && !_loadingCatalogue)
+                    TextButton(
+                      onPressed: () => _browse(next: true),
+                      child: Text(s.servicesMore),
+                    ),
+                  const Divider(),
                 ],
-                onChanged: (value) => setState(() {
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ChoiceChip(
+                      label: Text(s.servicesDirectoryOnline),
+                      selected: _online,
+                      onSelected: _advanced ? (_) => _changeMode(true) : (_) => setState(() {
+                        _online = true;
+                        _clearResults();
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: Text(s.servicesDirectoryLocal),
+                      selected: !_online,
+                      onSelected: _advanced ? (_) => _changeMode(false) : (_) => setState(() {
+                        _online = false;
+                        _clearResults();
+                      }),
+                    ),
+                  ],
+                ),
+                if (!_online) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _location,
+                    maxLength: 80,
+                    onChanged: (_) {
+                      setState(() {
+                        _locatingAt++;
+                        _locating = false;
+                        _origin = null;
+                        _places = [];
+                        _locationError = null;
+                        _clearResults();
+                      });
+                    },
+                    onSubmitted: (_) => _locate(),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      labelText: s.servicesDirectoryLocation,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: _locating ? null : _locate,
+                        child: Text(s.servicesDirectoryFindPlace),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _locating
+                            ? null
+                            : () => _locate(current: true),
+                        icon: const Icon(Icons.my_location),
+                        label: Text(s.servicesDirectoryCurrent),
+                      ),
+                    ],
+                  ),
+                  if (_locating) const LinearProgressIndicator(),
+                  if (localError != null) Text(localError),
+                  if (_places.isNotEmpty) ...[
+                    Text(s.servicesDirectoryChoosePlace),
+                    for (final place in _places)
+                      ListTile(
+                        title: Text(place.label),
+                        onTap: () => _chooseOrigin(place),
+                      ),
+                  ],
+                  if (_origin != null) Text(_origin!.label),
+                  DropdownButtonFormField<int>(
+                    initialValue: _radius,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: s.servicesDirectoryRadius,
+                    ),
+                    items: [
+                      for (final r in _radii)
+                        DropdownMenuItem(
+                          value: r,
+                          child: Text('$r ${s.servicesDirectoryMiles}'),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
                       _radius = value ?? 25;
                       _clearResults();
-                    })),
-            const SizedBox(height: 8),
-          ],
-          TextField(
-              controller: _language,
-              maxLength: 40,
-              onChanged: (_) => setState(_clearResults),
-              decoration: InputDecoration(
-                  counterText: '', labelText: s.servicesDirectoryLanguage)),
-          const SizedBox(height: 8),
-          Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                  onPressed: _busy || _locating ? null : _search,
-                  icon: const Icon(Icons.search),
-                  label: Text(s.servicesDirectoryFind))),
-          if (_searched && _applied['mode'] == 'local')
-            Text(s.servicesDirectoryDistance),
-          const SizedBox(height: 8),
-          if (_busy) const LinearProgressIndicator(),
-          if (_error != null) Text(_error!),
-          if (_searched && !_busy && _error == null && _rows.isEmpty) ...[
-            Text(s.servicesDirectoryNoResults,
-                style: Theme.of(context).textTheme.titleMedium),
-            if (!_online)
-              TextButton(
-                  onPressed: () {
-                    setState(() => _online = true);
-                    _search(online: true);
-                  },
-                  child: Text(s.servicesDirectoryOnline)),
-          ],
-          for (final row in _rows)
-            _DirectoryCard(
-                key: ValueKey(row['providerId']),
-                row: row,
-                image: () => _image(row['providerId'], row['logo']),
-                onOpen: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) {
-                        final profile = ServiceDirectoryProfilePage(
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                TextField(
+                  controller: _language,
+                  maxLength: 40,
+                  onChanged: (_) => setState(_clearResults),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    labelText: s.servicesDirectoryLanguage,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: _busy || _locating ? null : _search,
+                    icon: const Icon(Icons.search),
+                    label: Text(s.servicesDirectoryFind),
+                  ),
+                ),
+                if (_searched && _applied['mode'] == 'local')
+                  Text(s.servicesDirectoryDistance),
+                if (_advanced && _searched && _error == null) _sortControl(),
+                const SizedBox(height: 8),
+                if (_busy) const LinearProgressIndicator(),
+                if (_error != null) Text(_error!),
+                if (_searched && !_busy && _error == null && _rows.isEmpty) ...[
+                  Text(
+                    _advanced
+                        ? s.servicesMobileNoProviders
+                        : s.servicesDirectoryNoResults,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (!_online)
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _online = true);
+                        _search(online: true);
+                      },
+                      child: Text(s.servicesDirectoryOnline),
+                    ),
+                ],
+                for (final row in _rows)
+                  _DirectoryCard(
+                    key: ValueKey(row['providerId']),
+                    row: row,
+                    image: () => _image(row['providerId'], row['logo']),
+                    onOpen: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) {
+                          final profile = ServiceDirectoryProfilePage(
                             repository: widget.repository,
                             providerId: row['providerId'] as String,
-                            reviews: ServiceReviewRepository());
-                        final uid = widget.uid;
-                        final ids = widget.authIds;
-                        return uid == null || ids == null
-                            ? profile
-                            : _DirectoryAccount(
-                                uid: uid, authIds: ids, child: profile);
-                      },
-                    ))),
-          if (_cursor != null && !_busy)
-            TextButton(
-                onPressed: () => _search(append: true),
-                child: Text(s.servicesMore)),
-        ]),
-      ))),
+                            reviews: ServiceReviewRepository(),
+                          );
+                          final uid = widget.uid;
+                          final ids = widget.authIds;
+                          return uid == null || ids == null
+                              ? profile
+                              : _DirectoryAccount(
+                                  uid: uid,
+                                  authIds: ids,
+                                  child: profile,
+                                );
+                        },
+                      ),
+                    ),
+                  ),
+                if (_cursor != null && !_busy)
+                  TextButton(
+                    onPressed: () => _search(append: true),
+                    child: Text(s.servicesMore),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -569,11 +1021,12 @@ String _service(Map row) =>
     [row['name'], row['code']].whereType<String>().join(' · ');
 
 class _DirectoryCard extends StatelessWidget {
-  const _DirectoryCard(
-      {super.key,
-      required this.row,
-      required this.image,
-      required this.onOpen});
+  const _DirectoryCard({
+    super.key,
+    required this.row,
+    required this.image,
+    required this.onOpen,
+  });
   final Map<String, dynamic> row;
   final Future<Uint8List>? Function() image;
   final VoidCallback onOpen;
@@ -584,75 +1037,90 @@ class _DirectoryCard extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
     final distance = row['distanceMiles'];
     return Card(
-        child: InkWell(
-            onTap: onOpen,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FutureBuilder<Uint8List>(
-                      future: image(),
-                      builder: (_, snapshot) => CircleAvatar(
-                            radius: 22,
-                            backgroundImage: snapshot.hasData
-                                ? MemoryImage(snapshot.data!)
-                                : null,
-                            child: snapshot.hasData
-                                ? null
-                                : const Icon(Icons.business_outlined),
-                          )),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                        Text(_text(row, 'displayName'),
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (row['sponsored'] == true)
-                          Text(s.servicesDirectorySponsored,
-                              style: Theme.of(context).textTheme.labelLarge),
-                        Wrap(spacing: 8, runSpacing: 4, children: [
-                          if (_text(row, 'townCity').isNotEmpty)
-                            Text(_text(row, 'townCity')),
-                          if (distance is num)
-                            Text(
-                                '${NumberFormat('0.#', locale).format(distance)} ${s.servicesDirectoryMiles}'),
-                          if (row['online'] == true) Text(s.servicesOnline),
-                        ]),
-                        if (row['rating'] case final num rating)
-                          Text(
-                              '★ ${NumberFormat('0.#', locale).format(rating)} (${row['reviewCount']})'),
-                        if (_text(row, 'spokenLanguages').isNotEmpty)
-                          Text(_text(row, 'spokenLanguages')),
-                        Text(
-                            directoryList(row['services'])
-                                .map(_service)
-                                .join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis),
-                      ])),
-                  const Icon(Icons.chevron_right),
-                ],
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FutureBuilder<Uint8List>(
+                future: image(),
+                builder: (_, snapshot) => CircleAvatar(
+                  radius: 22,
+                  backgroundImage: snapshot.hasData
+                      ? MemoryImage(snapshot.data!)
+                      : null,
+                  child: snapshot.hasData
+                      ? null
+                      : const Icon(Icons.business_outlined),
+                ),
               ),
-            )));
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      _text(row, 'displayName'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (row['sponsored'] == true)
+                      Text(
+                        s.servicesDirectorySponsored,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (_text(row, 'townCity').isNotEmpty)
+                          Text(_text(row, 'townCity')),
+                        if (distance is num)
+                          Text(
+                            '${NumberFormat('0.#', locale).format(distance)} ${s.servicesDirectoryMiles}',
+                          ),
+                        if (row['online'] == true) Text(s.servicesOnline),
+                      ],
+                    ),
+                    if (row['rating'] case final num rating)
+                      Text(
+                        '★ ${NumberFormat('0.#', locale).format(rating)} (${row['reviewCount']})',
+                      ),
+                    if (_text(row, 'spokenLanguages').isNotEmpty)
+                      Text(_text(row, 'spokenLanguages')),
+                    Text(
+                      directoryList(row['services']).map(_service).join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
 class ServiceDirectoryProfilePage extends StatefulWidget {
-  const ServiceDirectoryProfilePage(
-      {super.key,
-      required this.repository,
-      required this.providerId,
-      this.reviews,
-      this.contactOpened,
-      this.openUrl});
+  const ServiceDirectoryProfilePage({
+    super.key,
+    required this.repository,
+    required this.providerId,
+    this.reviews,
+    this.contactOpened,
+    this.openUrl,
+  });
   final ServiceDirectoryRepository repository;
   final String providerId;
   final ServiceReviewRepository? reviews;
   final void Function(String providerId, DirectoryContact contact)?
-      contactOpened;
+  contactOpened;
   final Future<bool> Function(Uri)? openUrl;
 
   @override
@@ -661,13 +1129,16 @@ class ServiceDirectoryProfilePage extends StatefulWidget {
 
 class _ProfileState extends State<ServiceDirectoryProfilePage> {
   int _galleryLimit = 6;
-  late Future<Map<String, dynamic>> _profile =
-      widget.repository.profile(widget.providerId);
+  late Future<Map<String, dynamic>> _profile = widget.repository.profile(
+    widget.providerId,
+  );
   final _images = <String, Future<Uint8List>>{};
 
   Future<Uint8List>? _image(Object? id) => id is String
       ? _images.putIfAbsent(
-          id, () => widget.repository.image(widget.providerId, id))
+          id,
+          () => widget.repository.image(widget.providerId, id),
+        )
       : null;
 
   Future<void> _open(DirectoryContact action, Uri target) async {
@@ -677,7 +1148,8 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
       unawaited(repo.contact(widget.providerId, action).onError((_, __) {}));
     }
     try {
-      final open = widget.openUrl ??
+      final open =
+          widget.openUrl ??
           (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
       if (await open(target)) {
         widget.contactOpened?.call(widget.providerId, action);
@@ -687,15 +1159,18 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
       // A missing phone/email handler should leave the profile usable.
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.servicesDirectoryContactError)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(s.servicesDirectoryContactError)));
     }
   }
 
   Future<void> _report() async {
     final s = mobileStrings(context);
     final choice = await showDialog<(String, String)>(
-        context: context, builder: (_) => const _ReportDialog());
+      context: context,
+      builder: (_) => const _ReportDialog(),
+    );
     if (choice == null || !mounted) return;
     var result = s.servicesDirectoryReported;
     try {
@@ -713,114 +1188,147 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
   Widget build(BuildContext context) {
     final s = mobileStrings(context);
     return Scaffold(
-        appBar: AppBar(title: Text(s.profile)),
-        body: SafeArea(
-            child: FutureBuilder(
+      appBar: AppBar(title: Text(s.profile)),
+      body: SafeArea(
+        child: FutureBuilder(
           future: _profile,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Center(
-                  child: OutlinedButton.icon(
-                      onPressed: () => setState(() => _profile =
-                          widget.repository.profile(widget.providerId)),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(s.retry)));
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(
+                    () =>
+                        _profile = widget.repository.profile(widget.providerId),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(s.retry),
+                ),
+              );
             }
             final row = snapshot.data;
             if (row == null) {
               return const Center(child: CircularProgressIndicator());
             }
             final media = row['media'] as Map? ?? const {};
-            final gallery =
-                (media['gallery'] as List? ?? const []).whereType<String>();
+            final gallery = (media['gallery'] as List? ?? const [])
+                .whereType<String>();
             final contacts = directoryContacts(row['contacts'] as Map?);
             return Center(
-                child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                FutureBuilder<Uint8List>(
-                    future: _image(media['logo']),
-                    builder: (_, logo) => FutureBuilder<Uint8List>(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    FutureBuilder<Uint8List>(
+                      future: _image(media['logo']),
+                      builder: (_, logo) => FutureBuilder<Uint8List>(
                         future: _image(media['cover']),
                         builder: (_, cover) => StroykaProfileHeader(
-                              title: _text(row, 'displayName'),
-                              subtitle: _text(row, 'townCity'),
-                              fallbackIcon: Icons.business,
-                              margin: EdgeInsets.zero,
-                              privateAvatar:
-                                  logo.hasData ? MemoryImage(logo.data!) : null,
-                              privateCover: cover.hasData
-                                  ? MemoryImage(cover.data!)
-                                  : null,
-                            ))),
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final action in contacts.entries)
-                    OutlinedButton.icon(
-                        onPressed: () => _open(action.key, action.value),
-                        icon: Icon(switch (action.key) {
-                          DirectoryContact.call => Icons.phone_outlined,
-                          DirectoryContact.email => Icons.email_outlined,
-                          DirectoryContact.website => Icons.open_in_new,
-                        }),
-                        label: Text(switch (action.key) {
-                          DirectoryContact.call => s.servicesDirectoryCall,
-                          DirectoryContact.email => s.servicesDirectoryEmail,
-                          DirectoryContact.website =>
-                            s.servicesDirectoryWebsite,
-                        })),
-                ]),
-                const SizedBox(height: 12),
-                if (_text(row, 'bio').isNotEmpty) Text(_text(row, 'bio')),
-                if (_text(row, 'spokenLanguages').isNotEmpty)
-                  Text(_text(row, 'spokenLanguages')),
-                if (row['online'] == true) Text(s.servicesOnline),
-                if (row['inPerson'] == true) Text(s.servicesInPerson),
-                const Divider(),
-                for (final item in directoryList(row['services']))
-                  ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(_service(item))),
-                if (gallery.isNotEmpty) ...[
-                  const Divider(),
-                  Text(s.servicesGallery),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final id in gallery.take(_galleryLimit))
-                      SizedBox.square(
-                          dimension: 96,
-                          child: FutureBuilder<Uint8List>(
-                            future: _image(id),
-                            builder: (_, snapshot) => snapshot.hasData
-                                ? Image.memory(snapshot.data!,
-                                    fit: BoxFit.cover)
-                                : const Icon(Icons.image_outlined),
-                          )),
-                  ]),
-                  if (gallery.length > _galleryLimit)
-                    TextButton(
-                      onPressed: () => setState(() => _galleryLimit += 6),
-                      child: Text(s.servicesMore),
+                          title: _text(row, 'displayName'),
+                          subtitle: _text(row, 'townCity'),
+                          fallbackIcon: Icons.business,
+                          margin: EdgeInsets.zero,
+                          privateAvatar: logo.hasData
+                              ? MemoryImage(logo.data!)
+                              : null,
+                          privateCover: cover.hasData
+                              ? MemoryImage(cover.data!)
+                              : null,
+                        ),
+                      ),
                     ),
-                ],
-                const Divider(),
-                ServicePublicReviews(
-                    profile: row,
-                    repository: widget.reviews,
-                    onChanged: () {
-                      setState(() => _profile =
-                          widget.repository.profile(widget.providerId));
-                    }),
-                Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final action in contacts.entries)
+                          OutlinedButton.icon(
+                            onPressed: () => _open(action.key, action.value),
+                            icon: Icon(switch (action.key) {
+                              DirectoryContact.call => Icons.phone_outlined,
+                              DirectoryContact.email => Icons.email_outlined,
+                              DirectoryContact.website => Icons.open_in_new,
+                            }),
+                            label: Text(switch (action.key) {
+                              DirectoryContact.call => s.servicesDirectoryCall,
+                              DirectoryContact.email =>
+                                s.servicesDirectoryEmail,
+                              DirectoryContact.website =>
+                                s.servicesDirectoryWebsite,
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (_text(row, 'bio').isNotEmpty) Text(_text(row, 'bio')),
+                    if (_text(row, 'spokenLanguages').isNotEmpty)
+                      Text(_text(row, 'spokenLanguages')),
+                    if (row['online'] == true) Text(s.servicesOnline),
+                    if (row['inPerson'] == true) Text(s.servicesInPerson),
+                    const Divider(),
+                    for (final item in directoryList(row['services']))
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(_service(item)),
+                      ),
+                    if (gallery.isNotEmpty) ...[
+                      const Divider(),
+                      Text(s.servicesGallery),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final id in gallery.take(_galleryLimit))
+                            SizedBox.square(
+                              dimension: 96,
+                              child: FutureBuilder<Uint8List>(
+                                future: _image(id),
+                                builder: (_, snapshot) => snapshot.hasData
+                                    ? Image.memory(
+                                        snapshot.data!,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : const Icon(Icons.image_outlined),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (gallery.length > _galleryLimit)
+                        TextButton(
+                          onPressed: () => setState(() => _galleryLimit += 6),
+                          child: Text(s.servicesMore),
+                        ),
+                    ],
+                    const Divider(),
+                    ServicePublicReviews(
+                      profile: row,
+                      repository: widget.reviews,
+                      onChanged: () {
+                        setState(
+                          () => _profile = widget.repository.profile(
+                            widget.providerId,
+                          ),
+                        );
+                      },
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
                         onPressed: _report,
                         icon: const Icon(Icons.flag_outlined),
-                        label: Text(s.servicesDirectoryReport))),
-              ]),
-            ));
+                        label: Text(s.servicesDirectoryReport),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
           },
-        )));
+        ),
+      ),
+    );
   }
 }
 
@@ -848,41 +1356,53 @@ class _ReportState extends State<_ReportDialog> {
       'contacts': s.servicesDirectoryContacts,
       'content': s.servicesDirectoryContent,
       'claims': s.servicesDirectoryClaims,
-      'fraud': s.servicesDirectoryFraud
+      'fraud': s.servicesDirectoryFraud,
     };
     return AlertDialog(
       title: Text(s.servicesDirectoryReport),
       scrollable: true,
       content: SizedBox(
-          width: 380,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _reason,
-                items: [
-                  for (final item in reasons.entries)
-                    DropdownMenuItem(
-                        value: item.key,
-                        child: Text(item.value,
-                            maxLines: 2, overflow: TextOverflow.ellipsis))
-                ],
-                onChanged: (value) => setState(() => _reason = value)),
+              isExpanded: true,
+              initialValue: _reason,
+              items: [
+                for (final item in reasons.entries)
+                  DropdownMenuItem(
+                    value: item.key,
+                    child: Text(
+                      item.value,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _reason = value),
+            ),
             const SizedBox(height: 8),
             TextField(
-                controller: _note,
-                maxLines: 3,
-                maxLength: 600,
-                decoration:
-                    InputDecoration(labelText: s.servicesDirectoryNote)),
-          ])),
+              controller: _note,
+              maxLines: 3,
+              maxLength: 600,
+              decoration: InputDecoration(labelText: s.servicesDirectoryNote),
+            ),
+          ],
+        ),
+      ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
         OutlinedButton(
-            onPressed: _reason == null
-                ? null
-                : () => Navigator.pop(context, (_reason!, _note.text.trim())),
-            child: Text(s.servicesDirectorySend))
+          onPressed: _reason == null
+              ? null
+              : () => Navigator.pop(context, (_reason!, _note.text.trim())),
+          child: Text(s.servicesDirectorySend),
+        ),
       ],
     );
   }

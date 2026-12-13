@@ -47,9 +47,9 @@ class ServiceDirectoryRepository {
         : DirectoryPlace(result.postcode, LatLng(result.lat, result.lng));
   }
 
-  Future<LatLng?> position() async {
+  Future<LatLng?> position({bool requestPermission = true}) async {
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (requestPermission && permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.denied ||

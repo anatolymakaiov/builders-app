@@ -19,15 +19,35 @@ function withServiceTesterAccess(handler, {db, project, error, availability = fa
   return async (request) => {
     if (!requiresTesterAccess(project())) return handler(request);
     const uid = request.auth?.uid;
+    const firestore = db();
+    const flagsRef = firestore.doc("feature_flags/stroyka_services");
     if (!uid || request.auth.token?.firebase?.sign_in_provider === "anonymous") {
+      if (registrationStatus) {
+        const flags = await flagsRef.get();
+        return {enabled: flags.get("universalAccessEnabled") === true &&
+          flags.get("providerOnboardingEnabled") === true && flags.get("catalogueEnabled") === true};
+      }
       if (availability) return {enabled: false};
       throw error("unauthenticated", "Sign in required.");
     }
-    const firestore = db();
     const [access, flags] = await firestore.getAll(
       firestore.doc("service_tester_access/" + uid),
-      firestore.doc("feature_flags/stroyka_services"),
+      flagsRef,
     );
+    if (flags.get("universalAccessEnabled") === true) {
+      if (registration && request.auth.token?.email_verified !== true) {
+        throw error("permission-denied", "Verify your email before registering.");
+      }
+      if (!registration && !registrationStatus) {
+        const person = await firestore.doc("users/" + uid).get();
+        if (!["worker", "employer", "admin", "service_provider"].includes(person.get("role"))) {
+          if (availability) return {enabled: false};
+          throw error("permission-denied", "An eligible account is required.");
+        }
+      }
+      // Do not redirect ordinary employment sign-ups to Provider registration.
+      return handler(request);
+    }
     if (flags.get("testerAccessEnabled") !== true || access.get("enabled") !== true) {
       if (availability) return {enabled: false};
       throw error("permission-denied", "Services is limited to approved testers.");

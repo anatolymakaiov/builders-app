@@ -1,4 +1,11 @@
 {
+  "servicesCategoryHeading": "Категорії послуг",
+  "servicesMatchingProviders": "Відповідні надавачі",
+  "servicesAdvancedSearch": "Розширений пошук",
+  "servicesUseAdvancedSearch": "Відкрити розширений пошук",
+  "servicesMobileNoProviders": "Відповідних надавачів не знайдено.",
+  "servicesSortDistance": "Відстань",
+  "servicesSortRating": "Рейтинг",
   "serviceAdminManagement": "Керування послугами",
   "serviceAdminOverview": "Огляд послуг",
   "serviceAdminProviders": "Надавачі послуг",

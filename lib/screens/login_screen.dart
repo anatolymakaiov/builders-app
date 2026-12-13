@@ -318,6 +318,20 @@ class _LoginScreenState extends State<LoginScreen> {
             email: address, password: passwordController.text);
         authCreated = true;
       }
+      if (auth.currentUser?.emailVerified != true) {
+        if (authCreated) await auth.currentUser?.sendEmailVerification();
+        if (!mounted) return;
+        final home = widget.postRegistrationHomeBuilder;
+        if (home != null) {
+          Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: home), (_) => false);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(strings.servicesVerify)));
+        }
+        return;
+      }
+      await auth.currentUser?.getIdToken(true);
       await ServiceProviderWorkspaceRepository().begin();
       await ServiceProviderRegistrationIntent.clear();
       if (!mounted) return;

@@ -33,7 +33,8 @@ service cloud.firestore {
 
     function isServicesTester() {
       let flags = /databases/$(database)/documents/feature_flags/stroyka_services;
-      return !exists(flags) || get(flags).data.get("testerAccessEnabled", false) != true
+      return !exists(flags) || get(flags).data.get("universalAccessEnabled", false) == true
+        || get(flags).data.get("testerAccessEnabled", false) != true
         || get(/databases/$(database)/documents/service_tester_access/$(uid()))
           .data.get("enabled", false) == true;
     }

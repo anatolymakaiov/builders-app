@@ -60,7 +60,7 @@ class _Repo extends ServiceDirectoryRepository {
   Future<bool> available() async => allowed;
 
   @override
-  Future<LatLng?> position() async => current;
+  Future<LatLng?> position({bool requestPermission = true}) async => current;
 
   @override
   Future<List<DirectoryPlace>> places(String text) async => const [
@@ -110,6 +110,27 @@ void size(WidgetTester tester, double width) {
 }
 
 void main() {
+  testWidgets('mobile catalogue searches automatically and prefills Advanced Search',
+      (tester) async {
+    size(tester, 390);
+    final repo = _Repo();
+    await tester.pumpWidget(app(ServiceDirectoryPage(
+        repository: repo, catalogue: testCatalogue, mobileCatalogue: true)));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Training & Certification'));
+    await tester.pumpAndSettle();
+    expect(repo.searches.single['categoryId'], 'training_certification');
+    expect(repo.searches.single['mode'], 'online');
+    expect(repo.searches.single['sort'], 'rating');
+    expect(find.text('Midlands Training'), findsOneWidget);
+    await tester.tap(find.byTooltip('Advanced search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsWidgets);
+    expect(find.widgetWithText(InputChip, 'Training & Certification'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('only supported, non-injectable contact URIs are built', () {
     final contacts = directoryContacts({
       'telephone': '+44 (121) 123-4567',

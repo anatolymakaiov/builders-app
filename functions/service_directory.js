@@ -89,8 +89,9 @@ function matchedServices(projection, services, filters, termIds, approvals, now)
   return [...new Map(matches.map((entry) => [entry.id, entry])).values()];
 }
 
-function sortKey(row) {
-  return [row.sponsored ? 0 : 1, row.distanceMiles ?? 0,
+function sortKey(row, sort = "distance") {
+  const orderValue = sort === "rating" ? -(row.rating ?? 0) : row.distanceMiles ?? 0;
+  return [row.sponsored ? 0 : 1, orderValue,
     normalize(row.displayName), row.providerId];
 }
 
@@ -234,9 +235,11 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
   async function search(request) {
     const {db, uid} = await viewer(request);
     const input = request.data || {};
-    const {categoryId, subcategoryId, serviceId, cursor, mode, origin, radius} = input;
+    const {categoryId, subcategoryId, serviceId, cursor, mode, origin, radius,
+      sort = "distance"} = input;
     if (![categoryId, subcategoryId, serviceId].every((value) => value == null || validId(value)) ||
         !["local", "online"].includes(mode) ||
+        !["distance", "rating"].includes(sort) ||
         (mode === "local" && (!ukPoint(origin) || !RADII.has(radius))) ||
         (mode === "online" && (origin != null || radius != null)) ||
         (input.query != null && (typeof input.query !== "string" || input.query.length > 80)) ||
@@ -245,7 +248,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const query = normalize(input.query ?? "");
     const language = normalize(input.language ?? "");
     if (query && (query.length < 2 || query.length > 40)) invalid();
-    const filters = {mode, categoryId, subcategoryId, serviceId, query, language,
+    const filters = {mode, categoryId, subcategoryId, serviceId, query, language, sort,
       ...(mode === "local" ? {origin: {lat: origin.lat, lng: origin.lng}, radius} : {})};
     const sig = hash(JSON.stringify([uid, filters])).slice(0, 24);
     let after = null;
@@ -321,11 +324,11 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
         services: matched.slice(0, 4).map(brief), rating, reviewCount: count,
         sponsored: grant.featured, logo: media.logo});
     }
-    results.sort((a, b) => order(sortKey(a), sortKey(b)));
-    const remaining = after ? results.filter((row) => order(sortKey(row), after) > 0) : results;
+    results.sort((a, b) => order(sortKey(a, sort), sortKey(b, sort)));
+    const remaining = after ? results.filter((row) => order(sortKey(row, sort), after) > 0) : results;
     const items = remaining.slice(0, 16);
     const nextCursor = remaining.length > items.length ? Buffer.from(
-      JSON.stringify([sig, sortKey(items.at(-1))])).toString("base64url") : null;
+      JSON.stringify([sig, sortKey(items.at(-1), sort)])).toString("base64url") : null;
     return {items, nextCursor};
   }
   async function reviewPage(db, id, cursor) {

@@ -1,4 +1,11 @@
 {
+  "servicesCategoryHeading": "Kategorie usług",
+  "servicesMatchingProviders": "Pasujący usługodawcy",
+  "servicesAdvancedSearch": "Wyszukiwanie zaawansowane",
+  "servicesUseAdvancedSearch": "Użyj wyszukiwania zaawansowanego",
+  "servicesMobileNoProviders": "Nie znaleziono pasujących usługodawców.",
+  "servicesSortDistance": "Odległość",
+  "servicesSortRating": "Ocena",
   "serviceAdminManagement": "Zarządzanie usługami",
   "serviceAdminOverview": "Przegląd usług",
   "serviceAdminProviders": "Usługodawcy",

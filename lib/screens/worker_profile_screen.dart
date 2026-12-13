@@ -1695,7 +1695,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                         ? ServiceDirectoryEntry(
                             key: ValueKey('services:$userId'),
                             uid: userId,
-                            iconOnly: true)
+                            iconOnly: true,
+                            mobileCatalogue: true,
+                            initialLocality:
+                                (data['postcode'] ?? data['townCity'] ?? location)
+                                    .toString())
                         : !isMyProfile && currentRole == "employer"
                             ? ProfileCommunicationService.circleAction(
                                 icon: Icons.phone,

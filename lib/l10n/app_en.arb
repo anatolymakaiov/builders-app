@@ -1,4 +1,11 @@
 {
+  "servicesCategoryHeading": "Service categories",
+  "servicesMatchingProviders": "Matching providers",
+  "servicesAdvancedSearch": "Advanced search",
+  "servicesUseAdvancedSearch": "Use advanced search",
+  "servicesMobileNoProviders": "No matching providers found.",
+  "servicesSortDistance": "Distance",
+  "servicesSortRating": "Rating",
   "serviceAdminManagement": "Services Management",
   "serviceAdminOverview": "Services Overview",
   "serviceAdminProviders": "Service Providers",

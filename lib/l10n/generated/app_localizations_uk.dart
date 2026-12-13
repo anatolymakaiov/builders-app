@@ -10,6 +10,27 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesCategoryHeading => 'Категорії послуг';
+
+  @override
+  String get servicesMatchingProviders => 'Відповідні надавачі';
+
+  @override
+  String get servicesAdvancedSearch => 'Розширений пошук';
+
+  @override
+  String get servicesUseAdvancedSearch => 'Відкрити розширений пошук';
+
+  @override
+  String get servicesMobileNoProviders => 'Відповідних надавачів не знайдено.';
+
+  @override
+  String get servicesSortDistance => 'Відстань';
+
+  @override
+  String get servicesSortRating => 'Рейтинг';
+
+  @override
   String get serviceAdminManagement => 'Керування послугами';
 
   @override

@@ -4,6 +4,33 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {withServiceTesterAccess, serviceFeature} = require("../service_tester_access");
 
+test("universal Services bypasses legacy grants but not auth or email verification", async () => {
+  const values = new Map([
+    ["feature_flags/stroyka_services", {universalAccessEnabled: true,
+      catalogueEnabled: true, providerOnboardingEnabled: true}],
+    ["users/worker", {role: "worker"}],
+    ["users/employer", {role: "employer"}],
+  ]);
+  const doc = (path) => ({get: async () => record(path), path});
+  const record = (path) => ({get: (key) => values.get(path)?.[key]});
+  const opts = {db: () => ({doc, getAll: async (...refs) => refs.map(({path}) => record(path))}),
+    project: () => "builder-jobs-app", error: (code) => Object.assign(Error(code), {code})};
+  const call = (uid, verified = false) => ({auth: {uid, token: {email_verified: verified}}});
+  const handler = async () => ({enabled: true});
+  const ordinary = withServiceTesterAccess(handler, opts);
+  await assert.rejects(ordinary({}), {code: "unauthenticated"});
+  await assert.rejects(ordinary(call("no-profile")), {code: "permission-denied"});
+  for (const role of ["worker", "employer"]) {
+    assert.deepEqual(await ordinary(call(role)), {enabled: true});
+  }
+  const status = withServiceTesterAccess(handler, {...opts, availability: true, registrationStatus: true});
+  assert.deepEqual(await status({}), {enabled: true});
+  assert.deepEqual(await status(call("no-profile", true)), {enabled: true});
+  const begin = withServiceTesterAccess(handler, {...opts, registration: true});
+  await assert.rejects(begin(call("no-profile")), {code: "permission-denied"});
+  assert.deepEqual(await begin(call("no-profile", true)), {enabled: true});
+});
+
 test("pilot flags cannot activate without a server-verified UID grant", async () => {
   const values = {testerAccessEnabled: true, "testerPilot.publicDirectory": true};
   const flags = {get: (key) => values[key]};

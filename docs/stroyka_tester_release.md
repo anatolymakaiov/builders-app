@@ -4,6 +4,20 @@ Baseline: `2778a7cf381873bd5d1f613f38eebc20756db40f`. Repository:
 `anatolymakaiov/builders-app`, `main`. Production: `builder-jobs-app`.
 Staging: `stroyka-staging`; no staging changes. Publication is partial.
 
+### Automatic catalogue access (13 December 2026)
+
+The 36 Services callables were updated. Production now enables catalogue and
+directory for eligible signed-in Worker/Employer accounts without UID grants.
+Guest catalogue, registration and Admin calls were denied. Provider onboarding
+and Sandbox billing are still off. The higher-risk rules package needed for
+universal Provider onboarding did not pass deployment review; deployed Rules
+and chat behaviour were not changed in this phase. Retain the email-verification
+gate and test its new client path before enabling onboarding. This does not
+assign paid or test entitlements, publish provider data, or change Employer Billing.
+
+The catalogue-first native UI and Provider email-verification step are source
+changes for the next iOS/Android build, not part of the installed Build 21.
+
 ## Verified production rollout (12 December 2026)
 
 ### Closed Services pilot (13 December 2026)

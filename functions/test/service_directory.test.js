@@ -15,6 +15,19 @@ const NOW = Date.UTC(2026, 11, 11);
 const stamp = Timestamp.fromMillis;
 const ends = stamp(NOW + 86400000);
 
+test("rating orders confirmed scores ahead of unrated organic results without removing sponsorship", () => {
+  const {order, sortKey} = require("../service_directory");
+  const rows = [
+    {providerId: "unrated", displayName: "A", rating: null, distanceMiles: 1},
+    {providerId: "rated", displayName: "B", rating: 4.4, distanceMiles: 7},
+    {providerId: "sponsored", displayName: "C", rating: null, sponsored: true},
+  ];
+  const sort = (mode) => [...rows].sort((a, b) => order(sortKey(a, mode), sortKey(b, mode)))
+    .map((row) => row.providerId);
+  assert.deepEqual(sort("rating"), ["sponsored", "rated", "unrated"]);
+  assert.deepEqual(sort("distance"), ["sponsored", "unrated", "rated"]);
+});
+
 test("miles and bounding cells cover the radius, including near cell edges", () => {
   assert.ok(miles(birmingham, manchester) > 70 && miles(birmingham, manchester) < 72);
   assert.ok(!cover(birmingham, 25).includes(cell(manchester)));

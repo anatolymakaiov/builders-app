@@ -95,6 +95,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _mediaError = false,
       _loadError = false;
   bool _verify = false, _conflict = false;
+  bool _verifyBeforeCreation = false;
   List<String> _missing = [];
 
   @override
@@ -119,12 +120,23 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     });
     try {
       if (widget.resumeCreation) {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null) {
+          await user.reload();
+          final refreshed = FirebaseAuth.instance.currentUser;
+          if (refreshed?.uid != widget.uid || refreshed?.emailVerified != true) {
+            if (mounted) setState(() => _verifyBeforeCreation = true);
+            return;
+          }
+          await refreshed?.getIdToken(true);
+        }
         await _repo.begin();
         await ServiceProviderRegistrationIntent.clear();
       }
       final loaded = await _repo.get();
       if (!mounted) return;
       setState(() {
+        _verifyBeforeCreation = false;
         _workspace = loaded;
         _basket = ProviderServiceBasket(loaded.selections);
         _type = loaded.text('providerType');
@@ -709,6 +721,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
               Text(s.servicesCouldNotSave),
               _actions([_action(s.retry, _busy ? null : _load)])
             ])
+          : _verifyBeforeCreation
+              ? _column([
+                  Text(s.servicesVerify),
+                  _actions([
+                    _action(s.servicesSendVerification, _busy ? null : _sendVerification),
+                    _action(s.retry, _busy ? null : _load),
+                  ]),
+                ])
           : workspace == null
               ? const Center(child: CircularProgressIndicator())
               : !complete

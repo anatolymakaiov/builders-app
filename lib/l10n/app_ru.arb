@@ -1,4 +1,11 @@
 {
+  "servicesCategoryHeading": "Категории услуг",
+  "servicesMatchingProviders": "Подходящие поставщики",
+  "servicesAdvancedSearch": "Расширенный поиск",
+  "servicesUseAdvancedSearch": "Открыть расширенный поиск",
+  "servicesMobileNoProviders": "Подходящие поставщики не найдены.",
+  "servicesSortDistance": "Расстояние",
+  "servicesSortRating": "Рейтинг",
   "serviceAdminManagement": "Управление услугами",
   "serviceAdminOverview": "Обзор услуг",
   "serviceAdminProviders": "Поставщики услуг",

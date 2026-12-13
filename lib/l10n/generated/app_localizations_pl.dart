@@ -10,6 +10,28 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesCategoryHeading => 'Kategorie usług';
+
+  @override
+  String get servicesMatchingProviders => 'Pasujący usługodawcy';
+
+  @override
+  String get servicesAdvancedSearch => 'Wyszukiwanie zaawansowane';
+
+  @override
+  String get servicesUseAdvancedSearch => 'Użyj wyszukiwania zaawansowanego';
+
+  @override
+  String get servicesMobileNoProviders =>
+      'Nie znaleziono pasujących usługodawców.';
+
+  @override
+  String get servicesSortDistance => 'Odległość';
+
+  @override
+  String get servicesSortRating => 'Ocena';
+
+  @override
   String get serviceAdminManagement => 'Zarządzanie usługami';
 
   @override

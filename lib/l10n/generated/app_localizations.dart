@@ -102,6 +102,48 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesCategoryHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Service categories'**
+  String get servicesCategoryHeading;
+
+  /// No description provided for @servicesMatchingProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching providers'**
+  String get servicesMatchingProviders;
+
+  /// No description provided for @servicesAdvancedSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced search'**
+  String get servicesAdvancedSearch;
+
+  /// No description provided for @servicesUseAdvancedSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use advanced search'**
+  String get servicesUseAdvancedSearch;
+
+  /// No description provided for @servicesMobileNoProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching providers found.'**
+  String get servicesMobileNoProviders;
+
+  /// No description provided for @servicesSortDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get servicesSortDistance;
+
+  /// No description provided for @servicesSortRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get servicesSortRating;
+
   /// No description provided for @serviceAdminManagement.
   ///
   /// In en, this message translates to:

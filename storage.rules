@@ -39,6 +39,7 @@ service firebase.storage {
       let identity = firestore.get(userPath()).data;
       let flags = /databases/(default)/documents/feature_flags/stroyka_services;
       return (!firestore.exists(flags)
+          || firestore.get(flags).data.get("universalAccessEnabled", false) == true
           || firestore.get(flags).data.get("testerAccessEnabled", false) != true
           || firestore.get(/databases/(default)/documents/service_tester_access/$(request.auth.uid))
             .data.get("enabled", false) == true)
