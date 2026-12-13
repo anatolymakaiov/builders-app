@@ -40,7 +40,10 @@ service cloud.firestore {
 
     function servicesDirectoryEnabled() {
       let path = /databases/$(database)/documents/feature_flags/stroyka_services;
-      return exists(path) && get(path).data.get("publicDirectoryEnabled", false) == true;
+      let flags = get(path).data;
+      return flags.get("publicDirectoryEnabled", false) == true
+        || (flags.get("testerAccessEnabled", false) == true && isServicesTester()
+          && flags.get("testerPilot", {}).get("publicDirectory", false) == true);
     }
 
     match /service_tester_access/{userId} {

@@ -6,6 +6,27 @@ Staging: `stroyka-staging`; no staging changes. Publication is partial.
 
 ## Verified production rollout (12 December 2026)
 
+### Closed Services pilot (13 December 2026)
+
+Three verified existing accounts (Worker, Employer and Admin) are allowlisted.
+Worker and Employer can open Services from Profile; Admin can use **Services
+Management** in the Admin Command Center. The pilot enables catalogue,
+directory and supporting review/statistics/administration callables, with the
+usual role, publication and entitlement checks. No Provider or test plan has
+been assigned. Use a separate email-verified Provider account with no
+employment profile and approve its UID for registration before granting a
+dated `testing` entitlement for Basic, Professional or Featured.
+
+Public feature flags and Sandbox payments remain off. The pilot is checked
+after UID authorization on the server. The limited production Rules releases
+are Firestore `2f960f89-bc31-4956-84a9-0569b60e3ffb` and Storage
+`cb1452a1-87c8-473d-ac98-19f534efc1ce`. They modify only Services access;
+the legacy chat rules remain pending cutover. Thirty-seven scoped Functions
+were released, including the entitlement index trigger (no production retry).
+The checks covered local allowed/denied cases and denied unauthenticated
+production catalogue, directory and registration calls. The three accounts'
+actual screens still need manual validation.
+
 | Component | Observed result |
 | --- | --- |
 | Hosting | Production version `86f66cc63502bbc6`, release `1797104847076000`. Both domains returned HTTP 200 and JavaScript SHA-256 `f29ec8239707f53b82adbb96bfa8ba061ffd788a78cdd3053fe4df2045b8b191`, matching the local release built from `dda6d3577b0f000162d49582eef33dd690bf53ac`. The authenticated Employer Jobs page rendered on desktop (1440 x 900) and portrait (390 x 844); no browser console errors were captured. Other roles were not production-smoked. |
