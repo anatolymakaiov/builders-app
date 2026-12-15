@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
+import 'package:image_picker/image_picker.dart';
 import 'package:test_app/l10n/generated/app_localizations.dart';
 import 'package:test_app/l10n/mobile_locale.dart';
 import 'package:test_app/services/service_provider_workspace.dart';
@@ -32,7 +37,92 @@ final ipaf = {
   'officialCode': 'IPAF 3a'
 };
 
+class _PhotoWorkspace extends ServiceProviderWorkspaceRepository {
+  _PhotoWorkspace({required super.call, required this.photos});
+
+  final List<Uint8List> photos;
+
+  @override
+  Future<List<XFile>> selectPhotos() async =>
+      photos.map(XFile.fromData).toList();
+
+  @override
+  Future<Uint8List> preparePhoto(XFile file) => file.readAsBytes();
+}
+
 void main() {
+  testWidgets('gallery draft deduplicates and only retries failed uploads', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 950);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    Uint8List photo(int red) => image.encodePng(
+      image.Image(width: 1, height: 1)..setPixelRgb(0, 0, red, 0, 0),
+    );
+    final first = photo(100);
+    final second = photo(200);
+    final attempts = <String>[];
+    final repo = _PhotoWorkspace(
+      photos: [first, second, first],
+      call: (name, data) async {
+        if (name == 'listServiceProviderMedia') return {'items': []};
+        if (name == 'addServiceProviderMedia') {
+          final bytes = data['jpegBase64'] as String;
+          attempts.add(bytes);
+          if (attempts.length == 2) throw StateError('Test upload failure');
+          return {};
+        }
+        expect(name, 'getServiceProviderWorkspace');
+        return {'completed': true, 'providerType': 'sole_trader'};
+      },
+    );
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ServiceProviderWorkspaceView(
+        uid: 'provider',
+        repository: repo,
+        onSignOut: () async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(
+      tester.element(find.byType(ServiceProviderWorkspaceView)),
+    );
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choosePhotos() async {
+      await tap(find.byTooltip(s.editProfile));
+      await tap(find.widgetWithText(ChoiceChip, s.photos));
+      await tap(find.text(s.servicesAddPhoto));
+      expect(find.byTooltip(s.removePhoto), findsNWidgets(2));
+      expect(attempts, isEmpty);
+    }
+
+    await tap(find.text(s.profile).last);
+    await choosePhotos();
+    await tap(find.text(s.cancel));
+    expect(find.text(s.servicesDiscardEdits), findsOneWidget);
+    await tap(find.widgetWithText(TextButton, s.cancel));
+    expect(find.byTooltip(s.editProfile), findsOneWidget);
+    await choosePhotos();
+    await tap(find.text(s.save));
+    expect(attempts, [base64Encode(first), base64Encode(second)]);
+    final retry = find.widgetWithText(TextButton, s.retry);
+    expect(retry, findsOneWidget);
+    await tap(retry);
+    expect(attempts, [base64Encode(first), base64Encode(second), base64Encode(second)]);
+    await tap(find.text(s.save));
+    expect(find.byTooltip(s.editProfile), findsOneWidget);
+  });
+
   testWidgets('Finish reports the actual missing field, not a public contact',
       (tester) async {
     var finishAttempts = 0;
@@ -43,7 +133,7 @@ void main() {
         throw FirebaseFunctionsException(
           code: 'failed-precondition',
           message: 'Complete the profile first.',
-          details: {'missing': ['townCity']},
+          details: const {'missing': ['townCity']},
         );
       }
       return {
@@ -181,8 +271,13 @@ void main() {
             tester.element(find.byType(ServiceProviderWorkspaceView)));
         await tester.tap(find.text(s.profile).last);
         await tester.pumpAndSettle();
-        expect(find.text(s.servicesEditContacts), findsOneWidget);
-        await tester.tap(find.text(s.servicesEditContacts));
+        expect(find.text(s.servicesEditContacts), findsNothing);
+        expect(find.byTooltip(s.editProfile), findsOneWidget);
+        await tester.tap(find.byTooltip(s.editProfile));
+        await tester.pumpAndSettle();
+        final contactEditor = find.widgetWithText(ChoiceChip, s.contacts);
+        await tester.ensureVisible(contactEditor);
+        await tester.tap(contactEditor);
         await tester.pumpAndSettle();
         expect(find.text(s.servicesShowWebsite), findsOneWidget);
         expect(tester.takeException(), isNull);

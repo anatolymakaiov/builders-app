@@ -34,6 +34,13 @@ test("provider projection does not inherit employment data, references, or verif
   assert.deepEqual(projected, {...published, location: {countryCode: "GB",
     townCity: "Manchester", postcodeOutward: "M1"}});
   assert.equal(publicProviderProjection(providerId, provider, draft), null);
+  const consent = publicProviderProjection(providerId, provider, {...published,
+    professionalInfo: "Independent adviser", publishProfessionalInfo: true,
+    vatNumber: "PRIVATE", professionalInsurance: "PRIVATE", licenceNumber: "PRIVATE"});
+  assert.equal(consent.professionalInfo, "Independent adviser");
+  assert.equal(consent.vatNumber, undefined);
+  assert.equal(consent.professionalInsurance, undefined);
+  assert.equal(consent.licenceNumber, undefined);
   assert.equal(publicProviderProjection(providerId, provider,
     {...published, providerId: "someone-else"}), null);
   assert.equal(publicProviderProjection(providerId, {...provider, moderationHold: true},
@@ -98,7 +105,29 @@ test("Firestore and callable rules keep provider accounts out of employment", {
     await assert.rejects(employmentCall("submitVacancyEditReview",
       {jobId: "legacy-vacancy", proposedChanges: {description: "Updated"}}),
     {code: "permission-denied"});
-    await assert.rejects(employmentCall("createAccountLinkSession"), {code: "failed-precondition"});
+    const accountCall = (uid, name, data = {}) => functions[name].run({auth: {uid}, data});
+    const link = async (source, target) => {
+      const session = await accountCall(source, "createAccountLinkSession");
+      const data = {sessionToken: session.sessionToken};
+      assert.deepEqual(await accountCall(target, "redeemAccountLinkSession", data), {linked: true});
+      await assert.rejects(accountCall(target, "redeemAccountLinkSession", data),
+        {code: "failed-precondition"});
+    };
+    await link("worker", providerId);
+    await link(providerId, "provider-b");
+    await link(providerId, "employer");
+    const {accounts} = await accountCall(providerId, "listLinkedAccounts");
+    assert.deepEqual(accounts.map(({uid}) => uid).sort(),
+      ["employer", providerId, "provider-b", "worker"].sort());
+    assert.equal(accounts.find(({uid}) => uid === providerId).displayName, draft.displayName);
+    await assert.rejects(accountCall("moderator", "createAccountLinkSession"),
+      {code: "permission-denied"});
+    await server.doc("users/other-provider").set(provider);
+    await assert.rejects(accountCall(providerId, "createLinkedAccountSwitchToken",
+      {targetUid: "other-provider"}), {code: "permission-denied"});
+    await server.doc("users/other-provider").update({suspended: true});
+    await assert.rejects(accountCall("other-provider", "createAccountLinkSession"),
+      {code: "failed-precondition"});
 
     const account = db.doc("service_provider_accounts/" + providerId);
     const user = db.doc("users/" + providerId);

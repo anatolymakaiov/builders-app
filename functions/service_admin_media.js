@@ -49,13 +49,17 @@ function createServiceAdminMedia({db: getDb, bucket, active, error, stamp}) {
       throw error("not-found", "Profile unavailable.");
     }
     if (action === "list") {
-      const [media, previous] = await Promise.all([items.limit(82).get(), manifest.get()]);
+      const [media, previous] = await Promise.all([
+        items.where("kind", "in", KINDS).limit(82).get(), manifest.get(),
+      ]);
       const approved = previous.get("sourceById") || {};
-      return {items: media.docs.map((item) => ({id: item.id, kind: item.get("kind"),
+      return {items: media.docs.filter((item) => KINDS.includes(item.get("kind")))
+        .map((item) => ({id: item.id, kind: item.get("kind"),
         approved: Object.values(approved).includes(item.id)}))};
     }
     if (action === "preview") {
-      if (typeof id !== "string" || !ID.test(id) || !(await items.doc(id).get()).exists) {
+      if (typeof id !== "string" || !ID.test(id) ||
+          !KINDS.includes((await items.doc(id).get()).get("kind"))) {
         throw error("not-found", "Review image unavailable.");
       }
       return {jpegBase64: (await readJpeg(privatePath(providerId, id))).toString("base64")};

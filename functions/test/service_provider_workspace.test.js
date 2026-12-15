@@ -160,12 +160,23 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.equal([...objects.values()][0].options.metadata.firebaseStorageDownloadTokens, undefined);
     await media.remove(request(owner, {id: replacement.id}));
     assert.equal(objects.size, 0);
+    const gallery = await media.add(request(owner, {kind: "gallery", jpegBase64}, false));
+    const duplicate = await media.add(request(owner, {kind: "gallery", jpegBase64}, false));
+    assert.equal(duplicate.id, gallery.id);
+    assert.equal(objects.size, 1);
+    const document = await media.add(request(owner, {kind: "document", jpegBase64}, false));
+    assert.notEqual(document.id, gallery.id);
+    await assert.rejects(media.read(request(outsider, {id: document.id})), {code: "not-found"});
+    assert.equal((await db.doc("service_provider_public_media/" + owner).get()).exists, false);
     const company = await workspace.save(request(outsider, {revision: 0, action: "complete",
       fields: {providerType: "limited_company", displayName: "Test company", bio: "Synthetic", online: true,
-        telephone: "unfinished"},
+        telephone: "unfinished", professionalInfo: "Private professional note", vatNumber: "PRIVATEVAT"},
       serviceIds: [leaves[0]]}, false));
     assert.equal(company.completed, true);
     assert.equal(company.publicationState, "draft");
+    assert.equal(company.vatNumber, "PRIVATEVAT");
+    assert.equal(company.preview.professionalInfo, undefined);
+    assert.equal(company.preview.vatNumber, undefined);
     await assert.rejects(workspace.save(request(outsider, {revision: 1, action: "request_review"})),
       {code: "failed-precondition", details: {missing: ["contact"]}});
   } finally {

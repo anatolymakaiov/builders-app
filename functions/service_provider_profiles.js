@@ -73,6 +73,8 @@ function publicProviderProjection(providerId, identity, account) {
     ...(Object.keys(contacts).length ? {contacts} : {}),
     ...(account.online === true ? {online: true} : {}),
     ...(account.inPerson === true ? {inPerson: true} : {}),
+    ...(account.publishProfessionalInfo === true && account.professionalInfo
+      ? {professionalInfo: text(account.professionalInfo, 600)} : {}),
     ...(account.spokenLanguages ? {spokenLanguages: text(account.spokenLanguages, 160)} : {})};
 }
 

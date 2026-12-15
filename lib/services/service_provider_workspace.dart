@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -74,12 +75,12 @@ class SelectedProviderService {
     this.code,
   });
   factory SelectedProviderService.fromJson(Map data) => SelectedProviderService(
-        data['id'] as String,
-        data['name'] as String,
-        data['rootId'] as String,
-        data['parentId'] as String,
-        code: data['code'] as String?,
-      );
+    data['id'] as String,
+    data['name'] as String,
+    data['rootId'] as String,
+    data['parentId'] as String,
+    code: data['code'] as String?,
+  );
   factory SelectedProviderService.fromEntry(ServiceTaxonomyEntry value) =>
       SelectedProviderService(
         value.id,
@@ -98,7 +99,7 @@ class SelectedProviderService {
 
 class ProviderServiceBasket {
   ProviderServiceBasket(Iterable<SelectedProviderService> values)
-      : _values = {for (final value in values) value.id: value};
+    : _values = {for (final value in values) value.id: value};
   final Map<String, SelectedProviderService> _values;
   Iterable<SelectedProviderService> get values => _values.values;
   List<String> get ids => _values.keys.toList(growable: false);
@@ -139,13 +140,22 @@ class ServiceProviderWorkspaceRepository {
     FirebaseFunctions? functions,
     this._auth,
     TaxonomyCall? call,
-  }) : _call = call ??
-            ((name, data) async {
-              final result = await (functions ?? FirebaseFunctions.instance)
-                  .httpsCallable(name)
-                  .call<dynamic>(data);
-              return Map<String, dynamic>.from(result.data as Map);
-            });
+    String? ownerUid,
+  }) : _call =
+           call ??
+           ((name, data) async {
+             if (ownerUid != null &&
+                 (FirebaseAuth.instance.currentUser?.uid != ownerUid)) {
+                throw FirebaseFunctionsException(
+                  code: 'unauthenticated',
+                  message: 'The active account changed.',
+                );
+             }
+             final result = await (functions ?? FirebaseFunctions.instance)
+                 .httpsCallable(name)
+                 .call<dynamic>(data);
+             return Map<String, dynamic>.from(result.data as Map);
+           });
 
   final FirebaseAuth? _auth;
   final TaxonomyCall _call;
@@ -159,10 +169,9 @@ class ServiceProviderWorkspaceRepository {
   Future<void> begin({
     required String termsVersion,
     required String language,
-  }) async =>
-      _call('beginServiceProviderRegistration', {
-        'terms': {'version': termsVersion, 'language': language},
-      });
+  }) async => _call('beginServiceProviderRegistration', {
+    'terms': {'version': termsVersion, 'language': language},
+  });
   Future<ProviderWorkspace> get() async =>
       ProviderWorkspace(await _call('getServiceProviderWorkspace', {}));
   Future<ProviderWorkspace> save(
@@ -172,17 +181,16 @@ class ServiceProviderWorkspaceRepository {
     int? step,
     String? action,
     String? preferredPlanId,
-  }) async =>
-      ProviderWorkspace(
-        await _call('saveServiceProviderWorkspace', {
-          'revision': revision,
-          'fields': fields,
-          if (serviceIds != null) 'serviceIds': serviceIds,
-          if (step != null) 'step': step,
-          if (action != null) 'action': action,
-          if (preferredPlanId != null) 'preferredPlanId': preferredPlanId,
-        }),
-      );
+  }) async => ProviderWorkspace(
+    await _call('saveServiceProviderWorkspace', {
+      'revision': revision,
+      'fields': fields,
+      if (serviceIds != null) 'serviceIds': serviceIds,
+      if (step != null) 'step': step,
+      if (action != null) 'action': action,
+      if (preferredPlanId != null) 'preferredPlanId': preferredPlanId,
+    }),
+  );
   Future<void> refreshIdentity() async {
     final user = (_auth ?? FirebaseAuth.instance).currentUser;
     await user?.reload();
@@ -205,9 +213,9 @@ class ServiceProviderWorkspaceRepository {
   }
 
   Future<Uint8List> imageBytes(String id) async => base64Decode(
-        (await _call('readServiceProviderMedia', {'id': id}))['jpegBase64']
-            as String,
-      );
+    (await _call('readServiceProviderMedia', {'id': id}))['jpegBase64']
+        as String,
+  );
 
   Future<bool> pickAndUpload(String kind) async {
     final file = await ImagePicker().pickImage(
@@ -217,13 +225,41 @@ class ServiceProviderWorkspaceRepository {
       imageQuality: 90,
     );
     if (file == null) return false;
+    await uploadPhoto(file, kind);
+    return true;
+  }
+
+  Future<List<XFile>> selectPhotos() => ImagePicker().pickMultiImage(
+    maxWidth: 2000,
+    maxHeight: 2000,
+    imageQuality: 90,
+  );
+
+  Future<Uint8List?> selectHeaderPhoto() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2000,
+      maxHeight: 2000,
+      imageQuality: 90,
+    );
+    return file == null ? null : await preparePhoto(file);
+  }
+
+  Future<Uint8List> preparePhoto(XFile file) async {
     if (await file.length() > 15 * 1024 * 1024) throw const FormatException();
-    final bytes = await compute(encodeProviderImage, await file.readAsBytes());
+    return compute(encodeProviderImage, await file.readAsBytes());
+  }
+
+  String photoKey(Uint8List bytes) => sha256.convert(bytes).toString();
+
+  Future<void> uploadPhoto(XFile file, String kind) async =>
+      uploadPreparedPhoto(await preparePhoto(file), kind);
+
+  Future<void> uploadPreparedPhoto(Uint8List bytes, String kind) async {
     await _call('addServiceProviderMedia', {
       'kind': kind,
       'jpegBase64': base64Encode(bytes),
     });
-    return true;
   }
 
   Future<void> removeImage(String id) async =>

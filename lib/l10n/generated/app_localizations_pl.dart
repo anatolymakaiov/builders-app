@@ -10,6 +10,35 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesDiscardEdits => 'Odrzucić niezapisane zmiany profilu?';
+
+  @override
+  String get servicesVatNumber => 'Numer rejestracyjny VAT';
+
+  @override
+  String get servicesMembership => 'Członkostwo zawodowe';
+
+  @override
+  String get servicesRegistrationAuthority => 'Organ rejestrujący';
+
+  @override
+  String get servicesLicenceNumber => 'Numer licencji';
+
+  @override
+  String get servicesInsurance => 'Ubezpieczenie zawodowe';
+
+  @override
+  String get servicesPublishProfessional =>
+      'Prześlij dodatkowy opis do moderacji przed publikacją';
+
+  @override
+  String get servicesPrivateDocuments =>
+      'Załączaj tylko zdjęcia certyfikatów. Nie przesyłaj dokumentów tożsamości ani poufnych danych. Załączniki są prywatne.';
+
+  @override
+  String get servicesAddDocument => 'Dodaj zdjęcia certyfikatów';
+
+  @override
   String get servicesCategoryHeading => 'Kategorie usług';
 
   @override

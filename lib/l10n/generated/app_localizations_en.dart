@@ -10,6 +10,35 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesDiscardEdits => 'Discard unsaved profile changes?';
+
+  @override
+  String get servicesVatNumber => 'VAT registration number';
+
+  @override
+  String get servicesMembership => 'Professional membership';
+
+  @override
+  String get servicesRegistrationAuthority => 'Registration authority';
+
+  @override
+  String get servicesLicenceNumber => 'Licence number';
+
+  @override
+  String get servicesInsurance => 'Professional insurance';
+
+  @override
+  String get servicesPublishProfessional =>
+      'Submit the additional professional summary for public display';
+
+  @override
+  String get servicesPrivateDocuments =>
+      'Attach only relevant certificate images. Never upload identity or confidential documents. Attachments stay private.';
+
+  @override
+  String get servicesAddDocument => 'Add certificate images';
+
+  @override
   String get servicesCategoryHeading => 'Service categories';
 
   @override

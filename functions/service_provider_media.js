@@ -2,14 +2,14 @@
 
 const {serviceFeature} = require("./service_tester_access");
 
-const {randomBytes} = require("node:crypto");
+const {createHash, randomBytes} = require("node:crypto");
 const jpeg = require("jpeg-js");
 const {PRIVATE, eligibleProvider} = require("./service_provider_profiles");
 const {removeRenditions, publicPath} = require("./service_admin_media");
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_GALLERY = 80;
-const KINDS = ["logo", "cover", "gallery"];
+const KINDS = ["logo", "cover", "gallery", "document"];
 const mediaId = /^[a-f0-9]{32}$/;
 
 function sanitizedImage(value) {
@@ -48,7 +48,7 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
   const storagePath = (uid, id) => "service_provider_private_media/" + uid + "/" + id;
   async function list(request) {
     const {items} = await owner(request);
-    const docs = (await items.orderBy("createdAt").limit(MAX_GALLERY + 2).get()).docs;
+    const docs = (await items.orderBy("createdAt").limit(MAX_GALLERY * 2 + 2).get()).docs;
     return {items: docs.map((doc) => ({id: doc.id, kind: doc.get("kind")}))};
   }
   async function read(request) {
@@ -66,6 +66,7 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
     if (!KINDS.includes(kind)) throw error("invalid-argument", "Invalid image kind.");
     const bytes = sanitizedImage(request.data?.jpegBase64);
     if (!bytes) throw error("invalid-argument", "Unsupported image.");
+    const digest = createHash("sha256").update(bytes).digest("hex");
     const {uid, db, items, account} = scope;
     const id = randomBytes(16).toString("hex");
     const bucket = getBucket();
@@ -86,14 +87,17 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
             !serviceFeature(flag, "providerOnboarding") || !serviceFeature(flag, "catalogue")) {
           throw error("permission-denied", "Services account required.");
         }
-        if (kind === "gallery" && existing.size >= MAX_GALLERY) {
-          throw error("resource-exhausted", "Gallery safety limit reached.");
+        const duplicate = existing.docs.find((doc) =>
+          doc.get("kind") === kind && doc.get("digest") === digest);
+        if (duplicate) return {duplicate: duplicate.id};
+        if (["gallery", "document"].includes(kind) && existing.size >= MAX_GALLERY) {
+          throw error("resource-exhausted", "Private media safety limit reached.");
         }
-        const replaced = kind === "gallery" ? [] : existing.docs;
+        const replaced = ["gallery", "document"].includes(kind) ? [] : existing.docs;
         const sources = replaced.map((doc) => doc.id);
         const renditions = await removeRenditions(tx, db.collection("service_provider_public_media").doc(uid), sources);
         for (const doc of replaced) tx.delete(doc.ref);
-        tx.create(items.doc(id), {kind, createdAt: serverTime()});
+        tx.create(items.doc(id), {kind, digest, createdAt: serverTime()});
         // Serialize uploads and edits even when the query result was empty.
         tx.update(account, {mediaUpdatedAt: serverTime()});
         return {sources, renditions};
@@ -101,6 +105,10 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
     } catch (failure) {
       await object.delete({ignoreNotFound: true}).catch(() => {});
       throw failure;
+    }
+    if (old.duplicate) {
+      await object.delete({ignoreNotFound: true});
+      return {id: old.duplicate, kind};
     }
     await Promise.all([...old.sources.map((oldId) => storagePath(uid, oldId)),
       ...old.renditions.map((id) => publicPath(uid, id))].map((path) =>

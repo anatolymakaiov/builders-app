@@ -635,6 +635,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> enterWithBiometric() async {
+    if (loading) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       setState(() => loading = true);
@@ -646,7 +647,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         if (!mounted) return;
 
-        if (result.needsPasswordLogin) {
+        if (result.cancelled || result.needsPasswordLogin) {
           await openPasswordLogin();
           return;
         }
@@ -695,6 +696,8 @@ class _LoginScreenState extends State<LoginScreen> {
         }
 
         widget.onSessionUnlocked?.call();
+      } else if (result.cancelled) {
+        await openPasswordLogin();
       } else {
         await showBiometricFailureDialog(result);
       }

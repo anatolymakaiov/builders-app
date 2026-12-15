@@ -47,6 +47,10 @@ class StroykaProfileHeader extends StatelessWidget {
   final Widget? rightBottomAction;
   final EdgeInsetsGeometry margin;
   final double avatarSize;
+  final VoidCallback? onAvatarPressed;
+  final VoidCallback? onCoverPressed;
+  final String? avatarActionLabel;
+  final String? coverActionLabel;
 
   const StroykaProfileHeader({
     super.key,
@@ -63,6 +67,10 @@ class StroykaProfileHeader extends StatelessWidget {
     this.rightBottomAction,
     this.margin = const EdgeInsets.fromLTRB(12, 12, 12, 10),
     this.avatarSize = 88,
+    this.onAvatarPressed,
+    this.onCoverPressed,
+    this.avatarActionLabel,
+    this.coverActionLabel,
   });
 
   @override
@@ -73,139 +81,159 @@ class StroykaProfileHeader extends StatelessWidget {
     final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
     final headerHeight = hasControls ? 220.0 : (hasSubtitle ? 210.0 : 188.0);
 
-    return AppCard(
-      margin: margin,
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: headerHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (privateCover != null)
-                Image(image: privateCover!, fit: BoxFit.cover)
-              else if (hasHeaderImage)
-                if (kIsWeb)
-                  AppCachedImage(
-                    imageUrl: headerImage,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: headerHeight,
-                  )
-                else
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: appCachedImageProvider(headerImage),
-                        fit: BoxFit.cover,
-                      ),
+    final avatar = privateAvatar != null
+        ? CircleAvatar(radius: avatarSize / 2, backgroundImage: privateAvatar)
+        : StroykaAvatar(
+            imageUrl: avatarUrl,
+            fallbackIcon: fallbackIcon,
+            size: avatarSize,
+          );
+    final cover = ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        height: headerHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (privateCover != null)
+              Image(image: privateCover!, fit: BoxFit.cover)
+            else if (hasHeaderImage)
+              if (kIsWeb)
+                AppCachedImage(
+                  imageUrl: headerImage,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: headerHeight,
+                )
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    image: DecorationImage(
+                      image: appCachedImageProvider(headerImage),
+                      fit: BoxFit.cover,
                     ),
-                  ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.08),
-                      Colors.black.withValues(alpha: 0.16),
-                    ],
                   ),
                 ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.08),
+                    Colors.black.withValues(alpha: 0.16),
+                  ],
+                ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.82),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      width: 1,
-                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.82),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    width: 1,
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (hasControls)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: 0,
-                          child: headerControls!,
-                        ),
-                      if (leadingHeaderAction != null)
-                        Positioned(
-                            left: 0, top: 0, child: leadingHeaderAction!),
-                      Center(
-                        child: Padding(
-                          padding: EdgeInsets.only(top: hasControls ? 8 : 0),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (privateAvatar != null)
-                                CircleAvatar(
-                                  radius: avatarSize / 2,
-                                  backgroundImage: privateAvatar,
-                                )
-                              else
-                                StroykaAvatar(
-                                  imageUrl: avatarUrl,
-                                  fallbackIcon: fallbackIcon,
-                                  size: avatarSize,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (hasControls)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        child: headerControls!,
+                      ),
+                    if (leadingHeaderAction != null)
+                      Positioned(left: 0, top: 0, child: leadingHeaderAction!),
+                    Center(
+                      child: Padding(
+                        padding: EdgeInsets.only(top: hasControls ? 8 : 0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (onAvatarPressed == null)
+                              avatar
+                            else
+                              Tooltip(
+                                message: avatarActionLabel ?? '',
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: onAvatarPressed,
+                                  child: avatar,
                                 ),
-                              const SizedBox(height: 8),
+                              ),
+                            const SizedBox(height: 8),
+                            Text(
+                              title,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            if (hasSubtitle) ...[
+                              const SizedBox(height: 3),
                               Text(
-                                title,
+                                subtitle!.trim(),
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.ink,
+                                  color: AppColors.muted,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (hasSubtitle) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  subtitle!.trim(),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.muted,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
                             ],
-                          ),
+                          ],
                         ),
                       ),
-                      if (leftBottomAction != null)
-                        Positioned(
-                          left: 0,
-                          bottom: 0,
-                          child: leftBottomAction!,
+                    ),
+                    if (onCoverPressed != null)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: IconButton.filledTonal(
+                          tooltip: coverActionLabel,
+                          onPressed: onCoverPressed,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
                         ),
-                      if (rightBottomAction != null)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: rightBottomAction!,
-                        ),
-                    ],
-                  ),
+                      ),
+                    if (leftBottomAction != null)
+                      Positioned(left: 0, bottom: 0, child: leftBottomAction!),
+                    if (rightBottomAction != null)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: rightBottomAction!,
+                      ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+    return AppCard(
+      margin: margin,
+      padding: EdgeInsets.zero,
+      child: onCoverPressed == null
+          ? cover
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: onCoverPressed,
+              child: cover,
+            ),
     );
   }
 }
@@ -213,11 +241,13 @@ class StroykaProfileHeader extends StatelessWidget {
 class StroykaTabBar extends StatelessWidget {
   final List<String> labels;
   final EdgeInsetsGeometry margin;
+  final ValueChanged<int>? onTap;
 
   const StroykaTabBar({
     super.key,
     required this.labels,
     this.margin = const EdgeInsets.symmetric(horizontal: 12),
+    this.onTap,
   });
 
   @override
@@ -235,6 +265,7 @@ class StroykaTabBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: TabBar(
+            onTap: onTap,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             dividerColor: Colors.transparent,

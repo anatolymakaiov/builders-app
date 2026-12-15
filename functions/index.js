@@ -41,7 +41,7 @@ const {createServiceAdmin} = require("./service_admin");
 const {createServiceAdminMedia} = require("./service_admin_media");
 const {withServiceTesterAccess} = require("./service_tester_access");
 const {isStagingProject, stageOrigin} = require("./service_billing_environment");
-const {PRIVATE: serviceProviderAccounts, isServiceProvider,
+const {PRIVATE: serviceProviderAccounts, isServiceProvider, eligibleProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
 const {identityInUse} = require("./registration_identity_lookup");
@@ -983,9 +983,18 @@ function assertLinkableUser(snapshot) {
       "Administrator accounts cannot be linked.",
     );
   }
-  if (isServiceProvider(data)) {
-    throw new HttpsError("failed-precondition", "Services account linking is not available yet.");
+  if (isServiceProvider(data) && !eligibleProvider(data)) {
+    throw new HttpsError("failed-precondition", "This Services account is unavailable.");
   }
+}
+
+async function linkedAccountIdentity(db, snapshot) {
+  const identity = accountIdentity(snapshot.id, snapshot.data() || {});
+  if (!isServiceProvider(snapshot.data())) return identity;
+  const profile = await db.collection(serviceProviderAccounts).doc(snapshot.id).get();
+  return profile.get("providerId") === snapshot.id
+    ? {...identity, displayName: cleanText(profile.get("displayName")) || identity.displayName}
+    : identity;
 }
 
 async function linkAccountUids(transaction, sourceUid, targetUid, {allowPending = false} = {}) {
@@ -1083,9 +1092,9 @@ exports.listLinkedAccounts = onCall(async (request) => {
     memberIds.map((memberUid) => db.collection("users").doc(memberUid).get()),
   );
   return {
-    accounts: snapshots
+    accounts: await Promise.all(snapshots
       .filter((snapshot) => snapshot.exists)
-      .map((snapshot) => accountIdentity(snapshot.id, snapshot.data() || {})),
+      .map((snapshot) => linkedAccountIdentity(db, snapshot))),
   };
 });
 
@@ -1118,7 +1127,7 @@ exports.linkAuthenticatedAccount = onCall(async (request) => {
   await db.runTransaction(
     (transaction) => linkAccountUids(transaction, sourceUid, targetUid),
   );
-  return { linked: true, target: accountIdentity(targetUid, targetUser.data()) };
+  return { linked: true, target: await linkedAccountIdentity(db, targetUser) };
 });
 
 exports.createLinkedAccountSwitchToken = onCall(async (request) => {
@@ -1137,9 +1146,7 @@ exports.createLinkedAccountSwitchToken = onCall(async (request) => {
     db.collection("users").doc(targetUid).get(),
     db.collection("users").doc(sourceUid).get(),
   ]);
-  if (isServiceProvider(sourceUser.data())) {
-    throw new HttpsError("failed-precondition", "Services account switching is not available yet.");
-  }
+  assertLinkableUser(sourceUser);
   assertLinkableUser(targetUser);
   const sourceGroupId = cleanText(sourceMember.data()?.groupId);
   const targetGroupId = cleanText(targetMember.data()?.groupId);

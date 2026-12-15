@@ -10,9 +10,20 @@ import '../services/service_billing_repository.dart';
 import '../services/service_directory_repository.dart';
 
 String billingPlanName(AppLocalizations s, Object? value) => switch (value) {
-      'service_basic' => s.serviceBillingBasic,
-      'service_professional' => s.serviceBillingProfessional,
-      'service_featured' => s.serviceBillingFeatured,
+  'service_basic' => s.serviceBillingBasic,
+  'service_professional' => s.serviceBillingProfessional,
+  'service_featured' => s.serviceBillingFeatured,
+  _ => s.serviceBillingNone,
+};
+
+String serviceBillingStatusLabel(AppLocalizations s, Object? status) =>
+    switch (status) {
+      'pending' => s.pending,
+      'active' => s.active,
+      'past_due' => s.serviceBillingPastDue,
+      'cancelled' => s.serviceBillingCancelled,
+      'expired' => s.serviceBillingExpired,
+      'suspended' => s.serviceBillingSuspended,
       _ => s.serviceBillingNone,
     };
 
@@ -100,7 +111,7 @@ class _BillingState extends State<ServiceBillingPanel> {
     return date == null
         ? ''
         : DateFormat.yMMMd(Localizations.localeOf(context).languageCode)
-            .format(date);
+              .format(date);
   }
 
   Future<void> _select(Map plan, {bool change = false}) async {
@@ -194,8 +205,9 @@ class _BillingState extends State<ServiceBillingPanel> {
                   child: Text(s.cancel),
                 ),
                 OutlinedButton(
-                  onPressed:
-                      accepted ? () => Navigator.pop(context, true) : null,
+                  onPressed: accepted
+                      ? () => Navigator.pop(context, true)
+                      : null,
                   child: Text(action),
                 ),
               ],
@@ -240,15 +252,7 @@ class _BillingState extends State<ServiceBillingPanel> {
     final next = data?['nextPlan'] as Map?;
     final grant = data?['accessGrant'] as Map?;
     final grantPlan = grant?['plan'] as Map?;
-    final status = switch (data?['status']) {
-      'pending' => s.pending,
-      'active' => s.active,
-      'past_due' => s.serviceBillingPastDue,
-      'cancelled' => s.serviceBillingCancelled,
-      'expired' => s.serviceBillingExpired,
-      'suspended' => s.serviceBillingSuspended,
-      _ => s.serviceBillingNone,
-    };
+    final status = serviceBillingStatusLabel(s, data?['status']);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -295,8 +299,9 @@ class _BillingState extends State<ServiceBillingPanel> {
                 ),
               if (browser)
                 OutlinedButton.icon(
-                  onPressed:
-                      _busy ? null : () => _load(operation: _repo.refresh),
+                  onPressed: _busy
+                      ? null
+                      : () => _load(operation: _repo.refresh),
                   icon: const Icon(Icons.refresh),
                   label: Text(s.serviceBillingSync),
                 ),
@@ -352,8 +357,9 @@ class _BillingState extends State<ServiceBillingPanel> {
                         data['canChange'] == true &&
                         active?['id'] != plan['id'])
                       OutlinedButton(
-                        onPressed:
-                            _busy ? null : () => _select(plan, change: true),
+                        onPressed: _busy
+                            ? null
+                            : () => _select(plan, change: true),
                         child: Text(s.serviceBillingChange),
                       ),
                   ],
@@ -375,8 +381,7 @@ class _BillingState extends State<ServiceBillingPanel> {
                   'confirmed' || 'paid_out' => s.serviceBillingSettled,
                   'failed' ||
                   'charged_back' ||
-                  'customer_approval_denied' =>
-                    s.serviceBillingFailed,
+                  'customer_approval_denied' => s.serviceBillingFailed,
                   'cancelled' => s.serviceBillingCancelled,
                   _ => s.pending,
                 }),

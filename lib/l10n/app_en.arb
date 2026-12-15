@@ -1,4 +1,13 @@
 {
+  "servicesDiscardEdits": "Discard unsaved profile changes?",
+  "servicesVatNumber": "VAT registration number",
+  "servicesMembership": "Professional membership",
+  "servicesRegistrationAuthority": "Registration authority",
+  "servicesLicenceNumber": "Licence number",
+  "servicesInsurance": "Professional insurance",
+  "servicesPublishProfessional": "Submit the additional professional summary for public display",
+  "servicesPrivateDocuments": "Attach only relevant certificate images. Never upload identity or confidential documents. Attachments stay private.",
+  "servicesAddDocument": "Add certificate images",
   "servicesCategoryHeading": "Service categories",
   "servicesMatchingProviders": "Matching providers",
   "servicesAdvancedSearch": "Advanced search",

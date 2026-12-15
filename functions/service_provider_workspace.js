@@ -11,8 +11,11 @@ const TERMS_VERSION = "2026-05-20";
 const TERMS_LANGUAGES = ["en", "ru", "uk", "pl"];
 const LIMITS = {displayName: 100, bio: 1200, townCity: 80, address: 220, postcode: 12,
   telephone: 35, businessEmail: 160, website: 250, spokenLanguages: 160,
-  professionalInfo: 600, companyNumber: 12};
-const BOOLS = ["online", "inPerson", "publishTelephone", "publishEmail", "publishWebsite"];
+  professionalInfo: 600, companyNumber: 12, vatNumber: 32, professionalMembership: 160,
+  registrationAuthority: 160, licenceNumber: 80, qualifications: 400, certificates: 400,
+  professionalInsurance: 400};
+const BOOLS = ["online", "inPerson", "publishTelephone", "publishEmail", "publishWebsite",
+  "publishProfessionalInfo"];
 const allowed = new Set([...Object.keys(LIMITS), ...BOOLS, "providerType"]);
 const validId = (id) => typeof id === "string" && ID.test(id);
 const email = (value) => typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value);
@@ -38,7 +41,9 @@ function completion(profile, {forListing = true} = {}) {
     if (profile.publishWebsite) missing.push("website");
   }
   if (profile.postcode && !postcode(profile.postcode)) missing.push("postcode");
-  if (profile.companyNumber && !/^[A-Z0-9]{6,12}$/i.test(profile.companyNumber)) missing.push("companyNumber");
+  if (forListing && profile.companyNumber && !/^[A-Z0-9]{6,12}$/i.test(profile.companyNumber)) {
+    missing.push("companyNumber");
+  }
   return missing;
 }
 

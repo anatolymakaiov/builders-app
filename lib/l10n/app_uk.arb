@@ -1,4 +1,13 @@
 {
+  "servicesDiscardEdits": "Скасувати незбережені зміни профілю?",
+  "servicesVatNumber": "Реєстраційний номер ПДВ",
+  "servicesMembership": "Членство у професійній організації",
+  "servicesRegistrationAuthority": "Реєстраційний орган",
+  "servicesLicenceNumber": "Номер ліцензії",
+  "servicesInsurance": "Професійне страхування",
+  "servicesPublishProfessional": "Подати додатковий опис на модерацію для публікації",
+  "servicesPrivateDocuments": "Додавайте лише зображення сертифікатів. Не завантажуйте посвідчення особи чи конфіденційні документи. Вкладення залишаються приватними.",
+  "servicesAddDocument": "Додати зображення сертифікатів",
   "servicesCategoryHeading": "Категорії послуг",
   "servicesMatchingProviders": "Відповідні надавачі",
   "servicesAdvancedSearch": "Розширений пошук",

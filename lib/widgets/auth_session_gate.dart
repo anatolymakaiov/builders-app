@@ -135,8 +135,10 @@ class _ResolvedSessionState extends State<_ResolvedSession> {
           );
         }
         final resolution = snapshot.data!;
-        if (resolution.destination ==
-                AuthSessionDestination.serviceProviderUnavailable &&
+        if ((resolution.destination ==
+                    AuthSessionDestination.serviceProviderUnavailable ||
+                resolution.destination ==
+                    AuthSessionDestination.serviceProviderWorkspace) &&
             MultiAccountState.pendingSwitchTargetUid == widget.user.uid) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) MultiAccountState.markShellRefreshed(widget.user.uid);

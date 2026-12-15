@@ -1,4 +1,13 @@
 {
+  "servicesDiscardEdits": "Odrzucić niezapisane zmiany profilu?",
+  "servicesVatNumber": "Numer rejestracyjny VAT",
+  "servicesMembership": "Członkostwo zawodowe",
+  "servicesRegistrationAuthority": "Organ rejestrujący",
+  "servicesLicenceNumber": "Numer licencji",
+  "servicesInsurance": "Ubezpieczenie zawodowe",
+  "servicesPublishProfessional": "Prześlij dodatkowy opis do moderacji przed publikacją",
+  "servicesPrivateDocuments": "Załączaj tylko zdjęcia certyfikatów. Nie przesyłaj dokumentów tożsamości ani poufnych danych. Załączniki są prywatne.",
+  "servicesAddDocument": "Dodaj zdjęcia certyfikatów",
   "servicesCategoryHeading": "Kategorie usług",
   "servicesMatchingProviders": "Pasujący usługodawcy",
   "servicesAdvancedSearch": "Wyszukiwanie zaawansowane",

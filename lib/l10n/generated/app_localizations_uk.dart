@@ -10,6 +10,35 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesDiscardEdits => 'Скасувати незбережені зміни профілю?';
+
+  @override
+  String get servicesVatNumber => 'Реєстраційний номер ПДВ';
+
+  @override
+  String get servicesMembership => 'Членство у професійній організації';
+
+  @override
+  String get servicesRegistrationAuthority => 'Реєстраційний орган';
+
+  @override
+  String get servicesLicenceNumber => 'Номер ліцензії';
+
+  @override
+  String get servicesInsurance => 'Професійне страхування';
+
+  @override
+  String get servicesPublishProfessional =>
+      'Подати додатковий опис на модерацію для публікації';
+
+  @override
+  String get servicesPrivateDocuments =>
+      'Додавайте лише зображення сертифікатів. Не завантажуйте посвідчення особи чи конфіденційні документи. Вкладення залишаються приватними.';
+
+  @override
+  String get servicesAddDocument => 'Додати зображення сертифікатів';
+
+  @override
   String get servicesCategoryHeading => 'Категорії послуг';
 
   @override

@@ -154,7 +154,7 @@ class AuthPreferencesService {
         localizedReason: "Confirm biometric login for your STROYKA account",
         options: const AuthenticationOptions(
           biometricOnly: true,
-          stickyAuth: true,
+            stickyAuth: true,
         ),
       );
 
@@ -344,7 +344,7 @@ class AuthPreferencesService {
         localizedReason: "Use Face ID / Touch ID to enter STROYKA",
         options: const AuthenticationOptions(
           biometricOnly: true,
-          stickyAuth: true,
+          stickyAuth: false,
           useErrorDialogs: false,
         ),
       );
@@ -358,6 +358,15 @@ class AuthPreferencesService {
       );
     } on PlatformException catch (e) {
       switch (e.code) {
+        case 'UserCancel':
+        case 'SystemCancel':
+        case 'AppCancel':
+          return const BiometricLoginResult(
+            success: false,
+            message: "Biometric authentication was cancelled.",
+            cancelled: true,
+            needsPasswordLogin: true,
+          );
         case auth_error.notAvailable:
           return const BiometricLoginResult(
             success: false,

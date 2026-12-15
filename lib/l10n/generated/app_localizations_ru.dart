@@ -10,6 +10,36 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesDiscardEdits =>
+      'Отменить несохранённые изменения профиля?';
+
+  @override
+  String get servicesVatNumber => 'Регистрационный номер НДС';
+
+  @override
+  String get servicesMembership => 'Членство в профессиональной организации';
+
+  @override
+  String get servicesRegistrationAuthority => 'Регистрирующий орган';
+
+  @override
+  String get servicesLicenceNumber => 'Номер лицензии';
+
+  @override
+  String get servicesInsurance => 'Профессиональная страховка';
+
+  @override
+  String get servicesPublishProfessional =>
+      'Отправить дополнительное описание на модерацию для публикации';
+
+  @override
+  String get servicesPrivateDocuments =>
+      'Прикрепляйте только изображения сертификатов. Не загружайте удостоверения личности или конфиденциальные документы. Вложения остаются приватными.';
+
+  @override
+  String get servicesAddDocument => 'Добавить изображения сертификатов';
+
+  @override
   String get servicesCategoryHeading => 'Категории услуг';
 
   @override

@@ -1,4 +1,13 @@
 {
+  "servicesDiscardEdits": "Отменить несохранённые изменения профиля?",
+  "servicesVatNumber": "Регистрационный номер НДС",
+  "servicesMembership": "Членство в профессиональной организации",
+  "servicesRegistrationAuthority": "Регистрирующий орган",
+  "servicesLicenceNumber": "Номер лицензии",
+  "servicesInsurance": "Профессиональная страховка",
+  "servicesPublishProfessional": "Отправить дополнительное описание на модерацию для публикации",
+  "servicesPrivateDocuments": "Прикрепляйте только изображения сертификатов. Не загружайте удостоверения личности или конфиденциальные документы. Вложения остаются приватными.",
+  "servicesAddDocument": "Добавить изображения сертификатов",
   "servicesCategoryHeading": "Категории услуг",
   "servicesMatchingProviders": "Подходящие поставщики",
   "servicesAdvancedSearch": "Расширенный поиск",

@@ -102,6 +102,60 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesDiscardEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved profile changes?'**
+  String get servicesDiscardEdits;
+
+  /// No description provided for @servicesVatNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'VAT registration number'**
+  String get servicesVatNumber;
+
+  /// No description provided for @servicesMembership.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional membership'**
+  String get servicesMembership;
+
+  /// No description provided for @servicesRegistrationAuthority.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration authority'**
+  String get servicesRegistrationAuthority;
+
+  /// No description provided for @servicesLicenceNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence number'**
+  String get servicesLicenceNumber;
+
+  /// No description provided for @servicesInsurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional insurance'**
+  String get servicesInsurance;
+
+  /// No description provided for @servicesPublishProfessional.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit the additional professional summary for public display'**
+  String get servicesPublishProfessional;
+
+  /// No description provided for @servicesPrivateDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach only relevant certificate images. Never upload identity or confidential documents. Attachments stay private.'**
+  String get servicesPrivateDocuments;
+
+  /// No description provided for @servicesAddDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Add certificate images'**
+  String get servicesAddDocument;
+
   /// No description provided for @servicesCategoryHeading.
   ///
   /// In en, this message translates to:

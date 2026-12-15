@@ -373,8 +373,10 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     if (!row) throw error("not-found", "Profile unavailable.");
     const reviews = await reviewPage(db, id);
     if (onView) await onView(db, uid, id, "view").catch(() => {});
-    const {displayName, bio, location, spokenLanguages, online, inPerson, contacts} = row.profile;
-    return {providerId: id, displayName, bio, townCity: location?.townCity ?? "",
+    const {displayName, bio, location, spokenLanguages, online, inPerson, contacts,
+      providerType, professionalInfo} = row.profile;
+    return {providerId: id, displayName, bio, providerType, townCity: location?.townCity ?? "",
+      ...(professionalInfo ? {professionalInfo} : {}),
       spokenLanguages: spokenLanguages ?? "", online: online === true, inPerson: inPerson === true,
       contacts: contacts ?? {}, services: row.services, rating: row.rating, reviewCount: row.count,
       media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};

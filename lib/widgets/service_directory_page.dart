@@ -15,6 +15,7 @@ import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_theme.dart';
 import 'profile_circle_icon.dart';
+import 'service_provider_profile_content.dart';
 import 'service_review_views.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
@@ -1220,7 +1221,9 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                         future: _image(media['cover']),
                         builder: (_, cover) => StroykaProfileHeader(
                           title: _text(row, 'displayName'),
-                          subtitle: _text(row, 'townCity'),
+                          subtitle: row['providerType'] == null
+                              ? _text(row, 'townCity')
+                              : providerTypeLabel(s, row['providerType']),
                           fallbackIcon: Icons.business,
                           margin: EdgeInsets.zero,
                           privateAvatar: logo.hasData
@@ -1233,7 +1236,10 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Wrap(
+                    ServiceProviderProfileContent(
+                      data: row,
+                      services: directoryList(row['services']).map(_service).toList(),
+                      contacts: contacts.isEmpty ? Text(s.noContacts) : Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
@@ -1254,23 +1260,11 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                             }),
                           ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (_text(row, 'bio').isNotEmpty) Text(_text(row, 'bio')),
-                    if (_text(row, 'spokenLanguages').isNotEmpty)
-                      Text(_text(row, 'spokenLanguages')),
-                    if (row['online'] == true) Text(s.servicesOnline),
-                    if (row['inPerson'] == true) Text(s.servicesInPerson),
-                    const Divider(),
-                    for (final item in directoryList(row['services']))
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(_service(item)),
                       ),
-                    if (gallery.isNotEmpty) ...[
-                      const Divider(),
-                      Text(s.servicesGallery),
+                      photos: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      if (gallery.isEmpty) Text(s.noWorkPhotos),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -1295,9 +1289,9 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                           onPressed: () => setState(() => _galleryLimit += 6),
                           child: Text(s.servicesMore),
                         ),
-                    ],
-                    const Divider(),
-                    ServicePublicReviews(
+                      ],
+                      ),
+                      reviews: ServicePublicReviews(
                       profile: row,
                       repository: widget.reviews,
                       onChanged: () {
@@ -1307,6 +1301,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                           ),
                         );
                       },
+                      ),
                     ),
                     Align(
                       alignment: Alignment.centerLeft,
