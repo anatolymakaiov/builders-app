@@ -1791,8 +1791,38 @@ abstract class AppLocalizations {
   /// No description provided for @servicesRequired.
   ///
   /// In en, this message translates to:
-  /// **'Complete the required profile fields and choose a public contact method.'**
+  /// **'Complete the indicated fields.'**
   String get servicesRequired;
+
+  /// No description provided for @servicesPublicContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Public contacts'**
+  String get servicesPublicContacts;
+
+  /// No description provided for @servicesEnablePublicContact.
+  ///
+  /// In en, this message translates to:
+  /// **'To submit your listing, enable visibility for at least one valid phone number, business email or HTTPS website.'**
+  String get servicesEnablePublicContact;
+
+  /// No description provided for @servicesInvalidPublicContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct this public contact'**
+  String get servicesInvalidPublicContact;
+
+  /// No description provided for @servicesProposalSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Request submitted for review.'**
+  String get servicesProposalSubmitted;
+
+  /// No description provided for @servicesProposalSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The request could not be sent. Check your connection and try again.'**
+  String get servicesProposalSendFailed;
 
   /// No description provided for @servicesVerify.
   ///

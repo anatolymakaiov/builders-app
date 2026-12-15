@@ -6,6 +6,8 @@ void main() {
   test('provider cancellation does not become a login error', () {
     expect(SocialAuthService.isCancellation('popup-closed-by-user'), isTrue);
     expect(SocialAuthService.isCancellation('cancelled'), isTrue);
+    expect(SocialAuthService.isCancellation('web-context-canceled'), isTrue);
+    expect(SocialAuthService.isCancellation('web-context-cancelled'), isTrue);
     expect(SocialAuthService.isCancellation('wrong-password'), isFalse);
   });
 

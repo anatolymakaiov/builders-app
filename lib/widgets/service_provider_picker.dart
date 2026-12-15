@@ -5,6 +5,7 @@ import '../l10n/mobile_strings.dart';
 import '../models/service_taxonomy_entry.dart';
 import '../services/service_provider_workspace.dart';
 import '../services/service_taxonomy_repository.dart';
+import '../theme/app_theme.dart' show AppColors;
 import 'service_provider_proposal.dart';
 
 class ServiceProviderPicker extends StatefulWidget {
@@ -118,6 +119,22 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
     }
   }
 
+  Widget _row(Widget child, {bool selected = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: selected ? AppColors.canvas : AppColors.surfaceAlt,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: selected ? AppColors.navy : AppColors.blueprintLine,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = mobileStrings(context);
@@ -136,19 +153,19 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
                   : '${s.servicesSelected} (${widget.basket.ids.length})'),
             ),
             if (!_selected)
-              TextButton(
+              OutlinedButton(
                   onPressed: () =>
                       requestProviderService(context, widget.catalogue),
                   child: Text(s.servicesMissing)),
             if (!_selected)
-              TextButton(
+              OutlinedButton(
                   onPressed: () =>
                       showProviderServiceRequests(context, widget.catalogue),
                   child: Text(s.serviceAdminRequests)),
           ]),
       const SizedBox(height: 12),
       if (_selected)
-        ...widget.basket.values.map((item) => ListTile(
+        ...widget.basket.values.map((item) => _row(ListTile(
               key: ValueKey('selected-${item.id}'),
               title: Text(item.name),
               subtitle: item.code == null ? null : Text(item.code!),
@@ -157,7 +174,7 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
                 icon: const Icon(Icons.remove_circle_outline),
                 tooltip: s.servicesRemove,
               ),
-            ))
+            ), selected: true))
       else ...[
         TextField(
           controller: _query,
@@ -180,7 +197,7 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
         if (_path.isNotEmpty && _query.text.trim().length < 2)
           Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: OutlinedButton.icon(
                   onPressed: () {
                     _path.removeLast();
                     _fetch();
@@ -196,7 +213,7 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
         for (final item in _rows)
           if (item.type == ServiceTaxonomyType.category ||
               item.type == ServiceTaxonomyType.subcategory)
-            ListTile(
+            _row(ListTile(
               key: ValueKey('catalogue-${item.id}'),
               leading: Icon(switch (item.icon) {
                 'accounting' => Icons.calculate_outlined,
@@ -226,11 +243,11 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
                 }
                 _fetch();
               },
-            )
+            ))
           else
-            CheckboxListTile(
+            _row(CheckboxListTile(
               key: ValueKey('catalogue-${item.id}'),
-              contentPadding: EdgeInsets.zero,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               title: Text(item.name),
               subtitle:
                   item.officialCode == null ? null : Text(item.officialCode!),
@@ -238,7 +255,7 @@ class _ServiceProviderPickerState extends State<ServiceProviderPicker> {
               onChanged: _writing
                   ? null
                   : (_) => _toggle(SelectedProviderService.fromEntry(item)),
-            ),
+            ), selected: widget.basket.contains(item.id)),
         if (_cursor != null && !_loading)
           TextButton(
               onPressed: () => _fetch(append: true),

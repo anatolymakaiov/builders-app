@@ -130,6 +130,13 @@ class SocialAuthService {
             credential: await _auth.signInWithProvider(AppleAuthProvider()),
           );
         case SocialProvider.facebook:
+          // iOS uses Firebase's existing OAuth callback scheme, not the
+          // unconfigured native Meta SDK.
+          if (Platform.isIOS) {
+            return SocialSignInResult(
+              credential: await _auth.signInWithProvider(FacebookAuthProvider()),
+            );
+          }
           final result = await FacebookAuth.instance.login();
           if (result.status == LoginStatus.cancelled) {
             return const SocialSignInResult(cancelled: true);
@@ -161,6 +168,8 @@ class SocialAuthService {
   static bool isCancellation(String code) =>
       code == 'popup-closed-by-user' ||
       code == 'cancelled-popup-request' ||
+      code == 'web-context-canceled' ||
+      code == 'web-context-cancelled' ||
       code == 'canceled' ||
       code == 'cancelled';
 

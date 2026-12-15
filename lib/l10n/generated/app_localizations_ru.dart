@@ -880,8 +880,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesMore => 'Загрузить ещё';
 
   @override
-  String get servicesRequired =>
-      'Заполните обязательные поля и выберите публичный способ связи.';
+  String get servicesRequired => 'Заполните указанные поля.';
+
+  @override
+  String get servicesPublicContacts => 'Публичные контакты';
+
+  @override
+  String get servicesEnablePublicContact =>
+      'Чтобы отправить профиль на рассмотрение, включите публичный показ хотя бы одного действительного контакта: телефона, рабочей почты или сайта с HTTPS.';
+
+  @override
+  String get servicesInvalidPublicContact => 'Исправьте публичный контакт';
+
+  @override
+  String get servicesProposalSubmitted => 'Запрос отправлен на рассмотрение.';
+
+  @override
+  String get servicesProposalSendFailed =>
+      'Не удалось отправить запрос. Проверьте соединение и повторите попытку.';
 
   @override
   String get servicesVerify =>

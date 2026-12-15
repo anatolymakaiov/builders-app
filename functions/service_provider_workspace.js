@@ -32,9 +32,11 @@ function completion(profile, {forListing = true} = {}) {
   if (forListing && (!profile.publishEmail || !email(profile.businessEmail)) &&
       (!profile.publishTelephone || !telephone(profile.telephone)) &&
       (!profile.publishWebsite || !httpsSource(profile.website))) missing.push("contact");
-  if ((profile.businessEmail && !email(profile.businessEmail)) ||
-      (profile.telephone && !telephone(profile.telephone)) ||
-      (profile.website && !httpsSource(profile.website))) missing.push("contactFormat");
+  if (forListing && missing.includes("contact")) {
+    if (profile.publishEmail) missing.push("businessEmail");
+    if (profile.publishTelephone) missing.push("telephone");
+    if (profile.publishWebsite) missing.push("website");
+  }
   if (profile.postcode && !postcode(profile.postcode)) missing.push("postcode");
   if (profile.companyNumber && !/^[A-Z0-9]{6,12}$/i.test(profile.companyNumber)) missing.push("companyNumber");
   return missing;
@@ -181,7 +183,11 @@ function createProviderWorkspace(getDb, error, serverTime) {
             {missing: ["verifiedEmail"]});
         }
         const missing = completion(next, {forListing: input.action === "request_review"});
-        if (missing.length) throw error("failed-precondition", "Complete the profile first.", {missing});
+        if (missing.length) {
+          // Codes only: never include contact values, addresses or user IDs.
+          console.info("services_profile_validation", {action: input.action, fields: missing});
+          throw error("failed-precondition", "Complete the profile first.", {missing});
+        }
         if (input.action === "request_review" && next.onboardingComplete !== true) {
           throw error("failed-precondition", "Complete onboarding first.");
         }

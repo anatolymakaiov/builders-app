@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,47 @@ final ipaf = {
 };
 
 void main() {
+  testWidgets('Finish reports the actual missing field, not a public contact',
+      (tester) async {
+    var finishAttempts = 0;
+    final repo = ServiceProviderWorkspaceRepository(call: (name, data) async {
+      if (name == 'saveServiceProviderWorkspace') {
+        expect(data['action'], 'complete');
+        finishAttempts++;
+        throw FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'Complete the profile first.',
+          details: {'missing': ['townCity']},
+        );
+      }
+      return {
+        'step': 6,
+        'revision': 4,
+        'providerType': 'sole_trader',
+        'completed': false,
+      };
+    });
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ServiceProviderWorkspaceView(
+        uid: 'provider',
+        onSignOut: () async {},
+        repository: repo,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(
+        tester.element(find.byType(ServiceProviderWorkspaceView)));
+    await tester.tap(find.text(s.completeRegistration));
+    await tester.pumpAndSettle();
+    expect(finishAttempts, 1);
+    expect(find.text(s.townCity), findsOneWidget);
+    expect(find.text(s.servicesEditLocation), findsOneWidget);
+    expect(find.text(s.servicesEnablePublicContact), findsNothing);
+  });
+
   testWidgets('picker persists across paths, global search and removal',
       (tester) async {
     final basket = ProviderServiceBasket([]);

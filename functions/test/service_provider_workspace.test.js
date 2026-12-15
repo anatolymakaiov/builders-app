@@ -9,7 +9,7 @@ const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore"
 const firebase = require("firebase/compat/app");
 require("firebase/compat/firestore");
 const {initializeTestEnvironment, assertFails} = require("@firebase/rules-unit-testing");
-const {createProviderWorkspace} = require("../service_provider_workspace");
+const {createProviderWorkspace, completion} = require("../service_provider_workspace");
 const {createProviderMedia, sanitizedImage} = require("../service_provider_media");
 const {createTaxonomyHandlers} = require("../service_taxonomy_api");
 
@@ -24,6 +24,19 @@ test("provider images must be decodable JPEG and are normalized", () => {
   const reencoded = sanitizedImage(jpegBase64);
   assert.ok(reencoded);
   assert.equal(jpeg.decode(reencoded).width, 8);
+});
+
+test("private drafts never require contact visibility; any one valid public contact is enough", () => {
+  const draft = {providerType: "sole_trader", serviceIds: ["demo_service"],
+    displayName: "Example", bio: "Example service", online: true, telephone: "unfinished"};
+  assert.deepEqual(completion(draft, {forListing: false}), []);
+  assert.deepEqual(completion(draft), ["contact"]);
+  assert.deepEqual(completion({...draft, publishTelephone: true}), ["contact", "telephone"]);
+  for (const contact of [
+    {publishTelephone: true, telephone: "0161 123 4567"},
+    {publishEmail: true, businessEmail: "office@example.test"},
+    {publishWebsite: true, website: "https://example.test"},
+  ]) assert.deepEqual(completion({...draft, ...contact}), []);
 });
 
 test("provider registration, cumulative drafts, safe contacts and media ownership", {
@@ -148,7 +161,8 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     await media.remove(request(owner, {id: replacement.id}));
     assert.equal(objects.size, 0);
     const company = await workspace.save(request(outsider, {revision: 0, action: "complete",
-      fields: {providerType: "limited_company", displayName: "Test company", bio: "Synthetic", online: true},
+      fields: {providerType: "limited_company", displayName: "Test company", bio: "Synthetic", online: true,
+        telephone: "unfinished"},
       serviceIds: [leaves[0]]}, false));
     assert.equal(company.completed, true);
     assert.equal(company.publicationState, "draft");

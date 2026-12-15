@@ -880,8 +880,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesMore => 'Wczytaj więcej';
 
   @override
-  String get servicesRequired =>
-      'Uzupełnij wymagane pola i wybierz publiczną metodę kontaktu.';
+  String get servicesRequired => 'Uzupełnij wskazane pola.';
+
+  @override
+  String get servicesPublicContacts => 'Dane kontaktowe widoczne publicznie';
+
+  @override
+  String get servicesEnablePublicContact =>
+      'Aby zgłosić profil, włącz widoczność co najmniej jednego prawidłowego kontaktu: telefonu, e-maila firmowego lub strony HTTPS.';
+
+  @override
+  String get servicesInvalidPublicContact => 'Popraw publiczne dane kontaktowe';
+
+  @override
+  String get servicesProposalSubmitted => 'Zgłoszenie wysłano do sprawdzenia.';
+
+  @override
+  String get servicesProposalSendFailed =>
+      'Nie udało się wysłać zgłoszenia. Sprawdź połączenie i spróbuj ponownie.';
 
   @override
   String get servicesVerify =>

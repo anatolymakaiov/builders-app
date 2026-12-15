@@ -880,8 +880,24 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesMore => 'Завантажити ще';
 
   @override
-  String get servicesRequired =>
-      'Заповніть обов’язкові поля й виберіть публічний спосіб зв’язку.';
+  String get servicesRequired => 'Заповніть указані поля.';
+
+  @override
+  String get servicesPublicContacts => 'Публічні контакти';
+
+  @override
+  String get servicesEnablePublicContact =>
+      'Щоб подати профіль на розгляд, увімкніть публічний показ хоча б одного дійсного контакту: телефону, робочої пошти або сайту з HTTPS.';
+
+  @override
+  String get servicesInvalidPublicContact => 'Виправте публічний контакт';
+
+  @override
+  String get servicesProposalSubmitted => 'Запит надіслано на розгляд.';
+
+  @override
+  String get servicesProposalSendFailed =>
+      'Не вдалося надіслати запит. Перевірте з’єднання та спробуйте ще раз.';
 
   @override
   String get servicesVerify =>

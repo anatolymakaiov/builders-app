@@ -875,8 +875,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servicesMore => 'Load more';
 
   @override
-  String get servicesRequired =>
-      'Complete the required profile fields and choose a public contact method.';
+  String get servicesRequired => 'Complete the indicated fields.';
+
+  @override
+  String get servicesPublicContacts => 'Public contacts';
+
+  @override
+  String get servicesEnablePublicContact =>
+      'To submit your listing, enable visibility for at least one valid phone number, business email or HTTPS website.';
+
+  @override
+  String get servicesInvalidPublicContact => 'Correct this public contact';
+
+  @override
+  String get servicesProposalSubmitted => 'Request submitted for review.';
+
+  @override
+  String get servicesProposalSendFailed =>
+      'The request could not be sent. Check your connection and try again.';
 
   @override
   String get servicesVerify =>

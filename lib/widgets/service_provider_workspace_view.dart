@@ -10,6 +10,8 @@ import '../l10n/mobile_strings.dart';
 import '../services/service_provider_workspace.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_profile_widgets.dart';
+import '../theme/app_theme.dart' show AppColors;
+import '../theme/stroyka_background.dart';
 import 'mobile_language_menu.dart';
 import 'legal_documents.dart';
 import 'service_provider_picker.dart';
@@ -323,8 +325,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         'professionalInfo': s.servicesProfessional,
         'companyNumber': s.servicesCompanyNumber,
         'delivery': s.servicesDelivery,
-        'contact': s.servicesEditContacts,
-        'contactFormat': s.servicesEditContacts,
+        'contact': s.servicesEnablePublicContact,
       };
 
   Widget _field(String name, String label, {int lines = 1}) => TextField(
@@ -338,7 +339,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           'website' => TextInputType.url,
           _ => lines > 1 ? TextInputType.multiline : TextInputType.text,
         },
-        decoration: InputDecoration(labelText: label, counterText: ''),
+        decoration: InputDecoration(label: Text(label), counterText: ''),
       );
 
   Widget _option(String name, String label) => SwitchListTile(
@@ -355,7 +356,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       0 => DropdownButtonFormField<String>(
           initialValue: _types(s).containsKey(_type) ? _type : null,
           isExpanded: true,
-          decoration: InputDecoration(labelText: s.servicesProviderType),
+          itemHeight: null,
+          decoration: InputDecoration(label: Text(s.servicesProviderType)),
           items: [
             for (final type in _types(s).entries)
               DropdownMenuItem(value: type.key, child: Text(type.value)),
@@ -403,35 +405,56 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           _field('website', s.servicesWebsite),
           _option('publishWebsite', s.servicesShowWebsite),
         ]),
-      5 => _preview(s, _workspace!.preview),
+      5 => _preview(s, _workspace!.preview, privateDraft: _workspace),
       _ => Text(s.serviceBillingIntro),
     };
   }
 
-  Widget _preview(AppLocalizations s, Map<String, dynamic> data) {
+  Widget _preview(AppLocalizations s, Map<String, dynamic> data,
+      {ProviderWorkspace? privateDraft}) {
     final location = data['location'];
     final contacts = data['contacts'];
     final ids = (data['serviceIds'] as List? ?? const []).toSet();
+    final labels = _labels(s);
+    final professional = privateDraft?.text('professionalInfo') ?? '';
+    Widget group(String title, List<Widget> fields) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceAlt,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.blueprintLine),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: _column([_heading(title), ...fields]),
+          ),
+        );
     return _column([
-      if (data.isEmpty) Text(s.servicesHidden),
-      if (data['displayName'] case final String value) _heading(value),
-      if (_types(s)[data['providerType']] case final String type) Text(type),
-      if (data['bio'] case final String bio when bio.isNotEmpty) Text(bio),
-      if (location is Map && location['townCity'] is String)
-        Text(location['townCity'] as String),
-      if (data['spokenLanguages'] case final String languages) Text(languages),
-      if (data['online'] == true) Text(s.servicesOnline),
-      if (data['inPerson'] == true) Text(s.servicesInPerson),
-      if (contacts is Map)
-        for (final name in ['telephone', 'businessEmail', 'website'])
-          if (contacts[name] case final String value) SelectableText(value),
-      if (ids.isNotEmpty) ...[
-        Text(s.servicesSelect),
-        for (final item in _basket.values.where(
-          (item) => ids.contains(item.id),
-        ))
-          Text(item.code == null ? item.name : '${item.name} · ${item.code}'),
-      ],
+      group(s.profile, [
+        if (data.isEmpty) Text(s.servicesHidden),
+        if (data['displayName'] case final String value) _heading(value),
+        if (_types(s)[data['providerType']] case final String type) Text(type),
+        if (data['bio'] case final String bio when bio.isNotEmpty) Text(bio),
+        if (location is Map && location['townCity'] is String)
+          Text('${s.townCity}: ${location['townCity']}'),
+        if (data['spokenLanguages'] case final String languages)
+          Text('${s.servicesLanguages}: $languages'),
+        if (data['online'] == true) Text(s.servicesOnline),
+        if (data['inPerson'] == true) Text(s.servicesInPerson),
+      ]),
+      if (ids.isNotEmpty)
+        group(s.servicesSelect, [
+          for (final item in _basket.values.where((item) => ids.contains(item.id)))
+            Text(item.code == null ? item.name : '${item.name} · ${item.code}'),
+        ]),
+      if (professional.isNotEmpty)
+        group('${s.servicesProfessional} (${s.servicesHidden})', [Text(professional)]),
+      group(s.servicesPublicContacts, [
+        if (contacts is Map && contacts.isNotEmpty)
+          for (final name in ['telephone', 'businessEmail', 'website'])
+            if (contacts[name] case final String value)
+              SelectableText('${labels[name]}: $value'),
+        if (contacts is! Map || contacts.isEmpty) Text(s.servicesHidden),
+      ]),
     ]);
   }
 
@@ -483,8 +506,19 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           ),
         ]),
       ],
-      if (_missing.isNotEmpty && !_verify)
-        Text(_missing.map((name) => labels[name]).nonNulls.toSet().join(', ')),
+      if (_missing.isNotEmpty && !_verify) ...[
+        if (_missing.contains('contact')) Text(s.servicesEnablePublicContact),
+        for (final key in _missing.where((name) => name != 'contact'))
+          if (labels[key] case final String label)
+            Text(key == 'telephone' || key == 'businessEmail' || key == 'website'
+                ? '${s.servicesInvalidPublicContact}: $label'
+                : label),
+        if (_missing.contains('contact'))
+          _actions([_action(s.servicesEditContacts, _busy ? null : () {
+            setState(() => _edit = 4);
+            _top();
+          })]),
+      ],
       if (_conflict) ...[
         Text(s.servicesDraftConflict),
         _actions([_action(s.retry, _busy ? null : _load)]),
@@ -515,6 +549,22 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                       }
                     },
             ),
+          if (step == 5)
+            for (final edit in [2, 3, 4])
+              _action(_sectionTitle(edit, s), _busy ? null : () => _move(step, edit),
+                  icon: Icons.edit_outlined),
+          if (step == 6 && _missing.isNotEmpty)
+            for (final edit in {
+              for (final key in _missing)
+                switch (key) {
+                  'providerType' => 0,
+                  'serviceIds' => 1,
+                  'townCity' || 'postcode' => 3,
+                  _ => 2,
+                },
+            })
+              _action(_sectionTitle(edit, s), _busy ? null : () => _move(step, edit),
+                  icon: Icons.edit_outlined),
           _action(
             step == 6 ? s.completeRegistration : s.continueAction,
             _busy || _conflict
@@ -806,7 +856,27 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                                 const ServiceProviderStatsPanel(),
                               ]),
                           };
-        return Scaffold(
+        final theme = Theme.of(context);
+        final actionStyle = OutlinedButton.styleFrom(
+          backgroundColor: AppColors.surfaceAlt,
+          foregroundColor: AppColors.deep,
+          side: const BorderSide(color: AppColors.navy),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          minimumSize: const Size(0, 44),
+        );
+        return Theme(
+          data: theme.copyWith(
+            outlinedButtonTheme: OutlinedButtonThemeData(style: actionStyle),
+            dialogTheme: theme.dialogTheme.copyWith(
+              backgroundColor: AppColors.surface,
+              surfaceTintColor: Colors.transparent,
+            ),
+            inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+              filled: true,
+              fillColor: AppColors.surface,
+            ),
+          ),
+          child: Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
             title: Text(complete ? s.servicesDashboard : s.serviceProviderRole),
@@ -861,13 +931,20 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                       child: ListView(
                         controller: _scroll,
                         padding: const EdgeInsets.all(16),
-                        children: [content],
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: [
+                          StroykaSurface(
+                            padding: const EdgeInsets.all(14),
+                            child: Material(type: MaterialType.transparency, child: content),
+                          )
+                        ],
                       ),
                     ),
                   ),
                 ),
               ],
             ),
+          ),
           ),
         );
       },

@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/mobile_strings.dart';
@@ -128,29 +129,8 @@ class _OwnRequestsState extends State<_OwnRequests> {
 }
 
 Future<void> requestProviderService(
-    BuildContext context, ServiceTaxonomyRepository catalogue) async {
-  final proposal = await showDialog<ServiceTaxonomyProposal>(
-      context: context, builder: (_) => _ProposalDialog(catalogue));
-  if (proposal == null || !context.mounted) return;
-  final s = mobileStrings(context);
-  String text;
-  try {
-    final result = await catalogue.propose(proposal);
-    text = switch (result.status) {
-      ServiceTaxonomyProposalStatus.pending => s.serviceCataloguePending,
-      ServiceTaxonomyProposalStatus.approved => s.serviceCatalogueApproved,
-      ServiceTaxonomyProposalStatus.merged => s.serviceCatalogueMerged,
-      ServiceTaxonomyProposalStatus.rejected => s.serviceCatalogueRejected,
-      ServiceTaxonomyProposalStatus.clarification =>
-        s.serviceAdminClarification,
-    };
-  } catch (_) {
-    text = s.servicesCouldNotSave;
-  }
-  if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-}
+        BuildContext context, ServiceTaxonomyRepository catalogue) =>
+    showDialog<void>(context: context, builder: (_) => _ProposalDialog(catalogue));
 
 class _ProposalDialog extends StatefulWidget {
   const _ProposalDialog(this.catalogue);
@@ -168,7 +148,8 @@ class _ProposalDialogState extends State<_ProposalDialog> {
   final _code = TextEditingController();
   final _categories = <ServiceTaxonomyEntry>[];
   String? _category, _cursor;
-  bool _loading = false, _error = false;
+  bool _loading = false, _error = false, _sending = false;
+  String? _sendError;
 
   @override
   void initState() {
@@ -211,6 +192,43 @@ class _ProposalDialogState extends State<_ProposalDialog> {
     final s = mobileStrings(context);
     String? optional(TextEditingController c) =>
         c.text.trim().isEmpty ? null : c.text.trim();
+    Future<void> submit() async {
+      if (_sending || !_form.currentState!.validate()) return;
+      setState(() {
+        _sending = true;
+        _sendError = null;
+      });
+      try {
+        final result = await widget.catalogue.propose(ServiceTaxonomyProposal(
+          name: _name.text.trim(),
+          categoryId: _category!,
+          explanation: optional(_explanation),
+          sourceUrl: optional(_url),
+          qualificationCode: optional(_code),
+        ));
+        if (!context.mounted) return;
+        final message = switch (result.status) {
+          ServiceTaxonomyProposalStatus.pending => s.servicesProposalSubmitted,
+          ServiceTaxonomyProposalStatus.approved => s.serviceCatalogueApproved,
+          ServiceTaxonomyProposalStatus.merged => s.serviceCatalogueMerged,
+          ServiceTaxonomyProposalStatus.rejected => s.serviceCatalogueRejected,
+          ServiceTaxonomyProposalStatus.clarification => s.serviceAdminClarification,
+        };
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        Navigator.pop(context);
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _sendError = error is FirebaseFunctionsException &&
+                    error.code == 'invalid-argument'
+                ? s.servicesRequired
+                : s.servicesProposalSendFailed;
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _sending = false);
+      }
+    }
     return AlertDialog(
       scrollable: true,
       title: Text(s.serviceCatalogueProposal),
@@ -231,6 +249,7 @@ class _ProposalDialogState extends State<_ProposalDialog> {
                           InputDecoration(labelText: s.servicesServiceName)),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
+                    itemHeight: null,
                     decoration:
                         InputDecoration(labelText: s.servicesSuggestCategory),
                     items: [
@@ -239,8 +258,7 @@ class _ProposalDialogState extends State<_ProposalDialog> {
                             value: item.id,
                             child: Text(
                                 item.label(Localizations.localeOf(context)
-                                    .languageCode),
-                                overflow: TextOverflow.ellipsis))
+                                    .languageCode)))
                     ],
                     validator: (v) =>
                         v == null ? s.servicesSuggestCategory : null,
@@ -275,24 +293,24 @@ class _ProposalDialogState extends State<_ProposalDialog> {
                   TextFormField(
                       controller: _code,
                       maxLength: 35,
+                      validator: (value) {
+                        final code = value?.trim() ?? '';
+                        return code.isEmpty ||
+                                RegExp(r'^[A-Za-z0-9][A-Za-z0-9 ./_-]*$').hasMatch(code)
+                            ? null
+                            : s.servicesCode;
+                      },
                       decoration: InputDecoration(labelText: s.servicesCode)),
+                  if (_sending) const LinearProgressIndicator(),
+                  if (_sendError case final String error)
+                    Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
               ))),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+            onPressed: _sending ? null : () => Navigator.pop(context), child: Text(s.cancel)),
         OutlinedButton(
-            onPressed: () {
-              if (!_form.currentState!.validate()) return;
-              Navigator.pop(
-                  context,
-                  ServiceTaxonomyProposal(
-                      name: _name.text.trim(),
-                      categoryId: _category!,
-                      explanation: optional(_explanation),
-                      sourceUrl: optional(_url),
-                      qualificationCode: optional(_code)));
-            },
+            onPressed: _sending ? null : submit,
             child: Text(s.serviceCatalogueProposal)),
       ],
     );
