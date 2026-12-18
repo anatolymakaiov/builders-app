@@ -10,6 +10,47 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesPublicationIncomplete => 'Профиль не заполнен';
+
+  @override
+  String get servicesPublicationInactive => 'Профиль не активен';
+
+  @override
+  String get servicesPublicationPaymentPending =>
+      'Ожидается активация подписки или оплата';
+
+  @override
+  String get servicesPublicationReview => 'На модерации';
+
+  @override
+  String get servicesPublicationChanges => 'Требуются изменения';
+
+  @override
+  String get servicesPublicationActive => 'Профиль активен — опубликован';
+
+  @override
+  String get servicesPublicationExpired => 'Срок подписки истёк';
+
+  @override
+  String get servicesPublicationSuspended => 'Профиль приостановлен';
+
+  @override
+  String get servicesPublicationNeedsPlan =>
+      'Для подачи на модерацию необходимо активное право на публикацию.';
+
+  @override
+  String get servicesGoBilling => 'Перейти к подписке';
+
+  @override
+  String get servicesBillingRefresh => 'Обновить статус подписки';
+
+  @override
+  String get servicesRequestChanges => 'Запросить изменения';
+
+  @override
+  String get servicesPerformance => 'Статистика';
+
+  @override
   String get serviceChatLabel => 'Переписка об услуге';
 
   @override
@@ -524,7 +565,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'В этом приложении покупки недоступны.';
+      'Подготовка профиля бесплатна. Выбор тарифа не активирует доступ. Во время тестирования администратор может назначить тестовый тариф.';
 
   @override
   String get serviceBillingChangeBlocked =>
@@ -921,7 +962,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesReview => 'Проверьте публичный профиль';
 
   @override
-  String get servicesSubscription => 'Предпросмотр подписки';
+  String get servicesSubscription => 'Подписка';
 
   @override
   String get servicesNoPayment =>
@@ -1012,7 +1053,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesSelectPlan => 'Выбрать тариф';
 
   @override
-  String get servicesPreferredPlan => 'Выбранный тариф (не активирован)';
+  String get servicesPreferredPlan => 'Предпочтительный тариф';
 
   @override
   String get servicesSendVerification => 'Отправить письмо для подтверждения';

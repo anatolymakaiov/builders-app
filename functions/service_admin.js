@@ -11,7 +11,7 @@ const BILL = "service_provider_billing";
 const REPORTS = "service_provider_reports";
 const FLAGS = "feature_flags/stroyka_services";
 const PAGE = 20;
-const providerStates = ["draft", "pending", "published", "suspended"];
+const providerStates = ["draft", "pending", "changes_requested", "published", "suspended"];
 const plansIds = ["basic", "professional", "featured"];
 const at = (value) => Number.isFinite(ms(value)) ? ms(value) : null;
 const validHash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -82,6 +82,7 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
       const preview = published || publicProviderProjection(row.id, identity,
         {...account, listingSuspended: false, publicationState: "published"});
       return {id: row.id, name: account.displayName || "", status: account.publicationState,
+        moderatorNote: account.publicationState === "changes_requested" ? account.moderatorNote || "" : "",
         revision: account.revision ?? 0,
         completed: account.onboardingComplete === true, suspended: account.listingSuspended === true,
         profile: preview, selected: (account.selections || []).map(({id, name}) => ({id, name})),
@@ -206,12 +207,21 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
         const profile = record.data();
         let patch;
         switch (action) {
-        case "publish":
+        case "publish": case "requestChanges":
           if (profile.publicationState !== "pending" || profile.onboardingComplete !== true ||
-              completion(profile).length || !Number.isSafeInteger(revision) || revision !== profile.revision) {
+              !Number.isSafeInteger(revision) || revision !== profile.revision) {
             throw error("failed-precondition", "Reload and review the current submitted profile.");
           }
-          patch = {publicationState: "published"};
+          if (action === "requestChanges") {
+            patch = {publicationState: "changes_requested", moderatorNote: reason};
+          } else {
+            const [rights, flags] = await tx.getAll(db.collection(RIGHTS).doc(id), db.doc(FLAGS));
+            if (completion(profile).length || profile.listingSuspended === true || !listing(rights.data(), now()) ||
+              (rights.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true)) {
+              throw error("failed-precondition", "Completed profile and active Services entitlement required.");
+            }
+            patch = {publicationState: "published", moderatorNote: ""};
+          }
           break;
         case "suspendListing": case "restoreListing":
           patch = {listingSuspended: action === "suspendListing"};

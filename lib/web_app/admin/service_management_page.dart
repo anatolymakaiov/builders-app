@@ -195,7 +195,7 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
       ...fields,
       'action': action,
       'id': row['id'],
-      if (action == 'publish') 'revision': row['revision'],
+      if (['publish', 'requestChanges'].contains(action)) 'revision': row['revision'],
       if (end != null && end.toIso8601String().startsWith('${dateText}T'))
         'endsAt': end.millisecondsSinceEpoch,
     });
@@ -210,6 +210,7 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
     final s = mobileStrings(context);
     return switch (status) {
       'pending' => s.serviceAdminPending,
+      'changes_requested' => s.servicesPublicationChanges,
       'draft' => s.serviceAdminDraft,
       'published' => s.servicesPublished,
       'suspended' || 'listingHold' => s.serviceBillingSuspended,
@@ -283,6 +284,7 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
           ? s.serviceAdminEligible
           : s.serviceAdminNotEligible,
       _date(row['expiresAt']),
+      if (_str(row, 'moderatorNote').isNotEmpty) _str(row, 'moderatorNote'),
       _str(profile, 'bio'),
       _str(_map(profile['location']), 'townCity'),
       ...contacts.values.whereType<String>(),
@@ -291,9 +293,12 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
       for (final entry in approvals.entries)
         '${s.serviceAdminAuthorize}: ${entry.key} · ${_date(entry.value)}',
     ], [
-      if (row['status'] == 'pending' && !held)
+      if (row['status'] == 'pending' && !held && row['eligible'] == true)
         _button(Icons.publish, s.serviceReviewPublish,
             () => _action(row, 'publish', s.serviceReviewPublish)),
+      if (row['status'] == 'pending' && !held)
+        _button(Icons.edit_note, s.servicesRequestChanges,
+            () => _action(row, 'requestChanges', s.servicesRequestChanges)),
       _button(
           held ? Icons.restore : Icons.visibility_off_outlined,
           held ? s.serviceAdminRestoreListing : s.serviceAdminSuspendListing,
@@ -503,7 +508,7 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
       _Tab.reports: s.serviceAdminReports,
     };
     final filters = switch (_tab) {
-      _Tab.providers => ['', 'pending', 'published', 'draft', 'listingHold'],
+      _Tab.providers => ['', 'pending', 'changes_requested', 'published', 'draft', 'listingHold'],
       _Tab.requests => [
           '',
           'pending',

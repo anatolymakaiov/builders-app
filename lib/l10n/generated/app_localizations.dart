@@ -102,6 +102,84 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesPublicationIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile incomplete'**
+  String get servicesPublicationIncomplete;
+
+  /// No description provided for @servicesPublicationInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile inactive'**
+  String get servicesPublicationInactive;
+
+  /// No description provided for @servicesPublicationPaymentPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription/payment pending'**
+  String get servicesPublicationPaymentPending;
+
+  /// No description provided for @servicesPublicationReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting review'**
+  String get servicesPublicationReview;
+
+  /// No description provided for @servicesPublicationChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes requested'**
+  String get servicesPublicationChanges;
+
+  /// No description provided for @servicesPublicationActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile active — Published'**
+  String get servicesPublicationActive;
+
+  /// No description provided for @servicesPublicationExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription expired'**
+  String get servicesPublicationExpired;
+
+  /// No description provided for @servicesPublicationSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile suspended'**
+  String get servicesPublicationSuspended;
+
+  /// No description provided for @servicesPublicationNeedsPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'An active listing entitlement is required before submission for review.'**
+  String get servicesPublicationNeedsPlan;
+
+  /// No description provided for @servicesGoBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Billing'**
+  String get servicesGoBilling;
+
+  /// No description provided for @servicesBillingRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh subscription status'**
+  String get servicesBillingRefresh;
+
+  /// No description provided for @servicesRequestChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Request changes'**
+  String get servicesRequestChanges;
+
+  /// No description provided for @servicesPerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get servicesPerformance;
+
   /// No description provided for @serviceChatLabel.
   ///
   /// In en, this message translates to:
@@ -1107,7 +1185,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceBillingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Purchases are not available in this app.'**
+  /// **'Your profile can be prepared for free. Plan selection does not activate access. During testing, an administrator can assign a test plan.'**
   String get serviceBillingUnavailable;
 
   /// No description provided for @serviceBillingChangeBlocked.
@@ -1863,7 +1941,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesSubscription.
   ///
   /// In en, this message translates to:
-  /// **'Subscription preview'**
+  /// **'Subscription'**
   String get servicesSubscription;
 
   /// No description provided for @servicesNoPayment.
@@ -2037,7 +2115,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesPreferredPlan.
   ///
   /// In en, this message translates to:
-  /// **'Preferred plan (not active)'**
+  /// **'Preferred plan'**
   String get servicesPreferredPlan;
 
   /// No description provided for @servicesSendVerification.

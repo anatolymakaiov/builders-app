@@ -119,6 +119,7 @@ class ProviderWorkspace {
   bool get completed => data['completed'] == true;
   String? get preferredPlanId => data['preferredPlanId'] as String?;
   String get visibility => text('publicationState');
+  Map get publication => data['publication'] as Map? ?? const {};
   String text(String key) => data[key] as String? ?? '';
   bool enabled(String key) => data[key] == true;
   List<SelectedProviderService> get selections =>

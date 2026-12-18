@@ -10,6 +10,47 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesPublicationIncomplete => 'Profil niekompletny';
+
+  @override
+  String get servicesPublicationInactive => 'Profil nieaktywny';
+
+  @override
+  String get servicesPublicationPaymentPending =>
+      'Oczekiwanie na subskrypcję lub płatność';
+
+  @override
+  String get servicesPublicationReview => 'Oczekuje na moderację';
+
+  @override
+  String get servicesPublicationChanges => 'Wymagane zmiany';
+
+  @override
+  String get servicesPublicationActive => 'Profil aktywny — opublikowany';
+
+  @override
+  String get servicesPublicationExpired => 'Subskrypcja wygasła';
+
+  @override
+  String get servicesPublicationSuspended => 'Profil zawieszony';
+
+  @override
+  String get servicesPublicationNeedsPlan =>
+      'Przed zgłoszeniem do moderacji wymagane jest aktywne uprawnienie do publikacji.';
+
+  @override
+  String get servicesGoBilling => 'Przejdź do rozliczeń';
+
+  @override
+  String get servicesBillingRefresh => 'Odśwież status subskrypcji';
+
+  @override
+  String get servicesRequestChanges => 'Poproś o zmiany';
+
+  @override
+  String get servicesPerformance => 'Statystyki';
+
+  @override
   String get serviceChatLabel => 'Rozmowa dotycząca usługi';
 
   @override
@@ -526,7 +567,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'Zakupy są niedostępne w tej aplikacji.';
+      'Utworzenie profilu jest bezpłatne. Wybór planu nie aktywuje dostępu. Podczas testów administrator może przyznać plan testowy.';
 
   @override
   String get serviceBillingChangeBlocked =>
@@ -921,7 +962,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesReview => 'Sprawdź profil publiczny';
 
   @override
-  String get servicesSubscription => 'Podgląd subskrypcji';
+  String get servicesSubscription => 'Subskrypcja';
 
   @override
   String get servicesNoPayment =>
@@ -1012,7 +1053,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesSelectPlan => 'Wybierz plan';
 
   @override
-  String get servicesPreferredPlan => 'Wybrany plan (nieaktywny)';
+  String get servicesPreferredPlan => 'Preferowany plan';
 
   @override
   String get servicesSendVerification => 'Wyślij wiadomość weryfikacyjną';

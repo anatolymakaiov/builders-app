@@ -738,6 +738,7 @@ class _StatsState extends State<ServiceProviderStatsPanel> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.hasData) _enabled = snapshot.data?['enabled'] == true;
+          if (snapshot.hasError) return const SizedBox.shrink();
           if (!_enabled) return const SizedBox.shrink();
           final counts = snapshot.data?['counts'] as Map? ?? {};
           final metrics = {
@@ -753,7 +754,7 @@ class _StatsState extends State<ServiceProviderStatsPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
               children: [
-                Text(s.serviceReviewStats,
+                Text(s.servicesPerformance,
                     style: Theme.of(context).textTheme.titleMedium),
                 Wrap(spacing: 8, runSpacing: 4, children: [
                   for (final period in periods.entries)

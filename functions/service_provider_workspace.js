@@ -5,7 +5,8 @@ const {serviceFeature} = require("./service_tester_access");
 const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
   require("./service_provider_profiles");
 const {COLLECTION, ID, httpsSource, normalize} = require("./service_taxonomy");
-const {PLAN_IDS} = require("./service_billing_plans");
+const {PLAN_IDS, ms} = require("./service_billing_plans");
+const {createDirectory, listing} = require("./service_directory");
 const FLAG = "feature_flags/stroyka_services";
 const TERMS_VERSION = "2026-05-20";
 const TERMS_LANGUAGES = ["en", "ru", "uk", "pl"];
@@ -76,7 +77,10 @@ function snapshot(data, identity, owner) {
       {...data, listingSuspended: false, publicationState: "published"})};
 }
 
-function createProviderWorkspace(getDb, error, serverTime) {
+function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
+  const directory = createDirectory({db: getDb, error, clock: now});
+  const entitlementAvailable = (rights, flags) => !!listing(rights, now()) &&
+    (rights.source !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true);
   function uid(request) {
     if (!request.auth?.uid) throw error("unauthenticated", "Sign in required.");
     return request.auth.uid;
@@ -85,12 +89,35 @@ function createProviderWorkspace(getDb, error, serverTime) {
   const enabled = (flag) => serviceFeature(flag, "providerOnboarding") &&
     serviceFeature(flag, "catalogue");
   const unavailable = () => { throw error("permission-denied", "Services onboarding is disabled."); };
-  const ensureOwner = (identity, profile, owner) => {
+  const ensureOwner = (identity, profile, owner, readOnly = false) => {
     if (!eligibleProvider(identity) || profile?.providerId !== owner ||
-        profile.publicationState === "suspended") {
+        (!readOnly && profile.publicationState === "suspended")) {
       throw error("permission-denied", "Services account required.");
     }
   };
+  async function publication(db, owner, identity, profile, flag, rights, bill, verifiedEmail) {
+    const entitled = entitlementAvailable(rights, flag) && bill?.suspended !== true;
+    const missing = completion(profile);
+    const review = profile.publicationState;
+    const note = review === "changes_requested" ? profile.moderatorNote || "" : "";
+    const expired = !entitled && [rights?.listingExpiresAt, bill?.coverage?.endAt, bill?.grant?.endsAt]
+      .some((end) => ms(end) <= now());
+    let status = "inactive";
+    if (review === "suspended" || profile.listingSuspended === true || bill?.suspended === true) status = "suspended";
+    else if (review === "changes_requested") status = review;
+    else if (profile.onboardingComplete !== true || missing.length) status = "incomplete";
+    else if (!entitled && (bill?.status === "pending" || ms(rights?.listingStartsAt) > now())) status = "payment_pending";
+    else if (expired) status = "expired";
+    else if (review === "pending" && entitled) status = "pending";
+    else if (entitled && review === "published" && serviceFeature(flag, "publicDirectory") &&
+        await directory.visibleProfile(db, owner, now())) status = "published";
+    return {...snapshot(profile, identity, owner), publication: {status, entitled, missing, note,
+      requiresVerifiedEmail: verifiedEmail !== true,
+      canRequestReview: entitled &&
+        !["published", "pending", "suspended"].includes(review) && profile.listingSuspended !== true &&
+        bill?.suspended !== true && profile.onboardingComplete === true && missing.length === 0,
+      directoryVisible: status === "published"}};
+  }
   async function availability() {
     return {enabled: enabled(await getDb().doc(FLAG).get())};
   }
@@ -127,11 +154,12 @@ function createProviderWorkspace(getDb, error, serverTime) {
   async function get(request) {
     const owner = uid(request);
     const db = getDb();
-    const [user, account, flag] = await db.getAll(db.doc("users/" + owner),
-      db.collection(PRIVATE).doc(owner), db.doc(FLAG));
+    const [user, account, flag, rights, bill] = await db.getAll(db.doc("users/" + owner),
+      db.collection(PRIVATE).doc(owner), db.doc(FLAG), db.doc("service_provider_entitlements/" + owner),
+      db.doc("service_provider_billing/" + owner));
     if (!enabled(flag)) unavailable();
-    ensureOwner(user.data(), account.data(), owner);
-    return snapshot(account.data(), user.data(), owner);
+    ensureOwner(user.data(), account.data(), owner, true);
+    return publication(db, owner, user.data(), account.data(), flag, rights.data(), bill.data(), request.auth.token?.email_verified);
   }
   async function save(request) {
     const owner = uid(request);
@@ -149,13 +177,17 @@ function createProviderWorkspace(getDb, error, serverTime) {
     if (requested != null && (!Array.isArray(requested) || requested.length > 1500 ||
         !requested.every(validId))) invalid();
     const db = getDb();
-    return db.runTransaction(async (tx) => {
-      const [user, document, flag] = await tx.getAll(db.doc("users/" + owner),
-        db.collection(PRIVATE).doc(owner), db.doc(FLAG));
+    const saved = await db.runTransaction(async (tx) => {
+      const [user, document, flag, rights, bill] = await tx.getAll(db.doc("users/" + owner),
+        db.collection(PRIVATE).doc(owner), db.doc(FLAG), db.doc("service_provider_entitlements/" + owner),
+        db.doc("service_provider_billing/" + owner));
       if (!enabled(flag)) unavailable();
       const identity = user.data();
       const before = document.data();
       ensureOwner(identity, before, owner);
+      if (input.action === "request_review" && before.publicationState === "pending") {
+        throw error("failed-precondition", "Profile is already awaiting review.");
+      }
       if (input.revision !== (before.revision ?? 0)) {
         throw error("aborted", "This profile changed. Reload it before saving.");
       }
@@ -183,15 +215,19 @@ function createProviderWorkspace(getDb, error, serverTime) {
         next.selections = ids.map((id) => saved.get(id));
       }
       if (input.action === "complete" || input.action === "request_review") {
+        const missing = completion(next, {forListing: input.action === "request_review"});
+        if (missing.length) {
+          throw error("failed-precondition", "Complete the profile first.", {missing});
+        }
+        if (input.action === "request_review" && (next.listingSuspended === true || bill.get("suspended") === true)) {
+          throw error("failed-precondition", "Publication is suspended.");
+        }
+        if (input.action === "request_review" && !entitlementAvailable(rights.data(), flag)) {
+          throw error("failed-precondition", "Active Services entitlement required.", {missing: ["activeEntitlement"]});
+        }
         if (input.action === "request_review" && request.auth.token?.email_verified !== true) {
           throw error("failed-precondition", "Verify your sign-in email before submitting the listing.",
             {missing: ["verifiedEmail"]});
-        }
-        const missing = completion(next, {forListing: input.action === "request_review"});
-        if (missing.length) {
-          // Codes only: never include contact values, addresses or user IDs.
-          console.info("services_profile_validation", {action: input.action, fields: missing});
-          throw error("failed-precondition", "Complete the profile first.", {missing});
         }
         if (input.action === "request_review" && next.onboardingComplete !== true) {
           throw error("failed-precondition", "Complete onboarding first.");
@@ -199,17 +235,22 @@ function createProviderWorkspace(getDb, error, serverTime) {
       }
       if (input.action === "complete") next.onboardingComplete = true;
       if (input.action === "hide") next.publicationState = "draft";
-      if (input.action === "request_review" && next.publicationState !== "published") next.publicationState = "pending";
+      if (input.action === "request_review" && next.publicationState !== "published") {
+        next.publicationState = "pending";
+        next.moderatorNote = "";
+      }
       if (input.action !== "hide" && before.publicationState === "published" &&
           (Object.keys(patch).some((key) => key === "location" ?
             patch.location.townCity !== before.location?.townCity : patch[key] !== before[key]) ||
             (requested != null && JSON.stringify(next.serviceIds) !== JSON.stringify(before.serviceIds)))) {
-        next.publicationState = "pending";
+        next.publicationState = entitlementAvailable(rights.data(), flag) ? "pending" : "draft";
       }
       next.updatedAt = serverTime();
       tx.set(document.ref, next);
-      return snapshot(next, identity, owner);
+      return {next, identity, flag, rights: rights.data(), bill: bill.data()};
     });
+    return publication(db, owner, saved.identity, saved.next, saved.flag, saved.rights, saved.bill,
+      request.auth.token?.email_verified);
   }
   return {availability, begin, get, save};
 }

@@ -43,6 +43,7 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
     this.resumeCreation = false,
     this.repository,
     this.catalogue,
+    this.billingRepository,
   });
 
   final String uid;
@@ -50,12 +51,13 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
   final bool resumeCreation;
   final ServiceProviderWorkspaceRepository? repository;
   final ServiceTaxonomyRepository? catalogue;
+  final ServiceBillingRepository? billingRepository;
 
   @override
   State<ServiceProviderWorkspaceView> createState() => _WorkspaceState();
 }
 
-class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
+class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBindingObserver {
   static const _limits = {
     'displayName': 100,
     'bio': 1200,
@@ -128,6 +130,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
   int? _edit;
   bool _editingProfile = false;
   int _tab = 0;
+  int _performanceRevision = 0;
   bool _busy = false,
       _mediaBusy = false,
       _mediaError = false,
@@ -140,16 +143,25 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final controller in _text.values) {
       controller.dispose();
     }
     _scroll.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _tab == 3 && !_editingProfile && !_busy && widget.repository == null) {
+      _refreshPublication();
+    }
   }
 
   Future<void> _load() async {
@@ -225,7 +237,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       _missing = [];
     });
     try {
-      if (action == 'request_review') {
+      if (action == 'request_review' && widget.repository == null) {
         await _repo.refreshIdentity();
       }
       final updated = await _repo.save(
@@ -259,7 +271,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         _conflict = error.code == 'aborted';
       });
       _note(
-        _verify
+        missing.contains('activeEntitlement')
+            ? s.servicesPublicationNeedsPlan
+            : _verify
             ? s.servicesVerify
             : _conflict
             ? s.servicesDraftConflict
@@ -635,6 +649,10 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         ]),
       ],
       if (_missing.isNotEmpty && !_verify) ...[
+        if (_missing.contains('activeEntitlement')) ...[
+          Text(s.servicesPublicationNeedsPlan),
+          _actions([_action(s.servicesGoBilling, _busy ? null : _openBilling)]),
+        ],
         if (_missing.contains('contact')) Text(s.servicesEnablePublicContact),
         for (final key in _missing.where((name) => name != 'contact'))
           if (labels[key] case final String label)
@@ -727,6 +745,28 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     ]),
   ]);
 
+  void _openBilling() {
+    setState(() => _tab = 2);
+    _top();
+  }
+
+  Future<void> _refreshPublication() async {
+    try {
+      final updated = await _repo.get();
+      if (!mounted || _editingProfile || _busy) return;
+      setState(() {
+        _workspace = updated;
+        if (widget.repository == null) _billingStatus = ServiceBillingRepository().status().onError((_, __) => {});
+        _restoreFields(updated);
+        _basket = ProviderServiceBasket(updated.selections);
+        _missing = [];
+        _verify = false;
+      });
+    } catch (_) {
+      if (mounted) _note(mobileStrings(context).servicesCouldNotSave);
+    }
+  }
+
   void _openProfile() {
     setState(() {
       _tab = 3;
@@ -734,11 +774,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
         _ratingSummary ??= ServiceReviewRepository().owned().onError(
           (_, __) => {},
         );
-        _billingStatus ??= ServiceBillingRepository().status().onError(
+        _billingStatus = ServiceBillingRepository().status().onError(
           (_, __) => {},
         );
       }
     });
+    if (widget.repository == null) unawaited(_refreshPublication());
     _loadMedia();
     _top();
   }
@@ -1068,6 +1109,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     if (_editingProfile) return _editProfile(s, workspace);
     final preview = workspace.preview;
     final contacts = preview['contacts'] as Map? ?? const {};
+    final publication = workspace.publication;
+    final state = publication['status'];
+    final entitled = publication['entitled'] == true;
     return _column([
       _imageHeader(s, workspace),
       FutureBuilder<Map<String, dynamic>>(
@@ -1090,13 +1134,25 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
           ownerStatus: StroykaSurface(
             child: _column([
               Text(
-                '${s.servicesVisibility}: ${switch (workspace.visibility) {
-                  'published' => s.servicesPublished,
-                  'pending' => s.pending,
-                  'suspended' => s.serviceBillingSuspended,
-                  _ => s.servicesHidden,
+                '${s.servicesVisibility}: ${switch (state) {
+                  'published' => s.servicesPublicationActive,
+                  'pending' => s.servicesPublicationReview,
+                  'suspended' => s.servicesPublicationSuspended,
+                  'incomplete' => s.servicesPublicationIncomplete,
+                  'payment_pending' => s.servicesPublicationPaymentPending,
+                  'expired' => s.servicesPublicationExpired,
+                  'changes_requested' => s.servicesPublicationChanges,
+                  _ => s.servicesPublicationInactive,
                 }}',
               ),
+              if (state == 'changes_requested' && publication['note'] is String)
+                Text(publication['note'] as String),
+              if (publication['canRequestReview'] == true && publication['requiresVerifiedEmail'] == true && !_verify)
+                Text(s.servicesVerify),
+              if (state == 'incomplete')
+                for (final key in (publication['missing'] as List? ?? const []))
+                  if (key == 'contact') Text(s.servicesEnablePublicContact)
+                  else if (_labels(s)[key] case final String label) Text(label),
               FutureBuilder<Map<String, dynamic>>(
                 future: _billingStatus,
                 builder: (_, snap) {
@@ -1119,7 +1175,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
               ),
               _notices(s),
               _actions([
-                if (workspace.visibility == 'draft')
+                if (publication.isNotEmpty && !entitled && state != 'suspended') ...[
+                  Text(s.servicesPublicationNeedsPlan),
+                  _action(s.servicesGoBilling, _busy ? null : _openBilling),
+                ],
+                if (publication['canRequestReview'] == true)
                   _action(
                     s.servicesRequestReview,
                     _busy ? null : () => _save(action: 'request_review'),
@@ -1129,6 +1189,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                     s.servicesHide,
                     _busy ? null : () => _save(action: 'hide'),
                   ),
+                if (widget.repository == null)
+                  _action(s.retry, _busy ? null : _refreshPublication, icon: Icons.refresh),
               ]),
             ]),
           ),
@@ -1150,8 +1212,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                 ),
         ),
       ),
-      if (widget.repository == null)
-        const StroykaSurface(child: ServiceProviderStatsPanel()),
     ]);
   }
 
@@ -1208,10 +1268,18 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
             ? _onboarding(s, workspace.step)
             : switch (_tab) {
                 1 => const ServiceProviderReviewsPanel(),
-                2 => ServiceBillingPanel(
-                  preferredPlanId: workspace.preferredPlanId,
-                  onPlanPreferred: (id) => _save(preferredPlanId: id),
-                ),
+                2 => _column([
+                  ServiceBillingPanel(
+                    repository: widget.billingRepository,
+                    preferredPlanId: workspace.preferredPlanId,
+                    onPlanPreferred: (id) => _save(preferredPlanId: id),
+                    onStatusChanged: (_) {
+                      _refreshPublication();
+                      if (mounted) setState(() => _performanceRevision++);
+                    },
+                  ),
+                  if (widget.repository == null) ServiceProviderStatsPanel(key: ValueKey(_performanceRevision)),
+                ]),
                 3 => _profile(s, workspace),
                 _ => const SizedBox.shrink(),
               };

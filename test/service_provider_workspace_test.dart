@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:test_app/l10n/generated/app_localizations.dart';
 import 'package:test_app/l10n/mobile_locale.dart';
 import 'package:test_app/services/service_provider_workspace.dart';
+import 'package:test_app/services/service_billing_repository.dart';
 import 'package:test_app/services/service_taxonomy_repository.dart';
 import 'package:test_app/web_app/theme/web_theme.dart';
 import 'package:test_app/widgets/mobile_language_menu.dart';
@@ -51,6 +52,40 @@ class _PhotoWorkspace extends ServiceProviderWorkspaceRepository {
 }
 
 void main() {
+  testWidgets('Inactive Provider opens Billing without submitting for review', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final calls = <String>[];
+    final repo = ServiceProviderWorkspaceRepository(call: (name, data) async {
+      calls.add(name);
+      if (name == 'listServiceProviderMedia') return {'items': []};
+      return {'completed': true, 'displayName': 'Test provider', 'providerType': 'sole_trader',
+        'publicationState': 'published', 'publication': {'status': 'expired', 'entitled': false}};
+    });
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ServiceProviderWorkspaceView(uid: 'provider', repository: repo, onSignOut: () async {},
+        billingRepository: ServiceBillingRepository(call: (_, __) async => {'status': 'expired', 'entitled': false, 'plans': []})),
+    ));
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(tester.element(find.byType(ServiceProviderWorkspaceView)));
+    await tester.tap(find.text(s.profile).last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(s.servicesPublicationExpired), findsOneWidget);
+    expect(find.textContaining(s.servicesPublicationActive), findsNothing);
+    expect(find.text(s.servicesRequestReview), findsNothing);
+    final billing = find.text(s.servicesGoBilling);
+    await tester.ensureVisible(billing);
+    await tester.tap(billing);
+    await tester.pumpAndSettle();
+    expect(find.text(s.serviceBillingUnavailable), findsOneWidget);
+    expect(calls, isNot(contains('saveServiceProviderWorkspace')));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('gallery draft deduplicates and only retries failed uploads', (
     tester,
   ) async {

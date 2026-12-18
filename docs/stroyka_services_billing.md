@@ -73,6 +73,39 @@ entitlement design before offering paid Mobile plans.
 
 ## Verification and rollout blockers
 
+### Task 03: publication and authorized testing
+
+Private profile completion, plan preference and photo preparation do not create
+a billing record or activate access. The owner workspace derives its publication
+label from the existing moderation state, public-field validation, live listing
+entitlement and directory eligibility. Submission and approval require a current
+entitlement; a moderator can request changes using the same optimistic revision.
+The existing verified-email requirement for publication submission remains; it is
+not an account-creation or private-draft requirement. Regulated-service checks
+remain in the directory. Expiry hides the directory listing, not its history.
+
+No commercial charging terms are changed: Sandbox coverage starts according to
+the authoritative confirmed charge period, not the moderation approval date.
+Time spent waiting for moderation therefore consumes part of that period. Any
+future change to charging or crediting moderation delays needs separate approval.
+
+For manual production acceptance, an authorized administrator uses Services >
+Subscriptions > Grant access, selects Test access and one Services plan, and
+sets a finite date range and an audit reason. Replacing a testing grant switches
+benefits without making a payment. Never use an Employer entitlement. Ordinary
+accounts only choose a preference; no automatic paid benefits are assigned.
+
+On 2026-12-18 the public Sandbox health endpoint responded HTTP 200. Staging
+Cloud Billing was disabled; both dedicated secret version metadata requests
+returned HTTP 403. No authorized GoCardless API call, hosted checkout, genuine
+webhook or Sandbox-confirmed entitlement was verified. Minimum hosted prerequisite:
+owner-approved Blaze for `stroyka-staging`, dedicated Sandbox credentials and
+Secret Manager access, then staging-only deployment and signed webhook setup
+as described in the runbook. Use official scenario simulators for paid out,
+failed and cancelled mandate cases; resend the same signed event for replay.
+Webhook ingress also requires the documented Sandbox Origin header. No live
+credentials, mandates, charges or production checkout are used.
+
 Local emulator tests use deterministic mock API responses, not real
 bank details or a real GoCardless account. The external Sandbox needs a
 separate staging Firebase project and Web origin, a dedicated Sandbox

@@ -190,6 +190,7 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await grant()).gallery, false);
     assert.equal(listing(await grant(), clock).featured, false);
     await fh.update({sandboxBillingEnabled: false});
+    assert.equal((await status()).entitled, false);
     await assert.rejects(directory.profile(req("employer", {providerId: "owner"})), {code: "not-found"});
     await fh.update({sandboxBillingEnabled: true});
     assert.equal((await directory.profile(req("employer", {providerId: "owner"}))).providerId, "owner");
@@ -237,9 +238,11 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await db.doc("service_provider_media/owner/items/photo").get()).exists, true);
     const cancelled = await billing.cancel(req("owner", {}, false));
     assert.equal(cancelled.status, "cancelled");
+    assert.equal(cancelled.entitled, true);
     assert.ok(listing(await grant(), clock));
     clock = date("2027-04-02");
     assert.equal(listing(await grant(), clock), null);
+    assert.equal((await status()).status, "expired");
     assert.equal((await status()).canStart, true);
     await start("service_professional");
     const next = remote.checkoutRequests.at(-1);

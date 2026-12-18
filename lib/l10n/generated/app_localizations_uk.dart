@@ -10,6 +10,47 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesPublicationIncomplete => 'Профіль не заповнений';
+
+  @override
+  String get servicesPublicationInactive => 'Профіль неактивний';
+
+  @override
+  String get servicesPublicationPaymentPending =>
+      'Очікується активація підписки або оплата';
+
+  @override
+  String get servicesPublicationReview => 'На модерації';
+
+  @override
+  String get servicesPublicationChanges => 'Потрібні зміни';
+
+  @override
+  String get servicesPublicationActive => 'Профіль активний — опубліковано';
+
+  @override
+  String get servicesPublicationExpired => 'Термін підписки минув';
+
+  @override
+  String get servicesPublicationSuspended => 'Профіль призупинено';
+
+  @override
+  String get servicesPublicationNeedsPlan =>
+      'Для подання на модерацію потрібне активне право на публікацію.';
+
+  @override
+  String get servicesGoBilling => 'Перейти до підписки';
+
+  @override
+  String get servicesBillingRefresh => 'Оновити статус підписки';
+
+  @override
+  String get servicesRequestChanges => 'Запросити зміни';
+
+  @override
+  String get servicesPerformance => 'Статистика';
+
+  @override
   String get serviceChatLabel => 'Листування щодо послуги';
 
   @override
@@ -524,7 +565,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'У цьому застосунку покупки недоступні.';
+      'Підготовка профілю безкоштовна. Вибір тарифу не активує доступ. Під час тестування адміністратор може призначити тестовий тариф.';
 
   @override
   String get serviceBillingChangeBlocked =>
@@ -920,7 +961,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesReview => 'Перевірте публічний профіль';
 
   @override
-  String get servicesSubscription => 'Перегляд підписки';
+  String get servicesSubscription => 'Підписка';
 
   @override
   String get servicesNoPayment =>
@@ -1011,7 +1052,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesSelectPlan => 'Вибрати тариф';
 
   @override
-  String get servicesPreferredPlan => 'Вибраний тариф (не активований)';
+  String get servicesPreferredPlan => 'Бажаний тариф';
 
   @override
   String get servicesSendVerification => 'Надіслати лист для підтвердження';

@@ -6,6 +6,7 @@ const {randomUUID} = require("node:crypto");
 const {hash, plain} = require("./service_taxonomy");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
 const {billState, TERMINATED, MANDATE_ENDED} = require("./service_billing_state");
+const {listing} = require("./service_directory");
 const {PATH, plans, validAmount, validFeatures, DAY, ms, validDate, dateKey, entitlement} =
   require("./service_billing_plans");
 
@@ -43,7 +44,7 @@ function approvedCheckout(url) {
 }
 
 function createServiceBilling({db: getDb, error, api, stamp, verify, active,
-  checkoutOrigin, returnUrl, now = Date.now}) {
+  checkoutOrigin = () => null, returnUrl, now = Date.now}) {
   const invalid = (message = "Invalid billing request.") => { throw error("invalid-argument", message); };
   const denied = () => { throw error("permission-denied", "Services billing is unavailable for this account."); };
   const blocked = (message) => { throw error("failed-precondition", message); };
@@ -80,18 +81,22 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     return {db, uid, flags, catalogue, bill, grant, web};
   }
 
-  function current(bill, grant) {
+  function current(bill, grant, sandbox = false) {
     const time = now();
     const paid = bill?.coverage;
     const complimentary = bill?.grant;
     const grantActive = ms(complimentary?.startsAt) <= time && ms(complimentary?.endsAt) > time;
     const futureGrant = ms(complimentary?.startsAt) > time;
-    const visibleUntil = ms(grant?.listingExpiresAt);
+    const entitled = !!listing(grant, time) && (grant.source !== "gocardless_sandbox" || sandbox) && !bill?.suspended;
+    const visibleUntil = entitled ? ms(grant.listingExpiresAt) : NaN;
+    const expired = !entitled && [grant?.listingExpiresAt, paid?.endAt, complimentary?.endsAt].some((end) => ms(end) <= time);
+    const selected = paid?.contract ?? bill?.contract;
     return {status: bill?.suspended ? "suspended" : futureGrant ? "pending" :
-      grantActive && bill?.status === "active" && !bill.subscriptionId ?
-      "active" : bill?.status === "active" && !(ms(paid?.endAt) > time || visibleUntil > time) ?
-      "expired" : bill?.status ?? "inactive",
-      currentPlan: publicTerm(paid?.contract ?? bill?.contract),
+      entitled ? (bill?.status === "cancelled" ? "cancelled" : "active") :
+      ["pending", "past_due"].includes(bill?.status) ? bill.status : expired ? "expired" :
+      bill?.status === "active" ? "inactive" : bill?.status ?? "inactive",
+      entitled, entitlementSource: entitled ? grant.source ?? null : null,
+      currentPlan: publicTerm(selected),
       ...(grantActive || futureGrant ? {accessGrant: {kind: complimentary.kind,
         plan: publicTerm(complimentary.contract), startsAt: ms(complimentary.startsAt),
         endsAt: ms(complimentary.endsAt)}} : {}),
@@ -117,7 +122,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
 
   async function status(request) {
     const {flags, catalogue, bill, grant, web} = await scope(request);
-    return {...current(bill.data(), grant.data()), plans: plans(catalogue.data()).map(publicTerm),
+    return {...current(bill.data(), grant.data(), sandboxEnabled(flags) && !!checkoutOrigin()), plans: plans(catalogue.data()).map(publicTerm),
       sandboxCheckout: web && sandboxEnabled(flags),
       sandboxManagement: !!checkoutOrigin() && sandboxEnabled(flags)};
   }
@@ -149,7 +154,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         if (event) tx.set(db.collection(PROOF).doc(event), {processedAt: stamp(now()),
           expiresAt: stamp(now() + 90 * DAY)});
         applyRights(tx, db, uid, {...doc.data(), ...value,
-          removed: !provider(identity, profile)}, sandboxEnabled(flags));
+          removed: !provider(identity, profile)}, sandboxEnabled(flags) && !!checkoutOrigin());
       });
     }
     try {
@@ -485,7 +490,8 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       let patch;
       if (type === "grant") {
         const contract = plans(catalog.data()).find((item) => item.id === planId);
-        if (!contract || (state.attempt && !state.stopped) || ms(state.coverage?.endAt) > now()) {
+        if (!contract || (state.attempt && !state.stopped) || ms(state.coverage?.endAt) > now() ||
+          (ms(state.grant?.endsAt) > now() && state.grant.kind !== "testing" && kind === "testing")) {
           blocked("Cannot add a grant during an active or pending subscription.");
         }
         patch = {grant: {kind, contract, startsAt: stamp(startsAt), endsAt: stamp(endsAt)},
@@ -499,7 +505,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
               "active" : state.attempt ? "pending" : "inactive"} : {})};
       }
       tx.set(bill.ref, patch, {merge: true});
-      applyRights(tx, db, providerId, {...state, ...patch}, sandboxEnabled(flags));
+      applyRights(tx, db, providerId, {...state, ...patch}, sandboxEnabled(flags) && !!checkoutOrigin());
       tx.create(audit, {type, providerId, adminUid, reason, at: stamp(now()),
         ...(type === "grant" ? {kind, planId, startsAt: stamp(startsAt), endsAt: stamp(endsAt)} : {})});
       return {saved: true};

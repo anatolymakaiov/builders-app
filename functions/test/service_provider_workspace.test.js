@@ -142,6 +142,10 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.equal(complete.preferredPlanId, "service_featured");
     assert.equal((await db.doc("service_provider_entitlements/" + owner).get()).exists, false);
     assert.equal((await db.doc("service_provider_billing/" + owner).get()).exists, false);
+    await assert.rejects(workspace.save(request(owner, {revision: 3, action: "request_review"})),
+      {code: "failed-precondition", details: {missing: ["activeEntitlement"]}});
+    await db.doc("service_provider_entitlements/" + owner).set({status: "active", listing: true,
+      productFamily: "services", source: "testing", listingExpiresAt: Timestamp.fromMillis(Date.now() + 86400000)});
     await assert.rejects(workspace.save(request(owner, {revision: 3, action: "request_review"}, false)),
       {code: "failed-precondition", details: {missing: ["verifiedEmail"]}});
     const review = await workspace.save(request(owner, {revision: 3, action: "request_review"}));

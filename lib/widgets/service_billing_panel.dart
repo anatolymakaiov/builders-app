@@ -49,11 +49,13 @@ class ServiceBillingPanel extends StatefulWidget {
     this.allowBrowserCheckout = kIsWeb,
     this.preferredPlanId,
     this.onPlanPreferred,
+    this.onStatusChanged,
   });
   final ServiceBillingRepository? repository;
   final bool allowBrowserCheckout;
   final String? preferredPlanId;
   final Future<bool> Function(String)? onPlanPreferred;
+  final ValueChanged<Map<String, dynamic>>? onStatusChanged;
 
   @override
   State<ServiceBillingPanel> createState() => _BillingState();
@@ -82,7 +84,10 @@ class _BillingState extends State<ServiceBillingPanel> {
     });
     try {
       final data = await (operation ?? _repo.status)();
-      if (mounted) setState(() => _state = data);
+      if (mounted) {
+        setState(() => _state = data);
+        widget.onStatusChanged?.call(data);
+      }
     } catch (error) {
       if (!mounted) return;
       final s = mobileStrings(context);
@@ -146,6 +151,7 @@ class _BillingState extends State<ServiceBillingPanel> {
           _state = status;
           _checkout = link;
         });
+        widget.onStatusChanged?.call(status);
       }
     } catch (_) {
       if (!mounted) return;
@@ -258,7 +264,7 @@ class _BillingState extends State<ServiceBillingPanel> {
       spacing: 12,
       children: [
         Text(s.billing, style: Theme.of(context).textTheme.titleLarge),
-        if (browser || active != null) Text(s.serviceBillingSandbox),
+        if (browser || management) Text(s.serviceBillingSandbox),
         if (_busy) const LinearProgressIndicator(),
         if (_error)
           Align(
@@ -270,9 +276,9 @@ class _BillingState extends State<ServiceBillingPanel> {
           ),
         if (data != null) ...[
           Text(status, style: Theme.of(context).textTheme.titleMedium),
-          if (active != null)
+          if (active != null && grantPlan == null)
             Text(
-              '${s.serviceBillingCurrent}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.serviceBillingMonthly}',
+              '${data['entitled'] == true ? s.serviceBillingCurrent : s.servicesPreferredPlan}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.serviceBillingMonthly}',
             ),
           if (next != null)
             Text(
@@ -280,7 +286,12 @@ class _BillingState extends State<ServiceBillingPanel> {
             ),
           if (grantPlan != null)
             Text(
-              '${s.serviceBillingGrant}: ${billingPlanName(s, grantPlan['id'])} · ${_date(grant?['endsAt'])}',
+              '${switch (grant?['kind']) {
+                'testing' => s.serviceBillingTesting,
+                'complimentary' => s.serviceBillingComplimentary,
+                'promotional' => s.serviceBillingPromotion,
+                _ => s.serviceBillingGrant,
+              }}: ${billingPlanName(s, grantPlan['id'])} · ${_date(grant?['endsAt'])}',
             ),
           for (final (label, key) in [
             (s.serviceBillingRenewal, 'renewalDate'),
@@ -305,6 +316,9 @@ class _BillingState extends State<ServiceBillingPanel> {
                   icon: const Icon(Icons.refresh),
                   label: Text(s.serviceBillingSync),
                 ),
+              if (!browser)
+                OutlinedButton.icon(onPressed: _busy ? null : _load,
+                  icon: const Icon(Icons.refresh), label: Text(s.servicesBillingRefresh)),
               if (browser && _checkout != null)
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _open(_checkout!),
@@ -313,7 +327,7 @@ class _BillingState extends State<ServiceBillingPanel> {
                 ),
             ],
           ),
-          if (!widget.allowBrowserCheckout) Text(s.serviceBillingUnavailable),
+          if (!browser && data['entitled'] != true) Text(s.serviceBillingUnavailable),
           for (final plan in directoryList(data['plans']))
             Card(
               child: Padding(

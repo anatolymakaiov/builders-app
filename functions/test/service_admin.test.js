@@ -37,7 +37,7 @@ test("Services integration: register, curate, publish, review, change entitlemen
     active: (person) => !!person && person.active !== false, now, stamp: Timestamp.fromMillis};
   const bucket = () => getStorage(app).bucket();
   const admin = createServiceAdmin(opts);
-  const workspace = createProviderWorkspace(opts.db, opts.error, () => opts.stamp(now()));
+  const workspace = createProviderWorkspace(opts.db, opts.error, () => opts.stamp(now()), now);
   const providerMedia = createProviderMedia(opts.db, bucket, opts.error, () => opts.stamp(now()));
   const moderatorMedia = createServiceAdminMedia({...opts, bucket});
   const directory = createDirectory({...opts, bucket, clock: now, timestamp: opts.stamp});
@@ -67,7 +67,7 @@ test("Services integration: register, curate, publish, review, change entitlemen
     await importSeed(db, all.filter((item) => seed.has(item.id)), true);
     await assert.rejects(call(admin.read, "worker", {view: "overview"}), {code: "permission-denied"});
     await assert.rejects(call(admin.read, "held", {view: "overview"}), {code: "permission-denied"});
-    await call(workspace.begin, "owner");
+    await call(workspace.begin, "owner", {terms: {version: "2026-05-20", language: "en"}});
     let state = await call(workspace.save, "owner", {revision: 0, serviceIds: [serviceIds[0]]});
     for (const service of serviceIds.slice(1)) {
       state = await call(workspace.save, "owner", {revision: state.revision,
@@ -87,17 +87,26 @@ test("Services integration: register, curate, publish, review, change entitlemen
     state = await call(workspace.save, "owner", {revision: state.revision, serviceIds: [...serviceIds, added.id],
       fields: {displayName: "Example Services", bio: "Tax, training and advisory services", telephone: "01611234567",
         online: true, publishTelephone: true, address: "Unpublished private address"}, action: "complete"});
+    assert.equal(state.publication.status, "inactive");
+    assert.equal(state.publication.directoryVisible, false);
+    await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_professional",
+      startsAt: now(), endsAt: now() + day, reason: "Local end-to-end verification"});
     state = await call(workspace.save, "owner", {revision: state.revision, action: "request_review"});
+    assert.equal(state.publication.status, "pending");
     const readProviders = (query) => call(admin.read, "admin", {view: "providers", query});
     const [row] = (await readProviders("EXAMPLE")).items;
     assert.equal(row.selected.length, 6);
     assert.equal(row.profile.address, undefined);
     const action = (action, id = "owner", extra) => call(admin.act, "admin", {action, id, reason: "Reviewed case", ...extra});
     await assert.rejects(action("publish", "owner", {revision: state.revision - 1}), {code: "failed-precondition"});
+    await action("requestChanges", "owner", {revision: state.revision});
+    state = await call(workspace.get, "owner");
+    assert.equal(state.publicationState, "changes_requested");
+    assert.equal(state.publication.note, "Reviewed case");
+    state = await call(workspace.save, "owner", {revision: state.revision, action: "request_review"});
     await action("publish", "owner", {revision: state.revision});
-    await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_professional",
-      startsAt: now(), endsAt: now() + day, reason: "Local end-to-end verification"});
     await directory.sync("owner");
+    assert.equal((await call(workspace.get, "owner")).publication.status, "published");
     const overview = (await call(admin.read, "admin", {view: "overview"})).totals;
     assert.equal(overview.professional, 1);
     assert.equal(overview.subscriptions, 0);
@@ -159,8 +168,13 @@ test("Services integration: register, curate, publish, review, change entitlemen
     await assertFails(env.authenticatedContext("worker").firestore().doc("users/owner/notifications/forged").set({
       type: "service_proposal_approved", targetType: "service_proposal"}));
     await action("suspendListing");
+    assert.equal((await call(workspace.get, "owner")).publication.status, "suspended");
     await assert.rejects(publicProfile(), {code: "not-found"});
     await action("restoreListing");
+    await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_basic",
+      startsAt: now(), endsAt: now() + day, reason: "Basic acceptance"});
+    assert.equal((await call(stats.dashboard, "owner")).enabled, false);
+    assert.equal((await call(workspace.get, "owner")).publication.status, "published");
     await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_featured",
       startsAt: now(), endsAt: now() + day, reason: "Verify plan entitlement change"});
     assert.equal((await search(added.id)).items[0].sponsored, true);
@@ -173,6 +187,7 @@ test("Services integration: register, curate, publish, review, change entitlemen
     assert.ok((await db.doc("service_reviews/" + reviewId).get()).exists);
     assert.ok((await db.doc("service_provider_statistics/owner").get()).exists);
     assert.equal((await call(workspace.get, "owner")).selections.length, 6);
+    assert.equal((await call(workspace.get, "owner")).publication.status, "expired");
     assert.ok((await db.collection("service_admin_audit").get()).size >= 8);
   } finally {
     await env.clearFirestore();
