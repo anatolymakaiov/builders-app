@@ -7,11 +7,12 @@ const {listing, validProvider} = require("./service_directory");
 const {eligibleProvider, publicProviderProjection, PRIVATE} = require("./service_provider_profiles");
 const {FieldPath} = require("firebase-admin/firestore");
 const TYPES = ["view", "telephone", "email", "website"];
+const METRICS = [...TYPES, "enquiries", "conversations", "clients"];
 const DAY = 86400000;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const access = (rights, now) => !!listing(rights, now) &&
   ["professional", "featured"].includes(rights.plan) && rights.statistics !== false;
-const counts = (data) => Object.fromEntries(TYPES.map((key) =>
+const counts = (data) => Object.fromEntries(METRICS.map((key) =>
   [key, Number.isSafeInteger(data?.[key]) && data[key] > 0 ? data[key] : 0]));
 
 function createProviderStats({db: getDb, directory, error, now = Date.now, timestamp, increment}) {
@@ -80,7 +81,7 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
       dayOf(time - (Number(period) - 1) * DAY)).where(FieldPath.documentId(), "<=", dayOf(time)).get();
     for (const row of snapshots.docs) {
       const daily = counts(row.data());
-      for (const key of TYPES) result[key] += daily[key];
+      for (const key of METRICS) result[key] += daily[key];
     }
     return {enabled: true, counts: result};
   }

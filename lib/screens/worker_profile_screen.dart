@@ -1521,7 +1521,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                   web: false,
                   onCreateNewAccount: () async {
                     await MultiAccountService().prepareCreateNewAccount();
-                    await FirebaseAuth.instance.signOut();
+                    await NotificationService.signOutWithServiceDeviceRelease();
                   },
                 ),
               )
@@ -1556,7 +1556,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () async {
-                await FirebaseAuth.instance.signOut();
+                await NotificationService.signOutWithServiceDeviceRelease();
               },
             ),
           ] else ...[

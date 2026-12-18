@@ -421,7 +421,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     });
     return {submitted: true};
   }
-  return {availability, viewer, locality, sync, search, profile, listReviews, image, report};
+  return {availability, viewer, locality, sync, search, profile, visibleProfile, listReviews, image, report};
 }
 
 module.exports = {createDirectory, listing, namePrefixes, order, sortKey, validProvider, serviceAllowed};

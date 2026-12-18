@@ -10,6 +10,76 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get serviceChatLabel => 'Rozmowa dotycząca usługi';
+
+  @override
+  String get serviceChatRequests => 'Zapytania';
+
+  @override
+  String get serviceChatClients => 'Klienci';
+
+  @override
+  String get serviceChatSearch => 'Szukaj według nazwy lub usługi';
+
+  @override
+  String get serviceChatArchive => 'Archiwum';
+
+  @override
+  String get serviceChatBackToInbox => 'Wróć do rozmów';
+
+  @override
+  String get serviceChatRestore => 'Przywróć z archiwum';
+
+  @override
+  String get serviceChatMoveRequest => 'Przenieś do zapytań';
+
+  @override
+  String get serviceChatMoveClient => 'Przenieś do klientów';
+
+  @override
+  String get serviceChatUnread => 'Oznacz jako nieprzeczytane';
+
+  @override
+  String get serviceChatRead => 'Odczytano';
+
+  @override
+  String get serviceChatBlock => 'Zablokuj rozmowę';
+
+  @override
+  String get serviceChatBlocked =>
+      'Nowe wiadomości są zablokowane. Historia rozmowy jest nadal dostępna.';
+
+  @override
+  String get serviceChatBlockConfirm =>
+      'Zablokować nowe wiadomości? Historia rozmowy pozostanie dostępna.';
+
+  @override
+  String get serviceChatReport => 'Zgłoś rozmowę';
+
+  @override
+  String get serviceChatReportReason => 'Powód (opcjonalnie)';
+
+  @override
+  String get serviceChatOlder => 'Wczytaj starsze wiadomości';
+
+  @override
+  String get serviceChatError =>
+      'Nie udało się wykonać działania. Spróbuj ponownie.';
+
+  @override
+  String get serviceChatFileLimit => 'Wybierz do 4 plików, łącznie do 8 MB.';
+
+  @override
+  String get serviceChatEnquiriesStat => 'Nowe zapytania';
+
+  @override
+  String get serviceChatConversationsStat =>
+      'Rozmowy rozpoczęte przez klientów';
+
+  @override
+  String get serviceChatClientsStat => 'Rozmowy z klientami';
+
+  @override
   String get servicesDiscardEdits => 'Odrzucić niezapisane zmiany profilu?';
 
   @override

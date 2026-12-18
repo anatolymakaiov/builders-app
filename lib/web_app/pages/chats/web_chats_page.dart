@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../models/chat_image_gallery.dart';
 import '../../../widgets/chat_list_avatar_target.dart';
+import '../../../widgets/service_conversation_views.dart';
 import '../../services/web_chat_media_service.dart';
 import '../../services/web_chat_recipient_search_service.dart';
 import '../../services/web_chats_data_service.dart';
@@ -74,6 +75,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
   Timer? typingTimer;
   bool typing = false;
   bool compactThreadVisible = false;
+  bool serviceChats = false;
   final hiddenChatIds = <String>{};
 
   @override
@@ -99,6 +101,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
     if (identityChanged ||
         oldWidget.navigationRequestId != widget.navigationRequestId ||
         oldWidget.initialChatId != widget.initialChatId) {
+      serviceChats = false;
       selectedChatId = widget.initialChatId;
       compactThreadVisible = widget.initialChatId != null;
       threadStream = null;
@@ -123,6 +126,12 @@ class _WebChatsPageState extends State<WebChatsPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (serviceChats) {
+      return WebPageContainer(child: Column(children: [
+        ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: true, onChanged: (value) => setState(() => serviceChats = value)),
+        Expanded(child: ServiceConversationInbox(key: ValueKey(widget.userId), uid: widget.userId)),
+      ]));
+    }
     return StreamBuilder<WebDataState<List<WebChatSummary>>>(
       stream: chatsStream,
       builder: (context, snapshot) {
@@ -131,7 +140,11 @@ class _WebChatsPageState extends State<WebChatsPage> {
             .where((chat) => !hiddenChatIds.contains(chat.id))
             .toList();
         if ((state == null || state.loading) && chats.isEmpty) {
-          return const WebLoadingState(label: 'Loading conversations');
+          return Column(children: [
+            ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: false,
+              onChanged: (value) => setState(() => serviceChats = value)),
+            const Expanded(child: WebLoadingState(label: 'Loading conversations')),
+          ]);
         }
         _ensureSelectedChat(chats);
         final conversationQuery =
@@ -149,6 +162,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
           bottomPadding: WebSpacing.lg,
           child: Column(
             children: [
+              ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: false, onChanged: (value) => setState(() => serviceChats = value)),
               WebPageHeader(
                 title: 'Chats',
                 bottomSpacing: WebSpacing.sm,

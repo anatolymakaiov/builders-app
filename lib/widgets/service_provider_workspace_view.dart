@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/mobile_strings.dart';
 import '../services/service_provider_workspace.dart';
+import '../services/notification_service.dart';
 import '../services/multi_account_service.dart';
 import '../services/service_billing_repository.dart';
 import '../services/service_review_repository.dart';
@@ -23,6 +25,7 @@ import 'service_review_views.dart';
 import 'service_billing_panel.dart';
 import 'account_switcher.dart';
 import 'service_provider_profile_content.dart';
+import 'service_conversation_views.dart';
 
 class _PendingPhoto {
   _PendingPhoto(this.bytes, this.kind);
@@ -106,6 +109,10 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       widget.repository ??
       ServiceProviderWorkspaceRepository(ownerUid: widget.uid);
   late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
+  Future<void> _signOut() async {
+    if (widget.repository == null) await NotificationService.releaseServiceConversationDevice(widget.uid);
+    await widget.onSignOut();
+  }
   final _scroll = ScrollController();
   final _text = {for (final key in _limits.keys) key: TextEditingController()};
   final _options = <String, bool>{};
@@ -166,6 +173,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       final loaded = await _repo.get();
       if (!mounted) return;
       if (loaded.completed && widget.repository == null) {
+        if (!kIsWeb) unawaited(NotificationService().saveToken(widget.uid));
         MultiAccountService().completePendingNewAccountLink().onError(
           (_, __) {},
         );
@@ -233,6 +241,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
       if (action == 'complete' &&
           updated.completed &&
           widget.repository == null) {
+        if (!kIsWeb) unawaited(NotificationService().saveToken(widget.uid));
         MultiAccountService().completePendingNewAccountLink().onError(
           (_, __) {},
         );
@@ -1141,6 +1150,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                 ),
         ),
       ),
+      if (widget.repository == null)
+        const StroykaSurface(child: ServiceProviderStatsPanel()),
     ]);
   }
 
@@ -1149,9 +1160,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
     final s = mobileStrings(context);
     final workspace = _workspace;
     final complete = workspace?.completed == true;
-    final labels = [s.servicesHome, s.servicesReviews, s.billing, s.profile];
+    final labels = [s.serviceChatClients, s.servicesReviews, s.billing, s.profile];
     final destinations = [
-      Icons.dashboard_outlined,
+      Icons.forum_outlined,
       Icons.star_outline,
       Icons.receipt_long_outlined,
       Icons.person_outline,
@@ -1202,17 +1213,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                   onPlanPreferred: (id) => _save(preferredPlanId: id),
                 ),
                 3 => _profile(s, workspace),
-                _ => _column([
-                  _heading(workspace.text('displayName')),
-                  _actions([
-                    _action(
-                      s.editProfile,
-                      _openProfile,
-                      icon: Icons.edit_outlined,
-                    ),
-                  ]),
-                  const ServiceProviderStatsPanel(),
-                ]),
+                _ => const SizedBox.shrink(),
               };
         final theme = Theme.of(context);
         final actionStyle = OutlinedButton.styleFrom(
@@ -1253,7 +1254,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                             onCreateNewAccount: () async {
                               await MultiAccountService()
                                   .prepareCreateNewAccount();
-                              await widget.onSignOut();
+                              await _signOut();
                             },
                           );
                         },
@@ -1283,7 +1284,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                   IconButton(
                     onPressed: _busy || _mediaBusy || _editingProfile
                         ? null
-                        : widget.onSignOut,
+                        : _signOut,
                     tooltip: s.servicesSignOut,
                     icon: const Icon(Icons.logout),
                   ),
@@ -1319,7 +1320,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> {
                         ],
                       ),
                     Expanded(
-                      child: Align(
+                      child: complete && _tab == 0 && widget.repository == null
+                        ? ServiceConversationInbox(key: ValueKey(widget.uid), uid: widget.uid, provider: true)
+                        : Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 780),

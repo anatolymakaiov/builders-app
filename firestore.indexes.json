@@ -1,6 +1,22 @@
 {
   "indexes": [
     {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "targetId", "order": "ASCENDING" },
+        { "fieldPath": "read", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "threads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "searchTerms", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "service_provider_entitlements",
       "queryScope": "COLLECTION",
       "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "listing", "order": "ASCENDING" }, { "fieldPath": "plan", "order": "ASCENDING" }, { "fieldPath": "listingStartsAt", "order": "ASCENDING" }, { "fieldPath": "listingExpiresAt", "order": "ASCENDING" }]
@@ -440,6 +456,7 @@
     { "collectionGroup": "service_billing_webhook_events", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_provider_stat_dedup", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_provider_stat_limits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "service_conversation_limits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "service_review_limits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     {
       "collectionGroup": "service_provider_directory_index",

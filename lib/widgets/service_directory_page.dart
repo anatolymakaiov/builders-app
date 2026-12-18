@@ -16,6 +16,7 @@ import '../services/service_taxonomy_repository.dart';
 import '../theme/app_theme.dart';
 import 'profile_circle_icon.dart';
 import 'service_provider_profile_content.dart';
+import 'service_conversation_views.dart';
 import 'service_review_views.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
@@ -509,6 +510,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           final page = ServiceDirectoryProfilePage(
             repository: widget.repository,
             providerId: row['providerId'] as String,
+            serviceId: _target != null && !_branch(_target!) ? _target!.id : null,
             reviews: ServiceReviewRepository(),
           );
           final uid = widget.uid;
@@ -983,6 +985,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                           final profile = ServiceDirectoryProfilePage(
                             repository: widget.repository,
                             providerId: row['providerId'] as String,
+                            serviceId: _target != null && !_branch(_target!) ? _target!.id : null,
                             reviews: ServiceReviewRepository(),
                           );
                           final uid = widget.uid;
@@ -1111,9 +1114,11 @@ class ServiceDirectoryProfilePage extends StatefulWidget {
     this.reviews,
     this.contactOpened,
     this.openUrl,
+    this.serviceId,
   });
   final ServiceDirectoryRepository repository;
   final String providerId;
+  final String? serviceId;
   final ServiceReviewRepository? reviews;
   final void Function(String providerId, DirectoryContact contact)?
   contactOpened;
@@ -1129,6 +1134,15 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
     widget.providerId,
   );
   final _images = <String, Future<Uint8List>>{};
+
+  void _message(Map<String, dynamic> row, {String? serviceId, String? serviceName}) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ServiceConversationPage(
+      uid: uid, providerId: widget.providerId, providerName: _text(row, 'displayName'),
+      serviceId: serviceId, serviceName: serviceName,
+    )));
+  }
 
   Future<Uint8List>? _image(Object? id) => id is String
       ? _images.putIfAbsent(
@@ -1209,6 +1223,8 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
             final gallery = (media['gallery'] as List? ?? const [])
                 .whereType<String>();
             final contacts = directoryContacts(row['contacts'] as Map?);
+            final services = directoryList(row['services']);
+            final scope = services.where((item) => item['id'] == widget.serviceId).firstOrNull;
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 960),
@@ -1236,6 +1252,11 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                      onPressed: () => _message(row, serviceId: scope?['id'] as String?, serviceName: scope?['name'] as String?),
+                      icon: const Icon(Icons.chat_bubble_outline), label: Text(s.message),
+                    )),
+                    const SizedBox(height: 8),
                     ServiceProviderProfileContent(
                       data: row,
                       services: directoryList(row['services']).map(_service).toList(),

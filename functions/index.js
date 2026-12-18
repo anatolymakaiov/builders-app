@@ -34,6 +34,7 @@ const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {createProviderWorkspace} = require("./service_provider_workspace");
 const {createProviderMedia} = require("./service_provider_media");
 const {createDirectory} = require("./service_directory");
+const {createServiceConversations} = require("./service_conversations");
 const {createServiceReviews} = require("./service_reviews");
 const {createProviderStats} = require("./service_provider_stats");
 const {createServiceBilling} = require("./service_billing");
@@ -121,6 +122,21 @@ const serviceDirectory = createDirectory({
 exports.serviceDirectoryAvailable = serviceCall(serviceDirectory.availability, {availability: true});
 exports.findServiceDirectoryLocalities = serviceCall(serviceDirectory.locality);
 exports.searchServiceDirectory = serviceCall(serviceDirectory.search);
+const serviceConversations = createServiceConversations({db: () => getFirestore(),
+  bucket: () => getStorage().bucket(), directory: serviceDirectory, active: isActiveUserDocument,
+  error: (code, message) => new HttpsError(code, message),
+  timestamp: (ms) => Timestamp.fromMillis(ms), increment: (value) => FieldValue.increment(value)});
+const serviceMessageResources = {memory: "512MiB", concurrency: 4, maxInstances: 12};
+const startServiceConversation = withServiceTesterAccess(serviceConversations.send, {
+  db: getFirestore, project: () => process.env.GCLOUD_PROJECT || getApp().options.projectId || "",
+  error: (code, message) => new HttpsError(code, message),
+});
+exports.sendServiceConversationMessage = onCall(serviceMessageResources, (request) =>
+  request.data?.conversationId == null ? startServiceConversation(request) : serviceConversations.send(request));
+exports.manageServiceConversation = onCall(serviceConversations.action);
+exports.readServiceConversationAttachment = onCall(serviceMessageResources, serviceConversations.readAttachment);
+exports.readServiceConversationAvatar = onCall(serviceMessageResources, serviceConversations.readAvatar);
+exports.bindServiceConversationDevice = onCall(serviceConversations.bindDevice);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
 const serviceReviewStamp = (time) => Timestamp.fromMillis(time);
 const serviceAdmin = createServiceAdmin({db: () => getFirestore(), error: serviceReviewError,
@@ -4880,13 +4896,16 @@ async function unreadBadgeCount(userId, prefs) {
 
   const unreadNotifications = notifications.data().count || 0;
   const unreadChats = chats.data().count || 0;
-  const badge = unreadNotifications + unreadChats;
+  const serviceChats = await getFirestore().collection(`service_conversation_inbox/${userId}/threads`)
+    .where("unread", ">", 0).count().get();
+  const totalUnreadChats = unreadChats + (serviceChats.data().count || 0);
+  const badge = unreadNotifications + totalUnreadChats;
 
   await getFirestore().collection("users").doc(userId).set(
     {
       notificationState: {
         unreadCount: unreadNotifications,
-        unreadChatCount: unreadChats,
+        unreadChatCount: totalUnreadChats,
         badgeCount: badge,
         updatedAt: FieldValue.serverTimestamp(),
       },
@@ -4909,13 +4928,16 @@ exports.sendUserNotificationPush = onDocumentCreated(
     if (!userDoc.exists) return;
 
     const user = userDoc.data() || {};
+    if (notification.targetType === "service_conversation" && unavailableUser(user)) return;
     const prefs = notificationPreferences(user);
     const category = categoryFor(notification);
     const categoryKey = preferenceKeyForCategory(category);
 
     if (prefs.enabled === false || prefs[categoryKey] === false) return;
 
-    const tokens = await userTokenList(userId, user);
+    const serviceMessage = notification.targetType === "service_conversation";
+    const tokens = serviceMessage ? await serviceConversations.boundDevices(getFirestore(), userId) :
+      await userTokenList(userId, user);
     if (tokens.length === 0) return;
 
     const push = notification.push || {};
@@ -4934,6 +4956,16 @@ exports.sendUserNotificationPush = onDocumentCreated(
       notificationId,
       category,
     };
+
+    if (serviceMessage) {
+      const claimed = await getFirestore().runTransaction(async (tx) => {
+        const current = await tx.get(event.data.ref);
+        if (!current.exists || current.get("read") === true || current.get("push.serviceClaimedAt")) return false;
+        tx.update(event.data.ref, {"push.serviceClaimedAt": FieldValue.serverTimestamp()});
+        return true;
+      });
+      if (!claimed) return;
+    }
 
     const response = await getMessaging().sendEachForMulticast({
       tokens,
@@ -4971,7 +5003,9 @@ exports.sendUserNotificationPush = onDocumentCreated(
       }
     });
 
-    if (invalidTokens.length > 0) {
+    if (serviceMessage) {
+      await Promise.all(invalidTokens.map((token) => serviceConversations.removeDevice(getFirestore(), userId, token)));
+    } else if (invalidTokens.length > 0) {
       const userRef = getFirestore().collection("users").doc(userId);
       const writes = [
         userRef.set(

@@ -7,6 +7,7 @@ import '../l10n/mobile_strings.dart';
 import '../services/service_directory_repository.dart';
 import '../services/service_review_repository.dart';
 import 'service_provider_proposal.dart';
+import 'service_conversation_views.dart';
 import '../services/service_taxonomy_repository.dart';
 
 String _value(Map? item, String key) => item?[key]?.toString() ?? '';
@@ -743,7 +744,10 @@ class _StatsState extends State<ServiceProviderStatsPanel> {
             'view': s.serviceReviewViews,
             'telephone': s.serviceReviewCalls,
             'email': s.serviceReviewEmails,
-            'website': s.serviceReviewWebsites
+            'website': s.serviceReviewWebsites,
+            'enquiries': s.serviceChatEnquiriesStat,
+            'conversations': s.serviceChatConversationsStat,
+            'clients': s.serviceChatClientsStat,
           };
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -883,7 +887,7 @@ class ServiceReviewInboxButton extends StatelessWidget {
               .doc(uid)
               .collection('notifications')
               .where('targetType',
-                  whereIn: ['service_review', 'service_proposal'])
+                  whereIn: ['service_review', 'service_proposal', 'service_conversation'])
               .orderBy('createdAt', descending: true)
               .limit(30);
           final future = query.get();
@@ -927,7 +931,9 @@ class ServiceReviewInboxButton extends StatelessWidget {
                                             }
                                           }
                                           if (!context.mounted) return;
-                                          if (item.data()['targetType'] ==
+                                          if (item.data()['targetType'] == 'service_conversation') {
+                                            await openServiceConversation(context, uid, _value(item.data(), 'targetId'));
+                                          } else if (item.data()['targetType'] ==
                                               'service_proposal') {
                                             await showProviderServiceRequests(
                                                 context,

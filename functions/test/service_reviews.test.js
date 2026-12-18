@@ -166,7 +166,8 @@ test("Services review moderation and aggregate-only statistics", {
       {code: "invalid-argument"});
     assert.deepEqual(await stats.dashboard(request("basic")), {enabled: false});
     assert.deepEqual(await stats.dashboard(request("provider", {period: "all"})),
-      {enabled: true, counts: {view: 1, telephone: 1, email: 0, website: 1}});
+      {enabled: true, counts: {view: 1, telephone: 1, email: 0, website: 1,
+        enquiries: 0, conversations: 0, clients: 0}});
     await assertFails(worker.doc("service_provider_statistics/provider").get());
     const own = env.authenticatedContext("provider").firestore();
     await assertFails(own.doc("service_provider_statistics/provider").set({view: 999}));
@@ -176,9 +177,9 @@ test("Services review moderation and aggregate-only statistics", {
     await db.doc("service_provider_entitlements/provider").set(grant("featured"));
     await start();
     assert.deepEqual((await stats.dashboard(request("provider", {period: "7"}))).counts,
-      {view: 1, telephone: 0, email: 0, website: 0});
+      {view: 1, telephone: 0, email: 0, website: 0, enquiries: 0, conversations: 0, clients: 0});
     assert.deepEqual((await stats.dashboard(request("provider", {period: "30"}))).counts,
-      {view: 2, telephone: 1, email: 0, website: 1});
+      {view: 2, telephone: 1, email: 0, website: 1, enquiries: 0, conversations: 0, clients: 0});
   } finally {
     await env.clearFirestore();
     await env.cleanup();

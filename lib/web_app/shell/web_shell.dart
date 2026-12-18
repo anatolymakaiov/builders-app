@@ -18,6 +18,7 @@ import '../pages/calendar/web_calendar_page.dart';
 import '../pages/opportunities/web_opportunities_page.dart';
 import '../../services/application_status_utils.dart';
 import '../../services/multi_account_service.dart';
+import '../../widgets/service_conversation_views.dart';
 import '../services/web_account_data_service.dart';
 import '../services/web_data_state.dart';
 import '../pages/profile/web_profile_page.dart';
@@ -679,6 +680,10 @@ class _WebShellState extends State<WebShell> {
       return;
     }
     final targetId = _cleanId(data['targetId']);
+    if (targetType == 'service_conversation' && targetId != null) {
+      if (data['userId'] == widget.user.uid) openServiceConversation(context, widget.user.uid, targetId);
+      return;
+    }
     final chatId = _cleanId(data['chatId'] ?? targetId);
     final jobId = _cleanId(data['relatedJobId'] ?? data['jobId'] ?? targetId);
     final applicationId = _cleanId(

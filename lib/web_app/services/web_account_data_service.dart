@@ -2,6 +2,7 @@ import 'dart:async';
 import 'web_support_attachments.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/service_conversation_repository.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/job.dart';
@@ -161,7 +162,8 @@ class WebAccountDataService {
   Future<int> unreadChats(String uid) async {
     try {
       final snapshot = await chatsForParticipant(_firestore, uid).get();
-      return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
+      return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length +
+          await ServiceConversationRepository.unreadCount(_firestore, uid);
     } catch (error) {
       debugPrint('WEB CHAT BADGE LOAD ERROR $error');
       return _lastBadges.chats;

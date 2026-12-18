@@ -20,6 +20,7 @@ import '../theme/stroyka_background.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/worker_review_workflow.dart';
 import '../widgets/service_review_views.dart';
+import '../widgets/service_conversation_views.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -425,6 +426,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     DocumentReference reference,
     Map<String, dynamic> data,
   ) async {
+    if (data['targetType'] == 'service_conversation') {
+      final current = userId;
+      final target = cleanId(data['targetId']);
+      if (current == null || data['userId'] != current || target == null) return;
+      await reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()});
+      if (context.mounted) await openServiceConversation(context, current, target);
+      return;
+    }
     await reference.set({
       "read": true,
       "readAt": FieldValue.serverTimestamp(),

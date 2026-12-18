@@ -606,6 +606,8 @@ service cloud.firestore {
           && request.resource.data.get("targetType", "") != "vacancy_invitation"
           && request.resource.data.get("targetType", "") != "service_review"
           && request.resource.data.get("targetType", "") != "service_proposal"
+          && request.resource.data.get("targetType", "") != "service_conversation"
+          && request.resource.data.get("type", "") != "service_message"
           && !request.resource.data.get("type", "").matches("service_(review|proposal)_.*");
         allow read, update, delete: if isAdmin() || isSelf(userId);
       }
@@ -1128,6 +1130,38 @@ service cloud.firestore {
         || isTeamMember(resource.data.teamId)));
     }
 
+    match /service_conversation_inbox/{ownerId}/threads/{conversationId} {
+      allow get, list: if isSelf(ownerId) && serviceConversationActive();
+      allow write: if false;
+    }
+
+    function serviceConversationActive() {
+      return signedIn() && isActiveProfile(uid())
+        && role() in ["worker", "employer", "service_provider"]
+        && get(userPath(uid())).data.get("suspended", false) != true
+        && get(userPath(uid())).data.get("held", false) != true
+        && get(userPath(uid())).data.get("profileHeld", false) != true;
+    }
+
+    match /service_conversations/{conversationId} {
+      function participants(data) {
+        return signedIn() && (data.providerId == uid() || data.customerId == uid())
+          && serviceConversationActive();
+      }
+      allow get: if participants(resource.data);
+      allow list, write: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if participants(get(/databases/$(database)/documents/service_conversations/$(conversationId)).data);
+        allow write: if false;
+      }
+    }
+
+    match /service_conversation_reports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /chats/{chatId} {
       allow create: if employmentSession() && chatIncludes(request.resource.data);
       allow read: if isAdmin() || (employmentSession() && chatIncludes(resource.data));
@@ -1146,11 +1180,14 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.fromUserId == uid()
-        && request.resource.data.status == "open";
+        && request.resource.data.status == "open"
+        && request.resource.data.get("type", "") != "service_conversation";
       allow read: if isAdmin() || resource.data.fromUserId == uid();
       allow update: if isAdmin()
         || (
           signedIn()
+          && resource.data.get("type", "") != "service_conversation"
+          && request.resource.data.get("type", "") != "service_conversation"
           && resource.data.fromUserId == uid()
           && request.resource.data.fromUserId == uid()
         );

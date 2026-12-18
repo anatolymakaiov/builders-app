@@ -330,12 +330,31 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final uid = userId!;
-    return chatsForParticipant(FirebaseFirestore.instance, uid)
-        .snapshots()
-        .map((snapshot) {
-      unawaited(NotificationService().syncUnreadBadgeCount(uid));
-      return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
+    final db = FirebaseFirestore.instance;
+    int employment = 0, services = 0;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? jobs, clients;
+    late final StreamController<int> combined;
+    void emit() {
+      if (!combined.isClosed) combined.add(employment + services);
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        unawaited(NotificationService().syncUnreadBadgeCount(uid).onError((_, __) => 0));
+      }
+    }
+    combined = StreamController<int>.broadcast(onListen: () {
+      jobs = chatsForParticipant(db, uid).snapshots().listen((snapshot) {
+        employment = snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
+        emit();
+      }, onError: combined.addError);
+      clients = db.collection('service_conversation_inbox').doc(uid).collection('threads')
+          .where('unread', isGreaterThan: 0).snapshots(includeMetadataChanges: true).listen((snapshot) {
+        services = snapshot.metadata.isFromCache ? 0 : snapshot.size;
+        emit();
+      }, onError: (Object _) { services = 0; emit(); });
+    }, onCancel: () {
+      unawaited(jobs?.cancel());
+      unawaited(clients?.cancel());
     });
+    return combined.stream;
   }
 
   Stream<int> getUnreadApplications() {

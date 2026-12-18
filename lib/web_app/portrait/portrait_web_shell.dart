@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/multi_account_service.dart';
 import '../../widgets/account_switcher.dart';
+import '../../widgets/service_conversation_views.dart';
 
 import '../pages/account/web_account_page.dart';
 import '../pages/account/web_notifications_page.dart';
@@ -704,6 +705,10 @@ class _PortraitWebShellState extends State<PortraitWebShell> {
       return;
     }
     final targetId = _cleanId(data['targetId']);
+    if (type == 'service_conversation' && targetId != null) {
+      if (data['userId'] == widget.user.uid) openServiceConversation(context, widget.user.uid, targetId);
+      return;
+    }
     final chatTarget = _cleanId(data['chatId']) ?? targetId;
     final jobTarget = _cleanId(data['relatedJobId'] ?? data['jobId']);
     final applicationTarget = _cleanId(

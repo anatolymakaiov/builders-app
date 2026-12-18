@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -298,6 +299,7 @@ class MultiAccountService {
 
     if (!kIsWeb) {
       await MultiAccountState.waitForShellQuiesced(targetUid);
+      await NotificationService.releaseServiceConversationDevice(currentUid);
     }
 
     UserCredential credential;
@@ -311,6 +313,9 @@ class MultiAccountService {
         error: error,
       );
       MultiAccountState.cancelSwitch(targetUid);
+      if (!kIsWeb && _auth.currentUser?.uid == currentUid) {
+        unawaited(NotificationService().saveToken(currentUid));
+      }
       rethrow;
     }
     final switchedUser = credential.user ?? _auth.currentUser;

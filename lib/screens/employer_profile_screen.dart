@@ -30,6 +30,7 @@ import '../widgets/service_directory_page.dart';
 import '../widgets/profile_hamburger_menu.dart';
 import '../widgets/account_switcher.dart';
 import '../services/multi_account_service.dart';
+import '../services/notification_service.dart';
 
 const employerPublicProfileTabs = ['Info', 'Contacts', 'Vacancies', 'Photos'];
 const employerOwnProfileTabs = [
@@ -433,7 +434,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                   web: false,
                   onCreateNewAccount: () async {
                     await MultiAccountService().prepareCreateNewAccount();
-                    await FirebaseAuth.instance.signOut();
+                    await NotificationService.signOutWithServiceDeviceRelease();
                   },
                 ),
               )
@@ -464,7 +465,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () async {
-                await FirebaseAuth.instance.signOut();
+                await NotificationService.signOutWithServiceDeviceRelease();
                 if (!context.mounted) return;
                 Navigator.of(context, rootNavigator: true)
                     .popUntil((route) => route.isFirst);

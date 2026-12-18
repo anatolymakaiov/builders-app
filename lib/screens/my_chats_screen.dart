@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/app_cached_image.dart';
 import '../widgets/chat_list_avatar_target.dart';
+import '../widgets/service_conversation_views.dart';
 
 class MyChatsScreen extends StatefulWidget {
   const MyChatsScreen(
@@ -32,6 +33,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
   Stream<QuerySnapshot<Map<String, dynamic>>>? _chatListStream;
   Timer? searchDebounce;
   bool searchOpen = false;
+  bool serviceChats = false;
   bool searching = false;
   List<_ChatSearchResult> searchResults = [];
 
@@ -880,7 +882,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               icon: const Icon(Icons.local_offer_outlined),
               onPressed: widget.onOpenOpportunities,
             ),
-          IconButton(
+          if (!serviceChats) IconButton(
             tooltip: searchOpen
                 ? mobileStrings(context).closeSearch
                 : mobileStrings(context).searchChats,
@@ -892,9 +894,11 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       body: StroykaScreenBody(
         child: Column(
           children: [
-            if (searchOpen) Expanded(child: buildSearchPanel(uid)),
-            if (!searchOpen && kIsWeb) Expanded(child: buildWebChatList(uid)),
-            if (!searchOpen)
+            ServiceChatModeControl(key: ValueKey(uid), uid: uid, selected: serviceChats, onChanged: (value) => setState(() => serviceChats = value)),
+            if (serviceChats) Expanded(child: ServiceConversationInbox(key: ValueKey(uid), uid: uid)),
+            if (!serviceChats && searchOpen) Expanded(child: buildSearchPanel(uid)),
+            if (!serviceChats && !searchOpen && kIsWeb) Expanded(child: buildWebChatList(uid)),
+            if (!serviceChats && !searchOpen)
               if (!kIsWeb)
                 Expanded(
                   child: StreamBuilder<QuerySnapshot>(

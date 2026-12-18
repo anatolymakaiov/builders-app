@@ -102,6 +102,138 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @serviceChatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Service conversation'**
+  String get serviceChatLabel;
+
+  /// No description provided for @serviceChatRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get serviceChatRequests;
+
+  /// No description provided for @serviceChatClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Clients'**
+  String get serviceChatClients;
+
+  /// No description provided for @serviceChatSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or service'**
+  String get serviceChatSearch;
+
+  /// No description provided for @serviceChatArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get serviceChatArchive;
+
+  /// No description provided for @serviceChatBackToInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to inbox'**
+  String get serviceChatBackToInbox;
+
+  /// No description provided for @serviceChatRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from archive'**
+  String get serviceChatRestore;
+
+  /// No description provided for @serviceChatMoveRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Requests'**
+  String get serviceChatMoveRequest;
+
+  /// No description provided for @serviceChatMoveClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Clients'**
+  String get serviceChatMoveClient;
+
+  /// No description provided for @serviceChatUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get serviceChatUnread;
+
+  /// No description provided for @serviceChatRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get serviceChatRead;
+
+  /// No description provided for @serviceChatBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block conversation'**
+  String get serviceChatBlock;
+
+  /// No description provided for @serviceChatBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaging is blocked. Your conversation history is still available.'**
+  String get serviceChatBlocked;
+
+  /// No description provided for @serviceChatBlockConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Block new messages in this conversation? Existing messages will remain available.'**
+  String get serviceChatBlockConfirm;
+
+  /// No description provided for @serviceChatReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report conversation'**
+  String get serviceChatReport;
+
+  /// No description provided for @serviceChatReportReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get serviceChatReportReason;
+
+  /// No description provided for @serviceChatOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Load older messages'**
+  String get serviceChatOlder;
+
+  /// No description provided for @serviceChatError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t complete that action. Please try again.'**
+  String get serviceChatError;
+
+  /// No description provided for @serviceChatFileLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose up to 4 files, 8 MB total.'**
+  String get serviceChatFileLimit;
+
+  /// No description provided for @serviceChatEnquiriesStat.
+  ///
+  /// In en, this message translates to:
+  /// **'New enquiries'**
+  String get serviceChatEnquiriesStat;
+
+  /// No description provided for @serviceChatConversationsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer-initiated conversations'**
+  String get serviceChatConversationsStat;
+
+  /// No description provided for @serviceChatClientsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Client conversations'**
+  String get serviceChatClientsStat;
+
   /// No description provided for @servicesDiscardEdits.
   ///
   /// In en, this message translates to:

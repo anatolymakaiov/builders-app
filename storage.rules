@@ -161,6 +161,7 @@ service firebase.storage {
       allow read: if root != "service_provider_drafts"
         && root != "service_provider_private_media"
         && root != "service_provider_public_media"
+        && root != "service_conversations"
         && !(root in ["chat_media", "chat_audio", "chat_video", "chat_voice", "chat_attachments"])
         && employmentSession();
       allow write: if false;

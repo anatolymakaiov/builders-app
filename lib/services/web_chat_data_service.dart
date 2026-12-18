@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'chat_access_query.dart';
+import 'service_conversation_repository.dart';
 
 class WebChatListItem {
   const WebChatListItem({
@@ -51,7 +52,8 @@ class WebChatDataService {
     return _poll(
       () async {
         final snapshot = await chatsForParticipant(_firestore, uid).get();
-        return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length;
+        return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length +
+            await ServiceConversationRepository.unreadCount(_firestore, uid);
       },
       interval: unreadInterval,
       fallback: 0,

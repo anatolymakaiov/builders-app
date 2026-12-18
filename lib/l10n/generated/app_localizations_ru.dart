@@ -10,6 +10,75 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get serviceChatLabel => 'Переписка об услуге';
+
+  @override
+  String get serviceChatRequests => 'Запросы';
+
+  @override
+  String get serviceChatClients => 'Клиенты';
+
+  @override
+  String get serviceChatSearch => 'Поиск по имени или услуге';
+
+  @override
+  String get serviceChatArchive => 'Архив';
+
+  @override
+  String get serviceChatBackToInbox => 'Вернуться к перепискам';
+
+  @override
+  String get serviceChatRestore => 'Восстановить из архива';
+
+  @override
+  String get serviceChatMoveRequest => 'Переместить в запросы';
+
+  @override
+  String get serviceChatMoveClient => 'Переместить в клиенты';
+
+  @override
+  String get serviceChatUnread => 'Отметить как непрочитанное';
+
+  @override
+  String get serviceChatRead => 'Прочитано';
+
+  @override
+  String get serviceChatBlock => 'Заблокировать переписку';
+
+  @override
+  String get serviceChatBlocked =>
+      'Новые сообщения заблокированы. История переписки доступна.';
+
+  @override
+  String get serviceChatBlockConfirm =>
+      'Заблокировать новые сообщения? История переписки останется доступной.';
+
+  @override
+  String get serviceChatReport => 'Пожаловаться на переписку';
+
+  @override
+  String get serviceChatReportReason => 'Причина (необязательно)';
+
+  @override
+  String get serviceChatOlder => 'Загрузить предыдущие сообщения';
+
+  @override
+  String get serviceChatError =>
+      'Не удалось выполнить действие. Попробуйте ещё раз.';
+
+  @override
+  String get serviceChatFileLimit => 'До 4 файлов общим размером до 8 МБ.';
+
+  @override
+  String get serviceChatEnquiriesStat => 'Новые запросы';
+
+  @override
+  String get serviceChatConversationsStat => 'Переписки, начатые заказчиками';
+
+  @override
+  String get serviceChatClientsStat => 'Переписки с клиентами';
+
+  @override
   String get servicesDiscardEdits =>
       'Отменить несохранённые изменения профиля?';
 

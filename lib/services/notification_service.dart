@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'safe_profile_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -12,6 +13,7 @@ import '../screens/notifications_screen.dart';
 import 'app_navigation.dart';
 import 'calendar_service.dart';
 import 'chat_access_query.dart';
+import 'service_conversation_repository.dart';
 
 class NotificationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -80,6 +82,22 @@ class NotificationService {
       if (notification == null) return;
       if (_isOpenChatMessage(message.data)) return;
       final userId = message.data["userId"]?.toString();
+      if (message.data['targetType'] == 'service_conversation') {
+        if (userId == null || FirebaseAuth.instance.currentUser?.uid != userId) return;
+        final prefs = await notificationPreferences(userId);
+        if (!_shouldDisplayPush(message.data, prefs) || FirebaseAuth.instance.currentUser?.uid != userId) return;
+        await _local.show(
+          DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          notification.title, notification.body,
+          NotificationDetails(
+            android: AndroidNotificationDetails('default_channel', 'General',
+              importance: Importance.max, priority: Priority.high, playSound: prefs['sound'] != false),
+            iOS: DarwinNotificationDetails(presentSound: prefs['sound'] != false, presentBadge: prefs['badges'] != false),
+          ),
+          payload: jsonEncode(message.data),
+        );
+        return;
+      }
       final preferences = await notificationPreferences(userId);
       if (!_shouldDisplayPush(message.data, preferences)) return;
       final badgeCount = userId == null
@@ -159,6 +177,26 @@ class NotificationService {
     await saveToken(user.uid);
   }
 
+  static Future<void> releaseServiceConversationDevice(String uid) async {
+    if (kIsWeb || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 2));
+      if (token == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      await FirebaseFunctions.instance.httpsCallable('bindServiceConversationDevice',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 3)),
+      ).call({'token': token, 'release': true});
+    } catch (_) {
+      // Service pushes contain a generic label, and opening one requires the bound account.
+    }
+  }
+
+  static Future<void> signOutWithServiceDeviceRelease() async {
+    final auth = FirebaseAuth.instance;
+    final uid = auth.currentUser?.uid;
+    if (uid != null) await releaseServiceConversationDevice(uid);
+    if (auth.currentUser?.uid == uid) await auth.signOut();
+  }
+
   static void setActiveChat(String? chatId) {
     _activeChatId = chatId?.trim().isEmpty == true ? null : chatId;
   }
@@ -190,7 +228,17 @@ class NotificationService {
   }
 
   Future<void> _storeToken(String userId, String token) async {
+    if (FirebaseAuth.instance.currentUser?.uid != userId) return;
+    try {
+      await FirebaseFunctions.instance.httpsCallable('bindServiceConversationDevice',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 5))).call({'token': token});
+    } catch (_) {
+      // Employment notifications must keep working before the Services deployment.
+    }
+    if (FirebaseAuth.instance.currentUser?.uid != userId) return;
     final userRef = _db.collection("users").doc(userId);
+    final profile = await userRef.get();
+    if (profile.data()?['role'] == 'service_provider' || FirebaseAuth.instance.currentUser?.uid != userId) return;
     final tokenRef = userRef.collection("deviceTokens").doc(token);
     await userRef.set({
       "fcmToken": token,
@@ -352,12 +400,16 @@ class NotificationService {
         .collection("notifications")
         .where("read", isEqualTo: false)
         .get();
-    final chats = await chatsForParticipant(_db, userId).get();
-    final unreadChats =
-        chats.docs.where((doc) => chatIsUnread(doc.data(), userId)).length;
+    final serviceUnread = await ServiceConversationRepository.unreadCount(_db, userId);
+    final account = await _db.collection('users').doc(userId).get();
+    final provider = account.data()?['role'] == 'service_provider';
+    final chats = provider ? null : await chatsForParticipant(_db, userId).get();
+    final unreadChats = serviceUnread +
+        (chats?.docs.where((doc) => chatIsUnread(doc.data(), userId)).length ?? 0);
     final count = (prefs["badges"] == false)
         ? 0
         : notifications.docs.length + unreadChats;
+    if (FirebaseAuth.instance.currentUser?.uid != userId || provider) return count;
     await _db.collection("users").doc(userId).set({
       "notificationState.unreadCount": notifications.docs.length,
       "notificationState.unreadChatCount": unreadChats,
@@ -424,6 +476,7 @@ class NotificationService {
       final userId = data["userId"]?.toString() ??
           FirebaseAuth.instance.currentUser?.uid ??
           "";
+      if (data['targetType'] == 'service_conversation' && FirebaseAuth.instance.currentUser?.uid != userId) return;
       final notificationId = data["notificationId"]?.toString() ??
           data["targetNotificationId"]?.toString();
       if (notificationId != null &&

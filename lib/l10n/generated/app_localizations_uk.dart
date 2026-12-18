@@ -10,6 +10,75 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get serviceChatLabel => 'Листування щодо послуги';
+
+  @override
+  String get serviceChatRequests => 'Запити';
+
+  @override
+  String get serviceChatClients => 'Клієнти';
+
+  @override
+  String get serviceChatSearch => 'Пошук за іменем або послугою';
+
+  @override
+  String get serviceChatArchive => 'Архів';
+
+  @override
+  String get serviceChatBackToInbox => 'Повернутися до листувань';
+
+  @override
+  String get serviceChatRestore => 'Відновити з архіву';
+
+  @override
+  String get serviceChatMoveRequest => 'Перемістити до запитів';
+
+  @override
+  String get serviceChatMoveClient => 'Перемістити до клієнтів';
+
+  @override
+  String get serviceChatUnread => 'Позначити як непрочитане';
+
+  @override
+  String get serviceChatRead => 'Прочитано';
+
+  @override
+  String get serviceChatBlock => 'Заблокувати листування';
+
+  @override
+  String get serviceChatBlocked =>
+      'Нові повідомлення заблоковано. Історія листування доступна.';
+
+  @override
+  String get serviceChatBlockConfirm =>
+      'Заблокувати нові повідомлення? Історія листування залишиться доступною.';
+
+  @override
+  String get serviceChatReport => 'Поскаржитися на листування';
+
+  @override
+  String get serviceChatReportReason => 'Причина (необов\'язково)';
+
+  @override
+  String get serviceChatOlder => 'Завантажити попередні повідомлення';
+
+  @override
+  String get serviceChatError => 'Не вдалося виконати дію. Спробуйте ще раз.';
+
+  @override
+  String get serviceChatFileLimit => 'До 4 файлів загальним розміром до 8 МБ.';
+
+  @override
+  String get serviceChatEnquiriesStat => 'Нові запити';
+
+  @override
+  String get serviceChatConversationsStat =>
+      'Листування, розпочаті замовниками';
+
+  @override
+  String get serviceChatClientsStat => 'Листування з клієнтами';
+
+  @override
   String get servicesDiscardEdits => 'Скасувати незбережені зміни профілю?';
 
   @override

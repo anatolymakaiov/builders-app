@@ -10,6 +10,75 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get serviceChatLabel => 'Service conversation';
+
+  @override
+  String get serviceChatRequests => 'Requests';
+
+  @override
+  String get serviceChatClients => 'Clients';
+
+  @override
+  String get serviceChatSearch => 'Search by name or service';
+
+  @override
+  String get serviceChatArchive => 'Archive';
+
+  @override
+  String get serviceChatBackToInbox => 'Back to inbox';
+
+  @override
+  String get serviceChatRestore => 'Restore from archive';
+
+  @override
+  String get serviceChatMoveRequest => 'Move to Requests';
+
+  @override
+  String get serviceChatMoveClient => 'Move to Clients';
+
+  @override
+  String get serviceChatUnread => 'Mark as unread';
+
+  @override
+  String get serviceChatRead => 'Read';
+
+  @override
+  String get serviceChatBlock => 'Block conversation';
+
+  @override
+  String get serviceChatBlocked =>
+      'Messaging is blocked. Your conversation history is still available.';
+
+  @override
+  String get serviceChatBlockConfirm =>
+      'Block new messages in this conversation? Existing messages will remain available.';
+
+  @override
+  String get serviceChatReport => 'Report conversation';
+
+  @override
+  String get serviceChatReportReason => 'Reason (optional)';
+
+  @override
+  String get serviceChatOlder => 'Load older messages';
+
+  @override
+  String get serviceChatError =>
+      'Couldn\'t complete that action. Please try again.';
+
+  @override
+  String get serviceChatFileLimit => 'Choose up to 4 files, 8 MB total.';
+
+  @override
+  String get serviceChatEnquiriesStat => 'New enquiries';
+
+  @override
+  String get serviceChatConversationsStat => 'Customer-initiated conversations';
+
+  @override
+  String get serviceChatClientsStat => 'Client conversations';
+
+  @override
   String get servicesDiscardEdits => 'Discard unsaved profile changes?';
 
   @override
