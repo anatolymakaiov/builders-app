@@ -222,8 +222,10 @@ and real commercial payments are separate approvals.
   responds with HTTP 200; its compiled JS contains staging project markers
   and no production project ID or Services secret names.
 - Both dedicated Secret Manager version 1 entries are enabled and the staging
-  runtime identity has secret access. The deployed Services HTTP functions
-  have zero warm instances and at most three instances. Container image
+  runtime identity has secret access. All 30 deployed Services functions,
+  including the three projection triggers, are ACTIVE with zero warm instances
+  and at most three instances. All 56 composite indexes are READY, including
+  eight Services indexes. Container image
   cleanup is configured for one day.
 - The named Sandbox webhook is deployed at the registered HTTPS URL. An
   unsigned request was rejected with HTTP 401. Authentic webhook delivery
@@ -234,6 +236,10 @@ and real commercial payments are separate approvals.
   Provider onboarding succeeded via the deployed callables. No entitlement
   was granted. Real checkout initiation for all three plans failed because
   GoCardless returned HTTP 401; verify the Sandbox token before retrying.
+  Worker and Employer directory queries returned zero results and their
+  requests for Provider billing were denied (HTTP 403). The checkout flag
+  was returned to false pending external authorization and signed webhook
+  verification; catalogue, onboarding and discovery remain enabled.
 - Staging Web sign-in reached the Provider role but its registration-availability
   callable returned HTTP 403 after a failed initial function creation. The
   standard callable invocation IAM setting needs owner approval before repair.
