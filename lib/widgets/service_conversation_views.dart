@@ -12,6 +12,7 @@ import '../services/notification_service.dart';
 import '../services/service_conversation_repository.dart';
 import '../services/service_directory_repository.dart';
 import '../theme/app_profile_widgets.dart';
+import '../theme/stroyka_background.dart';
 import '../web_app/services/web_chat_media_service.dart';
 import 'service_directory_page.dart';
 
@@ -65,57 +66,106 @@ class ServiceConversationInbox extends StatefulWidget {
   State<ServiceConversationInbox> createState() => _InboxState();
 }
 
-class ServiceChatModeControl extends StatefulWidget {
-  const ServiceChatModeControl({
+/// Employment and Services remain separate data sources, even in one inbox.
+class UnifiedServiceChatRows extends StatefulWidget {
+  const UnifiedServiceChatRows({
     super.key,
     required this.uid,
-    required this.selected,
-    required this.onChanged,
+    required this.builder,
   });
   final String uid;
-  final bool selected;
-  final ValueChanged<bool> onChanged;
+  final Widget Function(List<ServiceConversationDoc>) builder;
   @override
-  State<ServiceChatModeControl> createState() => _ServiceChatModeState();
+  State<UnifiedServiceChatRows> createState() => _UnifiedServiceChatRowsState();
 }
 
-class _ServiceChatModeState extends State<ServiceChatModeControl> {
-  late final _stream = ServiceConversationRepository(widget.uid)
-      .unread()
-      .snapshots(includeMetadataChanges: true);
+class _UnifiedServiceChatRowsState extends State<UnifiedServiceChatRows> {
+  late Stream<QuerySnapshot<_Row>> _rows = ServiceConversationRepository(
+    widget.uid,
+  ).inbox(100);
+  @override
+  void didUpdateWidget(covariant UnifiedServiceChatRows oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid) {
+      _rows = ServiceConversationRepository(widget.uid).inbox(100);
+    }
+  }
 
   @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<_Row>>(
+    key: ValueKey(widget.uid),
+    stream: _rows,
+    builder: (_, snapshot) => widget.builder(
+      snapshot.data?.metadata.isFromCache == false &&
+              FirebaseAuth.instance.currentUser?.uid == widget.uid
+          ? snapshot.data!.docs
+                .where((doc) => doc.data()['archived'] != true)
+                .toList()
+          : const [],
+    ),
+  );
+}
+
+class UnifiedChatRow {
+  const UnifiedChatRow(
+    this.id,
+    this.time, {
+    required this.service,
+    required this.index,
+  });
+  final String id;
+  final Timestamp? time;
+  final bool service;
+  final int index;
+  static int compare(UnifiedChatRow a, UnifiedChatRow b) {
+    final order = (b.time?.millisecondsSinceEpoch ?? 0).compareTo(
+      a.time?.millisecondsSinceEpoch ?? 0,
+    );
+    return order != 0
+        ? order
+        : '${a.service}:${a.id}'.compareTo('${b.service}:${b.id}');
+  }
+}
+
+class UnifiedServiceChatTile extends StatelessWidget {
+  const UnifiedServiceChatTile({
+    super.key,
+    required this.uid,
+    required this.doc,
+  });
+  final String uid;
+  final ServiceConversationDoc doc;
+  @override
   Widget build(BuildContext context) {
+    final row = doc.data();
     final s = mobileStrings(context);
-    return StreamBuilder<QuerySnapshot<_Row>>(
-      stream: _stream,
-      builder: (context, snapshot) {
-        final data = snapshot.data;
-        final unread = data == null || data.metadata.isFromCache
-            ? 0
-            : data.size;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: false, label: Text(s.jobs)),
-                ButtonSegment(
-                  value: true,
-                  label: Text(
-                    unread == 0
-                        ? s.servicesDirectory
-                        : '${s.servicesDirectory} ($unread)',
-                  ),
-                ),
-              ],
-              selected: {widget.selected},
-              onSelectionChanged: (value) => widget.onChanged(value.single),
+    return StroykaSurface(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.handshake_outlined)),
+        title: Text(
+          _label(row, 'peerName'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${_service(row).isEmpty ? s.serviceChatLabel : _service(row)}\n${_label(row, 'lastMessage')}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _when(context, row['updatedAt']),
+              style: Theme.of(context).textTheme.labelSmall,
             ),
-          ),
-        );
-      },
+            if (_unread(row) > 0) Badge(label: Text('${_unread(row)}')),
+          ],
+        ),
+        onTap: () => openServiceConversation(context, uid, doc.id),
+      ),
     );
   }
 }
@@ -131,6 +181,7 @@ class _InboxState extends State<ServiceConversationInbox> {
     includeMetadataChanges: true,
   );
   bool _archive = false;
+  bool _searchOpen = false;
   String? _selected;
   final _avatars = <String, Future<Uint8List?>>{};
 
@@ -199,75 +250,114 @@ class _InboxState extends State<ServiceConversationInbox> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: Column(
-                    children: [
-                      if (widget.provider && !_archive)
-                        StreamBuilder<QuerySnapshot<_Row>>(
-                          stream: _unreadStream,
-                          builder: (context, unread) {
-                            final rows =
-                                unread.data?.metadata.isFromCache == false
-                                ? unread.data!.docs
-                                : const <ServiceConversationDoc>[];
-                            int count(String category) => rows
-                                .where(
-                                  (doc) =>
-                                      doc.data()['archived'] != true &&
-                                      doc.data()['classification'] == category,
-                                )
-                                .length;
-                            return SegmentedButton<String>(
-                              segments: [
-                                ButtonSegment(
-                                  value: 'request',
-                                  label: Text(
-                                    '${s.serviceChatRequests} (${count('request')})',
-                                  ),
+                  child: StroykaSurface(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      children: [
+                        if (widget.provider)
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: s.serviceChatSearch,
+                                onPressed: () {
+                                  setState(() => _searchOpen = !_searchOpen);
+                                  if (!_searchOpen) _search('');
+                                },
+                                icon: Icon(
+                                  _searchOpen ? Icons.close : Icons.search,
                                 ),
-                                ButtonSegment(
-                                  value: 'client',
-                                  label: Text(
-                                    '${s.serviceChatClients} (${count('client')})',
-                                  ),
-                                ),
-                              ],
-                              selected: {_tab},
-                              onSelectionChanged: (value) =>
-                                  setState(() => _tab = value.single),
-                            );
-                          },
-                        ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              onChanged: _search,
-                              maxLength: 60,
-                              decoration: InputDecoration(
-                                counterText: '',
-                                hintText: s.serviceChatSearch,
-                                prefixIcon: const Icon(Icons.search),
                               ),
-                            ),
+                              Expanded(
+                                child: Text(
+                                  s.serviceChatClients,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: const Color(0xFF153343),
+                                      ),
+                                ),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            tooltip: _archive
-                                ? s.serviceChatBackToInbox
-                                : s.serviceChatArchive,
-                            isSelected: _archive,
-                            icon: const Icon(Icons.archive_outlined),
-                            selectedIcon: const Icon(Icons.unarchive_outlined),
-                            onPressed: () =>
-                                setState(() => _archive = !_archive),
+                        if (widget.provider)
+                          StreamBuilder<QuerySnapshot<_Row>>(
+                            stream: _unreadStream,
+                            builder: (context, unread) {
+                              final rows =
+                                  unread.data?.metadata.isFromCache == false
+                                  ? unread.data!.docs
+                                  : const <ServiceConversationDoc>[];
+                              int count(String category) => rows
+                                  .where(
+                                    (doc) =>
+                                        doc.data()['archived'] != true &&
+                                        doc.data()['classification'] ==
+                                            category,
+                                  )
+                                  .length;
+                              return SegmentedButton<String>(
+                                segments: [
+                                  ButtonSegment(
+                                    value: 'request',
+                                    label: Text(
+                                      '${s.serviceChatRequests} (${count('request')})',
+                                    ),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'client',
+                                    label: Text(
+                                      '${s.serviceChatClients} (${count('client')})',
+                                    ),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'archive',
+                                    label: Text(s.serviceChatArchive),
+                                  ),
+                                ],
+                                showSelectedIcon: false,
+                                selected: {_archive ? 'archive' : _tab},
+                                onSelectionChanged: (value) => setState(() {
+                                  _archive = value.single == 'archive';
+                                  if (!_archive) _tab = value.single;
+                                }),
+                              );
+                            },
                           ),
-                        ],
-                      ),
-                      if (_archive)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(s.serviceChatArchive),
-                        ),
-                    ],
+                        if (!widget.provider || _searchOpen)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  onChanged: _search,
+                                  maxLength: 60,
+                                  decoration: InputDecoration(
+                                    counterText: '',
+                                    hintText: s.serviceChatSearch,
+                                    prefixIcon: const Icon(Icons.search),
+                                  ),
+                                ),
+                              ),
+                              if (!widget.provider)
+                                IconButton(
+                                  tooltip: _archive
+                                      ? s.serviceChatBackToInbox
+                                      : s.serviceChatArchive,
+                                  isSelected: _archive,
+                                  icon: const Icon(Icons.archive_outlined),
+                                  selectedIcon: const Icon(
+                                    Icons.unarchive_outlined,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _archive = !_archive),
+                                ),
+                            ],
+                          ),
+                        if (_archive && !widget.provider)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(s.serviceChatArchive),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -278,9 +368,15 @@ class _InboxState extends State<ServiceConversationInbox> {
                       if (index == visible.length) {
                         return Column(
                           children: [
-                            if (loading) const LinearProgressIndicator(),
+                            if (loading)
+                              const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
                             if (visible.isEmpty && !loading)
-                              Padding(
+                              StroykaSurface(
                                 padding: const EdgeInsets.all(16),
                                 child: Text(s.noChats),
                               ),

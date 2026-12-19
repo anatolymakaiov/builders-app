@@ -52,7 +52,9 @@ class WebChatDataService {
     return _poll(
       () async {
         final snapshot = await chatsForParticipant(_firestore, uid).get();
-        return snapshot.docs.where((doc) => chatIsUnread(doc.data(), uid)).length +
+        return snapshot.docs
+                .where((doc) => chatIsUnread(doc.data(), uid))
+                .length +
             await ServiceConversationRepository.unreadCount(_firestore, uid);
       },
       interval: unreadInterval,
@@ -128,29 +130,29 @@ class WebChatDataService {
       return bTime.compareTo(aTime);
     });
 
-    final items = <WebChatListItem>[];
-    for (final chat in chats) {
-      final data = chat.data();
-      final displayTarget = _displayTarget(data, uid);
-      final displayData = displayTarget == null
-          ? null
-          : await _getDocumentData(displayTarget.collection, displayTarget.id);
-      final jobId = data["jobId"]?.toString();
-      final jobData = jobId == null || jobId.isEmpty
-          ? null
-          : await _getDocumentData("jobs", jobId);
-
-      items.add(
-        WebChatListItem(
+    return Future.wait(
+      chats.map((chat) async {
+        final data = chat.data();
+        final displayTarget = _displayTarget(data, uid);
+        final jobId = data["jobId"]?.toString();
+        final results = await Future.wait([
+          if (displayTarget == null)
+            Future<Map<String, dynamic>?>.value(null)
+          else
+            _getDocumentData(displayTarget.collection, displayTarget.id),
+          if (jobId == null || jobId.isEmpty)
+            Future<Map<String, dynamic>?>.value(null)
+          else
+            _getDocumentData("jobs", jobId),
+        ]);
+        return WebChatListItem(
           chat: chat,
           chatData: data,
-          displayData: displayData,
-          jobData: jobData,
-        ),
-      );
-    }
-
-    return items;
+          displayData: results[0],
+          jobData: results[1],
+        );
+      }),
+    );
   }
 
   Future<WebChatThreadData?> _loadChatThread(String chatId, String uid) async {

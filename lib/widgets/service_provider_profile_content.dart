@@ -51,29 +51,33 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
         '';
     final rating = data['rating'];
     final count = data['reviewCount'];
-    Text heading(String value) =>
-        Text(value, style: Theme.of(context).textTheme.titleMedium);
+    Text heading(String value) => Text(
+      value,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF153343),
+      ),
+    );
+    final contacts = data['contacts'] as Map? ?? const {};
+    final details = data['professionalDetails'] as Map? ?? const {};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         if (widget.ownerStatus != null) widget.ownerStatus!,
-        StroykaSurface(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              const Icon(Icons.star_outline, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  rating is num && count is num && count > 0
-                      ? '${rating.toStringAsFixed(1)} / 5 ($count)'
-                      : s.servicesReviewsEmpty,
+        if (rating is num && count is num && count > 0)
+          StroykaSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.star_outline, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${rating.toStringAsFixed(1)} / 5 ($count)'),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         DefaultTabController(
           length: 4,
           child: StroykaTabBar(
@@ -94,22 +98,62 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
                 heading(s.about),
                 if (data['bio'] case final String value when value.isNotEmpty)
                   Text(value),
-                if (town.isNotEmpty) Text('${s.townCity}: $town'),
+                if (town.isNotEmpty || contacts['businessAddress'] != null) ...[
+                  heading(s.location),
+                  Text('${contacts['businessAddress'] ?? town}'),
+                ],
                 if (data['spokenLanguages'] case final String value
-                    when value.isNotEmpty)
-                  Text('${s.servicesLanguages}: $value'),
-                if (data['online'] == true) Text(s.servicesOnline),
-                if (data['inPerson'] == true) Text(s.servicesInPerson),
+                    when value.isNotEmpty) ...[
+                  heading(s.servicesLanguages),
+                  Text(value),
+                ],
+                if (data['online'] == true || data['inPerson'] == true)
+                  heading(s.servicesDelivery),
+                if (data['online'] == true)
+                  Row(
+                    children: [
+                      const Icon(Icons.check, size: 18),
+                      const SizedBox(width: 6),
+                      Text(s.servicesOnline),
+                    ],
+                  ),
+                if (data['inPerson'] == true)
+                  Row(
+                    children: [
+                      const Icon(Icons.check, size: 18),
+                      const SizedBox(width: 6),
+                      Text(s.servicesInPerson),
+                    ],
+                  ),
                 if (widget.services.isNotEmpty) ...[
                   const Divider(),
-                  heading(s.servicesSelect),
+                  heading(s.servicesProvided),
                   for (final service in widget.services) Text(service),
                 ],
                 if (data['professionalInfo'] case final String value
                     when value.isNotEmpty) ...[
                   const Divider(),
-                  heading(s.servicesProfessional),
+                  heading(s.servicesProfessionalHeading),
                   Text(value),
+                ],
+                if (details.isNotEmpty) ...[
+                  heading(s.servicesProfessionalHeading),
+                  for (final entry in <String, String>{
+                    'companyNumber': s.servicesCompanyNumber,
+                    'professionalMembership': s.servicesMembership,
+                    'registrationAuthority': s.servicesRegistrationAuthority,
+                    'licenceNumber': s.servicesLicenceNumber,
+                    'qualifications': s.qualifications,
+                    'professionalInsurance': s.servicesInsurance,
+                  }.entries)
+                    if (details[entry.key] case final String value
+                        when value.isNotEmpty)
+                      Text('${entry.value}: $value'),
+                  if (details['certificates'] case final String value
+                      when value.isNotEmpty) ...[
+                    heading(s.certificates),
+                    Text(value),
+                  ],
                 ],
                 if (widget.privateDetails != null) widget.privateDetails!,
               ],

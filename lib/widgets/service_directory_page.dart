@@ -18,6 +18,7 @@ import 'profile_circle_icon.dart';
 import 'service_provider_profile_content.dart';
 import 'service_conversation_views.dart';
 import 'service_review_views.dart';
+import 'service_spoken_languages.dart';
 
 class ServiceDirectoryEntry extends StatefulWidget {
   const ServiceDirectoryEntry({
@@ -44,6 +45,7 @@ class ServiceDirectoryEntry extends StatefulWidget {
 
 class _EntryState extends State<ServiceDirectoryEntry> {
   late final _repository = widget.repository ?? ServiceDirectoryRepository();
+  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
   late final _available = _repository.available().onError((_, __) => false);
   late final _authIds =
       widget.authIds ??
@@ -62,7 +64,7 @@ class _EntryState extends State<ServiceDirectoryEntry> {
             authIds: _authIds,
             child: ServiceDirectoryPage(
               repository: _repository,
-              catalogue: widget.catalogue,
+              catalogue: _catalogue,
               uid: widget.uid,
               authIds: _authIds,
               mobileCatalogue: widget.mobileCatalogue,
@@ -155,6 +157,10 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   final _language = TextEditingController();
   final _path = <ServiceTaxonomyEntry>[];
   final _catalogueRows = <ServiceTaxonomyEntry>[];
+  final _selectedServices = <String, ServiceTaxonomyEntry>{};
+  bool _matchAny = false;
+  Set<String>? _availableLanguages;
+  Timer? _suggestionsDelay;
   final _rows = <Map<String, dynamic>>[];
   final _images = <(String, String), Future<Uint8List>>{};
   List<DirectoryPlace> _places = [];
@@ -177,7 +183,8 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
     _target = widget.initialScope;
     _origin = widget.initialOrigin;
     _online = widget.initialOnline;
-    _ratingOrder = widget.initialRatingOrder || (widget.mobileCatalogue && _online);
+    _ratingOrder =
+        widget.initialRatingOrder || (widget.mobileCatalogue && _online);
     _location.text = widget.initialLocality?.trim() ?? '';
     if (_advanced && _target != null && _branch(_target!)) _path.add(_target!);
     _browse();
@@ -185,6 +192,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
 
   @override
   void dispose() {
+    _suggestionsDelay?.cancel();
     _query.dispose();
     _location.dispose();
     _language.dispose();
@@ -233,6 +241,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       item.type == ServiceTaxonomyType.subcategory;
 
   void _clearResults() {
+    _availableLanguages = null;
     _searching++;
     _busy = false;
     _searched = false;
@@ -242,6 +251,17 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   }
 
   void _chooseScope(ServiceTaxonomyEntry item) {
+    if (_advanced && !_branch(item)) {
+      setState(() {
+        if (_selectedServices.length < 12) _selectedServices[item.id] = item;
+        _target = null;
+        _query.clear();
+        _catalogueQuery = null;
+        _clearResults();
+      });
+      _browse();
+      return;
+    }
     setState(() {
       _clearResults();
       _target = item;
@@ -260,7 +280,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       }
     });
     if (_branch(item)) _browse();
-    if (widget.mobileCatalogue && !_advanced) _automaticSearch();
+    if (!_advanced) _automaticSearch();
   }
 
   void _backCatalogue() {
@@ -381,10 +401,13 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           'origin': {'lat': point.latitude, 'lng': point.longitude},
           'radius': _radius,
         },
-        if (term.length >= 2) 'query': term,
+        if (term.length >= 2 && _selectedServices.isEmpty) 'query': term,
+        if (_selectedServices.isNotEmpty)
+          'serviceIds': _selectedServices.keys.toList(),
+        if (_selectedServices.isNotEmpty) 'matchAny': _matchAny,
         if (_language.text.trim().isNotEmpty) 'language': _language.text.trim(),
         if (widget.mobileCatalogue && _ratingOrder) 'sort': 'rating',
-        if (target != null)
+        if (target != null && _selectedServices.isEmpty)
           switch (target.type) {
             ServiceTaxonomyType.category => 'categoryId',
             ServiceTaxonomyType.subcategory => 'subcategoryId',
@@ -415,6 +438,11 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
               .where((row) => seen.add(row['providerId'])),
         );
         _cursor = response['nextCursor'] as String?;
+        if (response['availableLanguages'] is List) {
+          _availableLanguages = (response['availableLanguages'] as List)
+              .whereType<String>()
+              .toSet();
+        }
       });
     } on FirebaseFunctionsException catch (error) {
       if (mounted && version == _searching) {
@@ -484,6 +512,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   void _resetAdvancedFilters() {
     setState(() {
       _query.clear();
+      _selectedServices.clear();
       _language.clear();
       _location.clear();
       _path.clear();
@@ -510,7 +539,9 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           final page = ServiceDirectoryProfilePage(
             repository: widget.repository,
             providerId: row['providerId'] as String,
-            serviceId: _target != null && !_branch(_target!) ? _target!.id : null,
+            serviceId: _target != null && !_branch(_target!)
+                ? _target!.id
+                : null,
             reviews: ServiceReviewRepository(),
           );
           final uid = widget.uid;
@@ -567,12 +598,6 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           _ => Icons.handshake_outlined,
         }, color: AppColors.navy),
         title: Text(label, style: const TextStyle(color: AppColors.deep)),
-        subtitle: entry.officialCode == null
-            ? null
-            : Text(
-                entry.officialCode!,
-                style: const TextStyle(color: AppColors.navy),
-              ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.navy),
         onTap: () => _chooseScope(entry),
       ),
@@ -591,15 +616,6 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
         style: Theme.of(context).textTheme.titleLarge
             ?.copyWith(color: Colors.white),
       ),
-    );
-    final advanced = OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        backgroundColor: AppColors.surfaceAlt,
-        foregroundColor: AppColors.deep,
-      ),
-      onPressed: _openAdvanced,
-      icon: const Icon(Icons.search),
-      label: Text(s.servicesUseAdvancedSearch),
     );
     return PopScope(
       canPop: selected == null,
@@ -702,8 +718,6 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                       ),
                     ),
                 ],
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerLeft, child: advanced),
               ],
             ),
           ),
@@ -714,7 +728,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.mobileCatalogue && !_advanced) return _mobileBrowser(context);
+    if (!_advanced) return _mobileBrowser(context);
     final s = mobileStrings(context);
     final locale = Localizations.localeOf(context).languageCode;
     final scope = _target;
@@ -728,10 +742,15 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       backgroundColor: _advanced ? AppColors.surface : null,
       appBar: AppBar(
         title: Text(_advanced ? s.servicesAdvancedSearch : s.servicesDirectory),
-        actions: _advanced ? [
-          IconButton(tooltip: s.clearFilters, onPressed: _resetAdvancedFilters,
-              icon: const Icon(Icons.filter_alt_off_outlined)),
-        ] : null,
+        actions: _advanced
+            ? [
+                IconButton(
+                  tooltip: s.clearFilters,
+                  onPressed: _resetAdvancedFilters,
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                ),
+              ]
+            : null,
       ),
       body: SafeArea(
         child: Center(
@@ -744,15 +763,57 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                   controller: _query,
                   maxLength: 40,
                   textInputAction: TextInputAction.search,
-                  onChanged: (_) => setState(_clearResults),
+                  onChanged: (value) {
+                    setState(_clearResults);
+                    _suggestionsDelay?.cancel();
+                    _suggestionsDelay = Timer(
+                      const Duration(milliseconds: 280),
+                      () {
+                        if (!mounted) return;
+                        setState(() {
+                          _catalogueQuery = value.trim().length >= 2
+                              ? value.trim()
+                              : null;
+                          _showCatalogue = true;
+                        });
+                        _browse();
+                      },
+                    );
+                  },
                   onSubmitted: (_) => _search(),
                   decoration: InputDecoration(
                     counterText: '',
-                    hintText: s.servicesDirectorySearch,
+                    hintText: s.servicesSearchOnly,
                     prefixIcon: const Icon(Icons.search),
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (_selectedServices.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in _selectedServices.values)
+                        InputChip(
+                          label: Text(item.name),
+                          onDeleted: () => setState(() {
+                            _selectedServices.remove(item.id);
+                            _clearResults();
+                          }),
+                        ),
+                    ],
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(s.servicesMatchAny),
+                    value: _matchAny,
+                    onChanged: (value) => setState(() {
+                      _matchAny = value == true;
+                      _clearResults();
+                    }),
+                  ),
+                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -850,18 +911,22 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                     ChoiceChip(
                       label: Text(s.servicesDirectoryOnline),
                       selected: _online,
-                      onSelected: _advanced ? (_) => _changeMode(true) : (_) => setState(() {
-                        _online = true;
-                        _clearResults();
-                      }),
+                      onSelected: _advanced
+                          ? (_) => _changeMode(true)
+                          : (_) => setState(() {
+                              _online = true;
+                              _clearResults();
+                            }),
                     ),
                     ChoiceChip(
                       label: Text(s.servicesDirectoryLocal),
                       selected: !_online,
-                      onSelected: _advanced ? (_) => _changeMode(false) : (_) => setState(() {
-                        _online = false;
-                        _clearResults();
-                      }),
+                      onSelected: _advanced
+                          ? (_) => _changeMode(false)
+                          : (_) => setState(() {
+                              _online = false;
+                              _clearResults();
+                            }),
                     ),
                   ],
                 ),
@@ -934,14 +999,13 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                   ),
                   const SizedBox(height: 8),
                 ],
-                TextField(
-                  controller: _language,
-                  maxLength: 40,
-                  onChanged: (_) => setState(_clearResults),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    labelText: s.servicesDirectoryLanguage,
-                  ),
+                ServiceSpokenLanguagePicker(
+                  value: _language.text,
+                  available: _availableLanguages,
+                  onChanged: (value) => setState(() {
+                    _language.text = value;
+                    _clearResults();
+                  }),
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -985,7 +1049,9 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                           final profile = ServiceDirectoryProfilePage(
                             repository: widget.repository,
                             providerId: row['providerId'] as String,
-                            serviceId: _target != null && !_branch(_target!) ? _target!.id : null,
+                            serviceId: _target != null && !_branch(_target!)
+                                ? _target!.id
+                                : null,
                             reviews: ServiceReviewRepository(),
                           );
                           final uid = widget.uid;
@@ -1135,13 +1201,24 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
   );
   final _images = <String, Future<Uint8List>>{};
 
-  void _message(Map<String, dynamic> row, {String? serviceId, String? serviceName}) {
+  void _message(
+    Map<String, dynamic> row, {
+    String? serviceId,
+    String? serviceName,
+  }) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ServiceConversationPage(
-      uid: uid, providerId: widget.providerId, providerName: _text(row, 'displayName'),
-      serviceId: serviceId, serviceName: serviceName,
-    )));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ServiceConversationPage(
+          uid: uid,
+          providerId: widget.providerId,
+          providerName: _text(row, 'displayName'),
+          serviceId: serviceId,
+          serviceName: serviceName,
+        ),
+      ),
+    );
   }
 
   Future<Uint8List>? _image(Object? id) => id is String
@@ -1224,7 +1301,9 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                 .whereType<String>();
             final contacts = directoryContacts(row['contacts'] as Map?);
             final services = directoryList(row['services']);
-            final scope = services.where((item) => item['id'] == widget.serviceId).firstOrNull;
+            final scope = services
+                .where((item) => item['id'] == widget.serviceId)
+                .firstOrNull;
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 960),
@@ -1252,76 +1331,104 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                      onPressed: () => _message(row, serviceId: scope?['id'] as String?, serviceName: scope?['name'] as String?),
-                      icon: const Icon(Icons.chat_bubble_outline), label: Text(s.message),
-                    )),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _message(
+                          row,
+                          serviceId: scope?['id'] as String?,
+                          serviceName: scope?['name'] as String?,
+                        ),
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: Text(s.message),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     ServiceProviderProfileContent(
                       data: row,
-                      services: directoryList(row['services']).map(_service).toList(),
-                      contacts: contacts.isEmpty ? Text(s.noContacts) : Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in contacts.entries)
-                          OutlinedButton.icon(
-                            onPressed: () => _open(action.key, action.value),
-                            icon: Icon(switch (action.key) {
-                              DirectoryContact.call => Icons.phone_outlined,
-                              DirectoryContact.email => Icons.email_outlined,
-                              DirectoryContact.website => Icons.open_in_new,
-                            }),
-                            label: Text(switch (action.key) {
-                              DirectoryContact.call => s.servicesDirectoryCall,
-                              DirectoryContact.email =>
-                                s.servicesDirectoryEmail,
-                              DirectoryContact.website =>
-                                s.servicesDirectoryWebsite,
-                            }),
+                      services: directoryList(row['services'])
+                          .map(_service)
+                          .toList(),
+                      contacts: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if ((row['contacts'] as Map?)?['businessAddress']
+                              case final String address)
+                            SelectableText(address),
+                          if (contacts.isEmpty &&
+                              (row['contacts'] as Map?)?['businessAddress'] ==
+                                  null)
+                            Text(s.noContacts),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final action in contacts.entries)
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      _open(action.key, action.value),
+                                  icon: Icon(switch (action.key) {
+                                    DirectoryContact.call =>
+                                      Icons.phone_outlined,
+                                    DirectoryContact.email =>
+                                      Icons.email_outlined,
+                                    DirectoryContact.website =>
+                                      Icons.open_in_new,
+                                  }),
+                                  label: Text(switch (action.key) {
+                                    DirectoryContact.call =>
+                                      s.servicesDirectoryCall,
+                                    DirectoryContact.email =>
+                                      s.servicesDirectoryEmail,
+                                    DirectoryContact.website =>
+                                      s.servicesDirectoryWebsite,
+                                  }),
+                                ),
+                            ],
                           ),
-                      ],
+                        ],
                       ),
                       photos: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      if (gallery.isEmpty) Text(s.noWorkPhotos),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final id in gallery.take(_galleryLimit))
-                            SizedBox.square(
-                              dimension: 96,
-                              child: FutureBuilder<Uint8List>(
-                                future: _image(id),
-                                builder: (_, snapshot) => snapshot.hasData
-                                    ? Image.memory(
-                                        snapshot.data!,
-                                        fit: BoxFit.cover,
-                                      )
-                                    : const Icon(Icons.image_outlined),
-                              ),
+                          if (gallery.isEmpty) Text(s.noWorkPhotos),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final id in gallery.take(_galleryLimit))
+                                SizedBox.square(
+                                  dimension: 96,
+                                  child: FutureBuilder<Uint8List>(
+                                    future: _image(id),
+                                    builder: (_, snapshot) => snapshot.hasData
+                                        ? Image.memory(
+                                            snapshot.data!,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : const Icon(Icons.image_outlined),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (gallery.length > _galleryLimit)
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _galleryLimit += 6),
+                              child: Text(s.servicesMore),
                             ),
                         ],
                       ),
-                      if (gallery.length > _galleryLimit)
-                        TextButton(
-                          onPressed: () => setState(() => _galleryLimit += 6),
-                          child: Text(s.servicesMore),
-                        ),
-                      ],
-                      ),
                       reviews: ServicePublicReviews(
-                      profile: row,
-                      repository: widget.reviews,
-                      onChanged: () {
-                        setState(
-                          () => _profile = widget.repository.profile(
-                            widget.providerId,
-                          ),
-                        );
-                      },
+                        profile: row,
+                        repository: widget.reviews,
+                        onChanged: () {
+                          setState(
+                            () => _profile = widget.repository.profile(
+                              widget.providerId,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     Align(

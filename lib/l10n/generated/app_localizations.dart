@@ -102,6 +102,78 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesProvided.
+  ///
+  /// In en, this message translates to:
+  /// **'Services provided'**
+  String get servicesProvided;
+
+  /// No description provided for @servicesProfessionalHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional information'**
+  String get servicesProfessionalHeading;
+
+  /// No description provided for @servicesPublishAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish full business address'**
+  String get servicesPublishAddress;
+
+  /// No description provided for @servicesProfileStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile status'**
+  String get servicesProfileStatus;
+
+  /// No description provided for @servicesActivationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'An active subscription and profile approval are required for publication.'**
+  String get servicesActivationHint;
+
+  /// No description provided for @servicesSearchOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services'**
+  String get servicesSearchOnly;
+
+  /// No description provided for @servicesMatchAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Match any selected service'**
+  String get servicesMatchAny;
+
+  /// No description provided for @servicesTrialActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial active'**
+  String get servicesTrialActive;
+
+  /// No description provided for @servicesTrialEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial ends'**
+  String get servicesTrialEnds;
+
+  /// No description provided for @servicesStartTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Start one-month free trial'**
+  String get servicesStartTrial;
+
+  /// No description provided for @servicesTrialConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'One free calendar month; no payment is taken during the trial. Paid renewal requires a separately authorized subscription.'**
+  String get servicesTrialConsent;
+
+  /// No description provided for @servicesNativeBillingInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription checkout is not available in this app. Existing access is synchronized automatically.'**
+  String get servicesNativeBillingInfo;
+
   /// No description provided for @servicesPublicationIncomplete.
   ///
   /// In en, this message translates to:

@@ -131,6 +131,12 @@ test("directory uses indexed geography, relevancy, live grants and safe projecti
     await provider("sponsor_next", {town: "Solihull", featured: true});
     await provider("sponsor_far", {town: "Manchester", featured: true});
     await provider("wrong_trade", {type: "tax_cis", featured: true});
+    const multi = await call("search", "worker", {mode: "online", serviceIds: ["ipaf_3a", "tax_cis"], matchAny: false});
+    assert.equal(multi.items.length, 0);
+    const either = await call("search", "worker", {mode: "online", serviceIds: ["ipaf_3a", "tax_cis"], matchAny: true});
+    assert.ok(either.items.some((row) => row.providerId === "wrong_trade"));
+    assert.ok(either.items.some((row) => row.providerId === "normal"));
+    assert.ok(either.availableLanguages.includes("english"));
     await provider("ineligible", {suspended: true});
     await provider("draft", {state: "draft"});
     await provider("expired", {entitlement: {status: "active", listing: true, listingExpiresAt: stamp(NOW)}});

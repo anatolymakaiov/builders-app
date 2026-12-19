@@ -158,7 +158,14 @@ class WebTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(80, 42)),
+          minimumSize: const WidgetStatePropertyAll(
+            Size(80, WebToolbar.controlHeight),
+          ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: WebSpacing.sm),
+          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
           textStyle: const WidgetStatePropertyAll(WebTypography.button),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -271,17 +278,22 @@ class WebToolbar {
       borderRadius: BorderRadius.circular(WebRadii.button),
     ),
   );
-  static const segmentLabelHeight = controlHeight - 16.0;
-  static const fieldPadding =
-      EdgeInsets.symmetric(horizontal: WebSpacing.sm, vertical: WebSpacing.xs);
-  static const iconConstraints =
-      BoxConstraints(minWidth: controlHeight, minHeight: controlHeight);
+  static const segmentLabelHeight = controlHeight;
+  static const fieldPadding = EdgeInsets.symmetric(
+    horizontal: WebSpacing.sm,
+    vertical: WebSpacing.xs,
+  );
+  static const iconConstraints = BoxConstraints(
+    minWidth: controlHeight,
+    minHeight: controlHeight,
+  );
   static const segmentStyle = ButtonStyle(
     minimumSize: WidgetStatePropertyAll(Size(0, controlHeight)),
-    padding:
-        WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: WebSpacing.sm)),
+    padding: WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: WebSpacing.sm),
+    ),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
+    visualDensity: VisualDensity.standard,
   );
 }
 
@@ -296,19 +308,11 @@ class WebRadii {
 
 class WebShadows {
   static const subtle = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x100E2430),
-      blurRadius: 12,
-      offset: Offset(0, 3),
-    ),
+    BoxShadow(color: Color(0x100E2430), blurRadius: 12, offset: Offset(0, 3)),
   ];
 
   static const elevated = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x160E2430),
-      blurRadius: 24,
-      offset: Offset(0, 8),
-    ),
+    BoxShadow(color: Color(0x160E2430), blurRadius: 24, offset: Offset(0, 8)),
   ];
 }
 

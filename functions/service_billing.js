@@ -7,7 +7,7 @@ const {hash, plain} = require("./service_taxonomy");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
 const {billState, TERMINATED, MANDATE_ENDED} = require("./service_billing_state");
 const {listing} = require("./service_directory");
-const {PATH, plans, validAmount, validFeatures, DAY, ms, validDate, dateKey, entitlement} =
+const {PATH, plans, validAmount, validFeatures, DAY, ms, validDate, dateKey, entitlement, calendarMonth} =
   require("./service_billing_plans");
 
 const BILL = "service_provider_billing";
@@ -92,7 +92,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const expired = !entitled && [grant?.listingExpiresAt, paid?.endAt, complimentary?.endsAt].some((end) => ms(end) <= time);
     const selected = paid?.contract ?? bill?.contract;
     return {status: bill?.suspended ? "suspended" : futureGrant ? "pending" :
-      entitled ? (bill?.status === "cancelled" ? "cancelled" : "active") :
+      entitled ? (complimentary?.kind === "trial" && grantActive ? "trial" : bill?.status === "cancelled" ? "cancelled" : "active") :
       ["pending", "past_due"].includes(bill?.status) ? bill.status : expired ? "expired" :
       bill?.status === "active" ? "inactive" : bill?.status ?? "inactive",
       entitled, entitlementSource: entitled ? grant.source ?? null : null,
@@ -108,6 +108,8 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       changeDate: ms(paid?.endAt) > time ? dateKey(ms(paid.endAt)) : null,
       accessUntil: Number.isFinite(visibleUntil) ? visibleUntil : null,
       history: bill?.history ?? [], sandbox: true,
+      canStartTrial: !bill?.trialUsedAt && !bill?.suspended && !bill?.change && !grantActive && !futureGrant &&
+        (!bill?.attempt || bill.stopped === true) && !(ms(paid?.endAt) > time),
       canCancel: !bill?.stopped &&
         !!(bill?.billingRequestId || bill?.subscriptionId || bill?.attempt),
       canChange: bill?.status === "active" && !bill?.cancelRequested &&
@@ -125,6 +127,46 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     return {...current(bill.data(), grant.data(), sandboxEnabled(flags) && !!checkoutOrigin()), plans: plans(catalogue.data()).map(publicTerm),
       sandboxCheckout: web && sandboxEnabled(flags),
       sandboxManagement: !!checkoutOrigin() && sandboxEnabled(flags)};
+  }
+
+  async function startTrial(request) {
+    const uid = auth(request);
+    const db = getDb();
+    const {planId, version, accepted} = request.data || {};
+    if (accepted !== true || !Number.isSafeInteger(version)) invalid();
+    await db.runTransaction(async (tx) => {
+      const [user, profile, flags, catalog, bill, rights] = await tx.getAll(person(db, uid),
+        account(db, uid), db.doc(FLAGS), db.doc(PATH), billRef(db, uid), db.doc(RIGHTS + "/" + uid));
+      if (!provider(user, profile) || !baseEnabled(flags)) denied();
+      const state = bill.data() || {};
+      const time = now();
+      const contract = plans(catalog.data()).find((p) => p.id === planId && p.version === version);
+      if (!contract) invalid("Plan or price changed.");
+      if (state.trialUsedAt || state.suspended || state.change || ms(state.leaseUntil) > time ||
+          (state.attempt && !state.stopped) || ms(state.grant?.endsAt) > time ||
+          ms(state.coverage?.endAt) > time || listing(rights.data(), time)) blocked("A trial or subscription is already available or has been used.");
+      const midnight = Date.parse(dateKey(time));
+      const end = Date.parse(calendarMonth(dateKey(time))) + (time - midnight);
+      const patch = {trialUsedAt: stamp(time), grant: {kind: "trial", contract, startsAt: stamp(time), endsAt: stamp(end)}, status: "active"};
+      tx.set(bill.ref, patch, {merge: true});
+      applyRights(tx, db, uid, {...state, ...patch}, false);
+    });
+    return status(request);
+  }
+
+  async function cancelTrial(request) {
+    const uid = auth(request);
+    const db = getDb();
+    await db.runTransaction(async (tx) => {
+      const [user, profile, bill] = await tx.getAll(person(db, uid), account(db, uid), billRef(db, uid));
+      if (!owner(user, profile)) denied();
+      const state = bill.data() || {};
+      if (state.grant?.kind !== "trial" || ms(state.leaseUntil) > now()) blocked("No cancellable trial.");
+      const patch = {grant: null, status: "cancelled"};
+      tx.set(bill.ref, patch, {merge: true});
+      applyRights(tx, db, uid, {...state, ...patch}, false);
+    });
+    return status(request);
   }
 
   async function exclusive(db, uid, operation) {
@@ -534,7 +576,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     }
     return 204;
   }
-  return {status, start, refresh, cancel, change, changeAdmin, webhook};
+  return {status, startTrial, cancelTrial, start, refresh, cancel, change, changeAdmin, webhook};
 }
 
 module.exports = {createServiceBilling, approvedCheckout};

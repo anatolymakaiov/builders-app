@@ -10,6 +10,45 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesProvided => 'Oferowane usługi';
+
+  @override
+  String get servicesProfessionalHeading => 'Informacje zawodowe';
+
+  @override
+  String get servicesPublishAddress => 'Publikuj pełny adres firmy';
+
+  @override
+  String get servicesProfileStatus => 'Status profilu';
+
+  @override
+  String get servicesActivationHint =>
+      'Publikacja wymaga aktywnej subskrypcji i zatwierdzenia profilu.';
+
+  @override
+  String get servicesSearchOnly => 'Szukaj usług';
+
+  @override
+  String get servicesMatchAny => 'Dowolna z wybranych usług';
+
+  @override
+  String get servicesTrialActive => 'Okres próbny aktywny';
+
+  @override
+  String get servicesTrialEnds => 'Koniec okresu próbnego';
+
+  @override
+  String get servicesStartTrial => 'Rozpocznij bezpłatny miesiąc';
+
+  @override
+  String get servicesTrialConsent =>
+      'Jeden bezpłatny miesiąc kalendarzowy bez opłat. Płatne odnowienie wymaga oddzielnie zatwierdzonej subskrypcji.';
+
+  @override
+  String get servicesNativeBillingInfo =>
+      'Zakup subskrypcji w aplikacji jest niedostępny. Istniejący dostęp jest synchronizowany automatycznie.';
+
+  @override
   String get servicesPublicationIncomplete => 'Profil niekompletny';
 
   @override

@@ -1,4 +1,5 @@
 // @dart=3.3
+import 'dart:async';
 import 'dart:js_interop';
 
 @JS('Audio')
@@ -34,17 +35,25 @@ class WebVoicePlayback {
       _notify();
     });
     _listen('playing', () {
+      _timeout?.cancel();
       loading = false;
       playing = true;
       _notify();
     });
     _listen('waiting', () {
       loading = true;
+      _watchLoading();
+      _notify();
+    });
+    _listen('canplay', () {
+      loading = false;
+      _timeout?.cancel();
       _notify();
     });
     _listen('pause', () {
       playing = false;
       loading = false;
+      _timeout?.cancel();
       _notify();
     });
     _listen('ended', () {
@@ -54,6 +63,7 @@ class WebVoicePlayback {
       _notify();
     });
     _listen('error', () {
+      _timeout?.cancel();
       loading = false;
       playing = false;
       error = 'Voice message could not be played.';
@@ -71,6 +81,20 @@ class WebVoicePlayback {
   String? error;
   Duration position = Duration.zero;
   Duration? duration;
+  Timer? _timeout;
+
+  void _watchLoading() {
+    _timeout?.cancel();
+    _timeout = Timer(const Duration(seconds: 20), () {
+      if (_disposed || !loading) return;
+      _audio.pause();
+      loading = false;
+      playing = false;
+      _url = null;
+      error = 'Voice message could not be played. Try again.';
+      _notify();
+    });
+  }
 
   void _listen(String event, void Function() callback) {
     final jsCallback = callback.toJS;
@@ -86,6 +110,7 @@ class WebVoicePlayback {
     if (loading) return;
     error = null;
     loading = true;
+    _watchLoading();
     _notify();
     try {
       if (_url != url || _audio.error != null) {
@@ -95,8 +120,15 @@ class WebVoicePlayback {
         _audio.src = url;
         _audio.load();
       }
-      await _audio.play().toDart;
+      await _audio.play().toDart.timeout(const Duration(seconds: 20));
+      if (_disposed) return;
+      loading = false;
+      _timeout?.cancel();
+      _notify();
     } catch (_) {
+      if (_disposed) return;
+      _timeout?.cancel();
+      _url = null;
       loading = false;
       playing = false;
       error = 'Voice message could not be played. Try again.';
@@ -110,6 +142,7 @@ class WebVoicePlayback {
 
   void dispose() {
     _disposed = true;
+    _timeout?.cancel();
     _audio.pause();
     _audio.removeAttribute('src');
     _audio.load();

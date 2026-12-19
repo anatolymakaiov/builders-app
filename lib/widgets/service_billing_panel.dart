@@ -20,6 +20,7 @@ String serviceBillingStatusLabel(AppLocalizations s, Object? status) =>
     switch (status) {
       'pending' => s.pending,
       'active' => s.active,
+      'trial' => s.servicesTrialActive,
       'past_due' => s.serviceBillingPastDue,
       'cancelled' => s.serviceBillingCancelled,
       'expired' => s.serviceBillingExpired,
@@ -164,6 +165,19 @@ class _BillingState extends State<ServiceBillingPanel> {
     }
   }
 
+  Future<void> _startTrial(Map plan) async {
+    final s = mobileStrings(context);
+    if (await _consent(
+          billingPlanName(s, plan['id']),
+          '${_price(plan)} / ${s.serviceBillingMonthly}',
+          s.servicesTrialConsent,
+          s.servicesStartTrial,
+        ) &&
+        mounted) {
+      await _load(operation: () => _repo.startTrial(plan));
+    }
+  }
+
   Future<void> _prefer(String id) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -290,9 +304,12 @@ class _BillingState extends State<ServiceBillingPanel> {
                 'testing' => s.serviceBillingTesting,
                 'complimentary' => s.serviceBillingComplimentary,
                 'promotional' => s.serviceBillingPromotion,
+                'trial' => s.servicesTrialActive,
                 _ => s.serviceBillingGrant,
               }}: ${billingPlanName(s, grantPlan['id'])} · ${_date(grant?['endsAt'])}',
             ),
+          if (grant?['kind'] == 'trial')
+            Text('${s.servicesTrialEnds}: ${_date(grant?['endsAt'])}'),
           for (final (label, key) in [
             (s.serviceBillingRenewal, 'renewalDate'),
             (s.serviceBillingEffective, 'effectiveDate'),
@@ -317,8 +334,11 @@ class _BillingState extends State<ServiceBillingPanel> {
                   label: Text(s.serviceBillingSync),
                 ),
               if (!browser)
-                OutlinedButton.icon(onPressed: _busy ? null : _load,
-                  icon: const Icon(Icons.refresh), label: Text(s.servicesBillingRefresh)),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _load,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(s.servicesBillingRefresh),
+                ),
               if (browser && _checkout != null)
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _open(_checkout!),
@@ -327,7 +347,16 @@ class _BillingState extends State<ServiceBillingPanel> {
                 ),
             ],
           ),
-          if (!browser && data['entitled'] != true) Text(s.serviceBillingUnavailable),
+          if (!browser && data['entitled'] != true)
+            Text(s.serviceBillingUnavailable),
+          if (!kIsWeb) Text(s.servicesNativeBillingInfo),
+          if (data['status'] == 'trial')
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _load(operation: _repo.cancelTrial),
+              child: Text(s.serviceBillingCancel),
+            ),
           for (final plan in directoryList(data['plans']))
             Card(
               child: Padding(
@@ -342,7 +371,13 @@ class _BillingState extends State<ServiceBillingPanel> {
                     ),
                     Text('${_price(plan)} / ${s.serviceBillingMonthly}'),
                     for (final feature in _features(s, plan)) Text(feature),
+                    if (kIsWeb && data['canStartTrial'] == true)
+                      OutlinedButton(
+                        onPressed: _busy ? null : () => _startTrial(plan),
+                        child: Text(s.servicesStartTrial),
+                      ),
                     if (!browser &&
+                        data['canStartTrial'] != true &&
                         widget.onPlanPreferred != null &&
                         plan['id'] is String)
                       OutlinedButton(

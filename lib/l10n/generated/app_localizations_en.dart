@@ -10,6 +10,45 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesProvided => 'Services provided';
+
+  @override
+  String get servicesProfessionalHeading => 'Professional information';
+
+  @override
+  String get servicesPublishAddress => 'Publish full business address';
+
+  @override
+  String get servicesProfileStatus => 'Profile status';
+
+  @override
+  String get servicesActivationHint =>
+      'An active subscription and profile approval are required for publication.';
+
+  @override
+  String get servicesSearchOnly => 'Search services';
+
+  @override
+  String get servicesMatchAny => 'Match any selected service';
+
+  @override
+  String get servicesTrialActive => 'Trial active';
+
+  @override
+  String get servicesTrialEnds => 'Trial ends';
+
+  @override
+  String get servicesStartTrial => 'Start one-month free trial';
+
+  @override
+  String get servicesTrialConsent =>
+      'One free calendar month; no payment is taken during the trial. Paid renewal requires a separately authorized subscription.';
+
+  @override
+  String get servicesNativeBillingInfo =>
+      'Subscription checkout is not available in this app. Existing access is synchronized automatically.';
+
+  @override
   String get servicesPublicationIncomplete => 'Profile incomplete';
 
   @override

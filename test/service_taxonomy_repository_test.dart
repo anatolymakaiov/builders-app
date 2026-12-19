@@ -17,7 +17,7 @@ const category = {
     'en': 'Training',
     'ru': 'Обучение',
     'uk': 'Навчання',
-    'pl': 'Szkolenia'
+    'pl': 'Szkolenia',
   },
 };
 const leaf = {
@@ -58,19 +58,22 @@ void main() {
         calls++;
         return {
           'items': [category],
-          'nextCursor': null
+          'nextCursor': null,
         };
       },
     );
     await repository.categories();
     await repository.categories();
     expect(calls, 1);
-    time = time.add(const Duration(seconds: 31));
-    await repository.categories();
+    await repository.subcategories('category');
+    await repository.subcategories('category');
     expect(calls, 2);
-    uid = 'owner-b';
+    time = time.add(const Duration(minutes: 6));
     await repository.categories();
     expect(calls, 3);
+    uid = 'owner-b';
+    await repository.categories();
+    expect(calls, 4);
   });
 
   test('pending server response is discarded across account switch', () async {
@@ -84,7 +87,7 @@ void main() {
     uid = 'b';
     waiting.complete({
       'items': [category],
-      'nextCursor': null
+      'nextCursor': null,
     });
     await expectLater(result, throwsStateError);
   });
@@ -98,16 +101,18 @@ void main() {
         return name == 'browseServiceTaxonomy'
             ? {
                 'items': [leaf],
-                'nextCursor': 'new-page'
+                'nextCursor': 'new-page',
               }
             : {'id': 'request-id', 'status': 'pending', 'catalogEntryId': null};
       },
     );
-    final page = await repository.search(' 603/0809/6 ',
-        cursor: 'first-page',
-        rootId: 'category',
-        limit: 7,
-        includeInactive: true);
+    final page = await repository.search(
+      ' 603/0809/6 ',
+      cursor: 'first-page',
+      rootId: 'category',
+      limit: 7,
+      includeInactive: true,
+    );
     expect(page.nextCursor, 'new-page');
     expect(page.items.single.active, false);
     expect(calls.single.$1, 'browseServiceTaxonomy');
@@ -118,13 +123,14 @@ void main() {
       'limit': 7,
       'includeInactive': true,
     });
-    final proposal = await repository.propose(const ServiceTaxonomyProposal(
-        name: 'New service', categoryId: 'category'));
+    final proposal = await repository.propose(
+      const ServiceTaxonomyProposal(
+        name: 'New service',
+        categoryId: 'category',
+      ),
+    );
     expect(proposal.status, ServiceTaxonomyProposalStatus.pending);
     expect(calls.last.$1, 'proposeServiceTaxonomyEntry');
-    expect(calls.last.$2, {
-      'name': 'New service',
-      'categoryId': 'category',
-    });
+    expect(calls.last.$2, {'name': 'New service', 'categoryId': 'category'});
   });
 }

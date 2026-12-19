@@ -67,6 +67,10 @@ function publicProviderProjection(providerId, identity, account) {
     contacts.businessEmail = email;
   }
   if (account.publishWebsite === true && httpsSource(website)) contacts.website = website;
+  if (account.publishAddress === true) {
+    const address = [text(account.address, 220), text(account.townCity, 80), text(account.postcode, 12), "United Kingdom"].filter(Boolean).join(", ");
+    if (account.address || account.townCity) contacts.businessAddress = address;
+  }
   return {providerId, providerType: account.providerType, displayName,
     bio: text(account.bio, 1200), publicationState: "published",
     ...(location ? {location} : {}), serviceIds,
@@ -75,6 +79,9 @@ function publicProviderProjection(providerId, identity, account) {
     ...(account.inPerson === true ? {inPerson: true} : {}),
     ...(account.publishProfessionalInfo === true && account.professionalInfo
       ? {professionalInfo: text(account.professionalInfo, 600)} : {}),
+    ...(account.publishProfessionalInfo === true ? {professionalDetails: Object.fromEntries(
+      ["companyNumber", "professionalMembership", "registrationAuthority", "licenceNumber", "qualifications", "certificates", "professionalInsurance"]
+        .filter((key) => text(account[key], 400)).map((key) => [key, text(account[key], 400)]))} : {}),
     ...(account.spokenLanguages ? {spokenLanguages: text(account.spokenLanguages, 160)} : {})};
 }
 

@@ -903,6 +903,8 @@ const servicesBilling = createServiceBilling({
   },
 });
 exports.getServiceProviderBilling = serviceCall(servicesBilling.status);
+exports.startServiceProviderTrial = serviceCall(servicesBilling.startTrial);
+exports.cancelServiceProviderTrial = serviceCall(servicesBilling.cancelTrial);
 exports.setServiceProviderBillingAdmin = serviceCall(servicesBilling.changeAdmin);
 // Firebase validates declared parameters before applying deployment filters.
 if (servicesSandboxStaging) {
@@ -917,7 +919,6 @@ if (servicesSandboxStaging) {
     ...options, secrets: [serviceSandboxToken, webhookSecret],
   }, async (request, response) => {
     if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
-    if (request.get("Origin") !== GOCARDLESS_SANDBOX_API_BASE) return response.sendStatus(403);
     try {
       const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
         webhookSecret.value());

@@ -1,14 +1,18 @@
 import '../l10n/mobile_strings.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'dart:async';
+
 import 'chat_screen.dart';
 import '../services/chat_profile_navigation_service.dart';
 import '../services/chat_service.dart';
 import '../services/chat_access_query.dart';
 import '../services/web_chat_data_service.dart';
+import '../services/service_conversation_repository.dart';
 import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/app_cached_image.dart';
@@ -16,8 +20,11 @@ import '../widgets/chat_list_avatar_target.dart';
 import '../widgets/service_conversation_views.dart';
 
 class MyChatsScreen extends StatefulWidget {
-  const MyChatsScreen(
-      {super.key, this.onOpenOpportunities, this.notificationAction});
+  const MyChatsScreen({
+    super.key,
+    this.onOpenOpportunities,
+    this.notificationAction,
+  });
 
   final VoidCallback? onOpenOpportunities;
   final Widget? notificationAction;
@@ -33,7 +40,6 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
   Stream<QuerySnapshot<Map<String, dynamic>>>? _chatListStream;
   Timer? searchDebounce;
   bool searchOpen = false;
-  bool serviceChats = false;
   bool searching = false;
   List<_ChatSearchResult> searchResults = [];
 
@@ -112,11 +118,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     required bool isOnline,
     required IconData fallbackIcon,
   }) {
-    final fallback = Icon(
-      fallbackIcon,
-      color: AppColors.greenDark,
-      size: 28,
-    );
+    final fallback = Icon(fallbackIcon, color: AppColors.greenDark, size: 28);
 
     return Stack(
       children: [
@@ -248,8 +250,10 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     setState(() => searching = true);
 
     try {
-      final currentUserSnap =
-          await FirebaseFirestore.instance.collection("users").doc(uid).get();
+      final currentUserSnap = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(uid)
+          .get();
       final currentRole =
           currentUserSnap.data()?["role"]?.toString().toLowerCase() ?? "";
 
@@ -259,10 +263,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
       final enriched = <_ChatSearchResult>[];
       for (final result in combined) {
-        final existingChatId = await findExistingChat(
-          uid: uid,
-          result: result,
-        );
+        final existingChatId = await findExistingChat(uid: uid, result: result);
         enriched.add(result.copyWith(existingChatId: existingChatId));
       }
 
@@ -313,15 +314,17 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               "$firstName $lastName",
               data["nickname"],
             ], fallback: "Worker");
-      final haystack = normalizeSearch([
-        doc.id,
-        firstName,
-        lastName,
-        displayName,
-        data["nickname"],
-        data["companyName"],
-        data["name"],
-      ].whereType<Object>().join(" "));
+      final haystack = normalizeSearch(
+        [
+          doc.id,
+          firstName,
+          lastName,
+          displayName,
+          data["nickname"],
+          data["companyName"],
+          data["name"],
+        ].whereType<Object>().join(" "),
+      );
 
       if (!haystack.contains(normalizedQuery)) continue;
 
@@ -351,8 +354,10 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     String currentRole,
   ) async {
     final normalizedQuery = normalizeSearch(query);
-    final snap =
-        await FirebaseFirestore.instance.collection("teams").limit(150).get();
+    final snap = await FirebaseFirestore.instance
+        .collection("teams")
+        .limit(150)
+        .get();
 
     final results = <_ChatSearchResult>[];
     for (final doc in snap.docs) {
@@ -361,14 +366,18 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
       final members = idsFrom(data["members"]);
       if (currentRole == "worker" && !members.contains(uid)) continue;
 
-      final name =
-          firstNonEmpty([data["name"], data["teamName"]], fallback: "Team");
-      final haystack = normalizeSearch([
-        doc.id,
-        name,
-        data["description"],
-        data["trade"],
-      ].whereType<Object>().join(" "));
+      final name = firstNonEmpty([
+        data["name"],
+        data["teamName"],
+      ], fallback: "Team");
+      final haystack = normalizeSearch(
+        [
+          doc.id,
+          name,
+          data["description"],
+          data["trade"],
+        ].whereType<Object>().join(" "),
+      );
 
       if (!haystack.contains(normalizedQuery)) continue;
 
@@ -422,18 +431,19 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
   Future<void> openOrStartChat(_ChatSearchResult result, String uid) async {
     try {
-      final currentUserSnap =
-          await FirebaseFirestore.instance.collection("users").doc(uid).get();
+      final currentUserSnap = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(uid)
+          .get();
       final currentRole =
           currentUserSnap.data()?["role"]?.toString().toLowerCase() ?? "worker";
 
-      final existingChatId = result.existingChatId ??
-          await findExistingChat(
-            uid: uid,
-            result: result,
-          );
+      final existingChatId =
+          result.existingChatId ??
+          await findExistingChat(uid: uid, result: result);
 
-      final chatId = existingChatId ??
+      final chatId =
+          existingChatId ??
           await createSearchChat(
             uid: uid,
             currentRole: currentRole,
@@ -532,17 +542,22 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               itemBuilder: (context, index) {
                 final result = searchResults[index];
                 return StroykaSurface(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   child: Row(
                     children: [
                       chatAvatar(
                         avatarUrl: result.avatarUrl,
                         isOnline: false,
-                        fallbackIcon:
-                            result.role == "team" ? Icons.group : Icons.person,
+                        fallbackIcon: result.role == "team"
+                            ? Icons.group
+                            : Icons.person,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -635,8 +650,10 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
   Future<Map<String, dynamic>?> _chatProfile(String collection, String id) {
     return _profileReads.putIfAbsent('$collection/$id', () async {
-      final snapshot =
-          await FirebaseFirestore.instance.collection(collection).doc(id).get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(id)
+          .get();
       return snapshot.data();
     });
   }
@@ -656,7 +673,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     return true;
   }
 
-  Widget buildWebChatList(String uid) {
+  Widget buildWebChatList(String uid, List<ServiceConversationDoc> services) {
     return StreamBuilder<List<WebChatListItem>>(
       stream: WebChatDataService().chatList(uid),
       builder: (context, snapshot) {
@@ -665,14 +682,38 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
         }
 
         final chats = snapshot.data ?? const <WebChatListItem>[];
-        if (chats.isEmpty) {
+        if (chats.isEmpty && services.isEmpty) {
           return Center(child: Text(mobileStrings(context).noChats));
         }
 
+        final rows = [
+          for (var i = 0; i < chats.length; i++)
+            UnifiedChatRow(
+              chats[i].chat.id,
+              chats[i].chatData['updatedAt'] as Timestamp?,
+              service: false,
+              index: i,
+            ),
+          for (var i = 0; i < services.length; i++)
+            UnifiedChatRow(
+              services[i].id,
+              services[i].data()['updatedAt'] as Timestamp?,
+              service: true,
+              index: i,
+            ),
+        ]..sort(UnifiedChatRow.compare);
         return ListView.builder(
-          itemCount: chats.length,
+          itemCount: rows.length,
           itemBuilder: (context, index) {
-            final item = chats[index];
+            final row = rows[index];
+            if (row.service) {
+              return UnifiedServiceChatTile(
+                key: ValueKey('service:${row.id}'),
+                uid: uid,
+                doc: services[row.index],
+              );
+            }
+            final item = chats[row.index];
             final chat = item.chat;
             final data = item.chatData;
             final displayData = item.displayData;
@@ -693,11 +734,13 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
             final otherTyping = isWorker ? typingEmployer : typingWorker;
             final lastMessage = data["lastMessage"] ?? "";
             final lastMessageType = data["lastMessageType"] ?? "text";
-            final isOnline =
-                showTeamAvatar ? false : displayData?["isOnline"] ?? false;
+            final isOnline = showTeamAvatar
+                ? false
+                : displayData?["isOnline"] ?? false;
             final avatarUrl = avatarFrom(displayData);
             final isTyping = otherTyping && isOnline;
-            final isGenericDirectChat = !isTeamChat &&
+            final isGenericDirectChat =
+                !isTeamChat &&
                 data["workerId"] == null &&
                 data["employerId"] == null;
             final chatName = isGenericDirectChat
@@ -751,8 +794,9 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                           child: chatAvatar(
                             avatarUrl: avatarUrl,
                             isOnline: isOnline,
-                            fallbackIcon:
-                                showTeamAvatar ? Icons.group : Icons.person,
+                            fallbackIcon: showTeamAvatar
+                                ? Icons.group
+                                : Icons.person,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -882,7 +926,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               icon: const Icon(Icons.local_offer_outlined),
               onPressed: widget.onOpenOpportunities,
             ),
-          if (!serviceChats) IconButton(
+          IconButton(
             tooltip: searchOpen
                 ? mobileStrings(context).closeSearch
                 : mobileStrings(context).searchChats,
@@ -892,337 +936,395 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
         ],
       ),
       body: StroykaScreenBody(
-        child: Column(
-          children: [
-            ServiceChatModeControl(key: ValueKey(uid), uid: uid, selected: serviceChats, onChanged: (value) => setState(() => serviceChats = value)),
-            if (serviceChats) Expanded(child: ServiceConversationInbox(key: ValueKey(uid), uid: uid)),
-            if (!serviceChats && searchOpen) Expanded(child: buildSearchPanel(uid)),
-            if (!serviceChats && !searchOpen && kIsWeb) Expanded(child: buildWebChatList(uid)),
-            if (!serviceChats && !searchOpen)
-              if (!kIsWeb)
-                Expanded(
-                  child: StreamBuilder<QuerySnapshot>(
-                    stream: _chatListStream ??=
-                        chatsForParticipant(FirebaseFirestore.instance, uid)
-                            .snapshots(),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
+        child: UnifiedServiceChatRows(
+          key: ValueKey(uid),
+          uid: uid,
+          builder: (services) => Column(
+            children: [
+              if (searchOpen) Expanded(child: buildSearchPanel(uid)),
+              if (!searchOpen && kIsWeb)
+                Expanded(child: buildWebChatList(uid, services)),
+              if (!searchOpen)
+                if (!kIsWeb)
+                  Expanded(
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: _chatListStream ??= chatsForParticipant(
+                        FirebaseFirestore.instance,
+                        uid,
+                      ).snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
 
-                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                        return Center(
-                            child: Text(mobileStrings(context).noChats));
-                      }
+                        final chats =
+                            (snapshot.data?.docs ??
+                                    const <QueryDocumentSnapshot>[])
+                                .where((doc) {
+                                  final data =
+                                      doc.data() as Map<String, dynamic>;
+                                  return chatBelongsToUser(data, uid);
+                                })
+                                .toList();
 
-                      final chats = snapshot.data!.docs.where((doc) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        return chatBelongsToUser(data, uid);
-                      }).toList();
+                        if (chats.isEmpty && services.isEmpty) {
+                          return Center(
+                            child: Text(mobileStrings(context).noChats),
+                          );
+                        }
 
-                      if (chats.isEmpty) {
-                        return Center(
-                            child: Text(mobileStrings(context).noChats));
-                      }
+                        /// 🔥 SORT
+                        chats.sort((a, b) {
+                          final aData = a.data() as Map<String, dynamic>;
+                          final bData = b.data() as Map<String, dynamic>;
 
-                      /// 🔥 SORT
-                      chats.sort((a, b) {
-                        final aData = a.data() as Map<String, dynamic>;
-                        final bData = b.data() as Map<String, dynamic>;
+                          final aTime = aData["updatedAt"] as Timestamp?;
+                          final bTime = bData["updatedAt"] as Timestamp?;
 
-                        final aTime = aData["updatedAt"] as Timestamp?;
-                        final bTime = bData["updatedAt"] as Timestamp?;
+                          if (aTime == null && bTime == null) return 0;
+                          if (aTime == null) return 1;
+                          if (bTime == null) return -1;
 
-                        if (aTime == null && bTime == null) return 0;
-                        if (aTime == null) return 1;
-                        if (bTime == null) return -1;
+                          return bTime.compareTo(aTime);
+                        });
 
-                        return bTime.compareTo(aTime);
-                      });
+                        final rows = [
+                          for (var i = 0; i < chats.length; i++)
+                            UnifiedChatRow(
+                              chats[i].id,
+                              (chats[i].data() as Map)['updatedAt']
+                                  as Timestamp?,
+                              service: false,
+                              index: i,
+                            ),
+                          for (var i = 0; i < services.length; i++)
+                            UnifiedChatRow(
+                              services[i].id,
+                              services[i].data()['updatedAt'] as Timestamp?,
+                              service: true,
+                              index: i,
+                            ),
+                        ]..sort(UnifiedChatRow.compare);
+                        return ListView.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            if (row.service) {
+                              return UnifiedServiceChatTile(
+                                key: ValueKey('service:${row.id}'),
+                                uid: uid,
+                                doc: services[row.index],
+                              );
+                            }
+                            final chat = chats[row.index];
+                            final data = chat.data() as Map<String, dynamic>;
 
-                      return ListView.builder(
-                        itemCount: chats.length,
-                        itemBuilder: (context, index) {
-                          final chat = chats[index];
-                          final data = chat.data() as Map<String, dynamic>;
+                            final workerId = data["workerId"];
+                            final employerId = data["employerId"];
+                            final isInternalTeamChat =
+                                data["type"] == "internal_team";
+                            final isTeamChat =
+                                data["type"] == "team" ||
+                                data["teamId"] != null;
+                            final showTeamAvatar =
+                                isInternalTeamChat ||
+                                (isTeamChat && uid == employerId);
 
-                          final workerId = data["workerId"];
-                          final employerId = data["employerId"];
-                          final isInternalTeamChat =
-                              data["type"] == "internal_team";
-                          final isTeamChat =
-                              data["type"] == "team" || data["teamId"] != null;
-                          final showTeamAvatar = isInternalTeamChat ||
-                              (isTeamChat && uid == employerId);
+                            final isWorker = uid == workerId;
 
-                          final isWorker = uid == workerId;
+                            final unreadFor = List<String>.from(
+                              data["unreadFor"] ?? [],
+                            );
+                            final unread = unreadFor.contains(uid) ? 1 : 0;
 
-                          final unreadFor =
-                              List<String>.from(data["unreadFor"] ?? []);
-                          final unread = unreadFor.contains(uid) ? 1 : 0;
+                            final otherUserId = isTeamChat
+                                ? employerId
+                                : (isWorker
+                                      ? employerId
+                                      : workerId ??
+                                            otherParticipantId(data, uid));
+                            final displayCollection = showTeamAvatar
+                                ? "teams"
+                                : "public_profiles";
+                            final displayId = showTeamAvatar
+                                ? data["teamId"]
+                                : otherUserId;
 
-                          final otherUserId = isTeamChat
-                              ? employerId
-                              : (isWorker
-                                  ? employerId
-                                  : workerId ?? otherParticipantId(data, uid));
-                          final displayCollection =
-                              showTeamAvatar ? "teams" : "public_profiles";
-                          final displayId =
-                              showTeamAvatar ? data["teamId"] : otherUserId;
+                            if (displayId == null) {
+                              return const SizedBox();
+                            }
 
-                          if (displayId == null) {
-                            return const SizedBox();
-                          }
+                            final updatedAt = data["updatedAt"] as Timestamp?;
+                            final jobId = data["jobId"]?.toString();
 
-                          final updatedAt = data["updatedAt"] as Timestamp?;
-                          final jobId = data["jobId"]?.toString();
+                            final typingWorker = data["typing_worker"] ?? false;
+                            final typingEmployer =
+                                data["typing_employer"] ?? false;
 
-                          final typingWorker = data["typing_worker"] ?? false;
-                          final typingEmployer =
-                              data["typing_employer"] ?? false;
+                            final otherTyping = isWorker
+                                ? typingEmployer
+                                : typingWorker;
 
-                          final otherTyping =
-                              isWorker ? typingEmployer : typingWorker;
+                            final lastMessage = data["lastMessage"] ?? "";
+                            final lastMessageType =
+                                data["lastMessageType"] ?? "text";
 
-                          final lastMessage = data["lastMessage"] ?? "";
-                          final lastMessageType =
-                              data["lastMessageType"] ?? "text";
+                            return FutureBuilder<Map<String, dynamic>?>(
+                              future: _chatProfile(
+                                displayCollection,
+                                displayId.toString(),
+                              ),
+                              builder: (context, displaySnap) {
+                                final displayData = displaySnap.data;
 
-                          return FutureBuilder<Map<String, dynamic>?>(
-                            future: _chatProfile(
-                                displayCollection, displayId.toString()),
-                            builder: (context, displaySnap) {
-                              final displayData = displaySnap.data;
+                                final isOnline = showTeamAvatar
+                                    ? false
+                                    : displayData?["isOnline"] ?? false;
+                                final avatarUrl = avatarFrom(displayData);
+                                final isTyping = otherTyping && isOnline;
 
-                              final isOnline = showTeamAvatar
-                                  ? false
-                                  : displayData?["isOnline"] ?? false;
-                              final avatarUrl = avatarFrom(displayData);
-                              final isTyping = otherTyping && isOnline;
-
-                              return StreamBuilder<DocumentSnapshot>(
-                                stream: jobId == null || jobId.isEmpty
-                                    ? null
-                                    : FirebaseFirestore.instance
-                                        .collection("jobs")
-                                        .doc(jobId)
-                                        .snapshots(),
-                                builder: (context, jobSnap) {
-                                  final jobData = jobSnap.data?.data()
-                                      as Map<String, dynamic>?;
-                                  final isGenericDirectChat = !isTeamChat &&
-                                      data["workerId"] == null &&
-                                      data["employerId"] == null;
-                                  final chatName = isGenericDirectChat
-                                      ? ChatService.directChatDisplayName(
-                                          chatData: data,
-                                          participantData: displayData,
-                                          jobData: jobData,
-                                        )
-                                      : ChatService.chatDisplayName(
-                                          chatData: data,
-                                          participantData: displayData,
-                                          jobData: jobData,
-                                          currentUserIsWorker: isWorker,
-                                          isInternalTeamChat:
-                                              isInternalTeamChat,
-                                          showTeamAvatar: showTeamAvatar,
-                                        );
-
-                                  return Dismissible(
-                                    key: ValueKey("chat-${chat.id}"),
-                                    direction: DismissDirection.endToStart,
-                                    background: deleteBackground(),
-                                    confirmDismiss: (_) =>
-                                        hideChatForCurrentUser(
-                                      context,
-                                      chat,
-                                      uid,
-                                    ),
-                                    child: StroykaSurface(
-                                      margin: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 8),
-                                      padding: EdgeInsets.zero,
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(14),
-                                        onTap: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  ChatScreen(chatId: chat.id),
-                                            ),
+                                return StreamBuilder<DocumentSnapshot>(
+                                  stream: jobId == null || jobId.isEmpty
+                                      ? null
+                                      : FirebaseFirestore.instance
+                                            .collection("jobs")
+                                            .doc(jobId)
+                                            .snapshots(),
+                                  builder: (context, jobSnap) {
+                                    final jobData =
+                                        jobSnap.data?.data()
+                                            as Map<String, dynamic>?;
+                                    final isGenericDirectChat =
+                                        !isTeamChat &&
+                                        data["workerId"] == null &&
+                                        data["employerId"] == null;
+                                    final chatName = isGenericDirectChat
+                                        ? ChatService.directChatDisplayName(
+                                            chatData: data,
+                                            participantData: displayData,
+                                            jobData: jobData,
+                                          )
+                                        : ChatService.chatDisplayName(
+                                            chatData: data,
+                                            participantData: displayData,
+                                            jobData: jobData,
+                                            currentUserIsWorker: isWorker,
+                                            isInternalTeamChat:
+                                                isInternalTeamChat,
+                                            showTeamAvatar: showTeamAvatar,
                                           );
-                                        },
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 12),
-                                          child: Row(
-                                            children: [
-                                              ChatListAvatarTarget(
-                                                onOpenProfile: () =>
-                                                    openChatProfile(
-                                                  context,
-                                                  data,
-                                                  uid,
-                                                  preferTeamTarget:
-                                                      showTeamAvatar,
-                                                ),
-                                                child: chatAvatar(
-                                                  avatarUrl: avatarUrl,
-                                                  isOnline: isOnline,
-                                                  fallbackIcon: showTeamAvatar
-                                                      ? Icons.group
-                                                      : Icons.person,
-                                                ),
+
+                                    return Dismissible(
+                                      key: ValueKey("chat-${chat.id}"),
+                                      direction: DismissDirection.endToStart,
+                                      background: deleteBackground(),
+                                      confirmDismiss: (_) =>
+                                          hideChatForCurrentUser(
+                                            context,
+                                            chat,
+                                            uid,
+                                          ),
+                                      child: StroykaSurface(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    ChatScreen(chatId: chat.id),
                                               ),
+                                            );
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 12,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                ChatListAvatarTarget(
+                                                  onOpenProfile: () =>
+                                                      openChatProfile(
+                                                        context,
+                                                        data,
+                                                        uid,
+                                                        preferTeamTarget:
+                                                            showTeamAvatar,
+                                                      ),
+                                                  child: chatAvatar(
+                                                    avatarUrl: avatarUrl,
+                                                    isOnline: isOnline,
+                                                    fallbackIcon: showTeamAvatar
+                                                        ? Icons.group
+                                                        : Icons.person,
+                                                  ),
+                                                ),
 
-                                              const SizedBox(width: 12),
+                                                const SizedBox(width: 12),
 
-                                              /// 💬 TEXT
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    /// NAME + TIME
-                                                    Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .spaceBetween,
-                                                      children: [
-                                                        Expanded(
-                                                          child: Text(
-                                                            chatName,
-                                                            style: TextStyle(
-                                                              fontWeight: unread >
-                                                                      0
-                                                                  ? FontWeight
-                                                                      .bold
-                                                                  : FontWeight
-                                                                      .w500,
-                                                              fontSize: 16,
-                                                            ),
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                        Text(
-                                                          formatTime(updatedAt),
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 12,
-                                                            color: Colors.grey,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-
-                                                    const SizedBox(height: 4),
-
-                                                    /// MESSAGE
-                                                    Row(
-                                                      children: [
-                                                        if (!isTyping &&
-                                                            lastMessageType !=
-                                                                "text")
-                                                          const Padding(
-                                                            padding:
-                                                                EdgeInsets.only(
-                                                                    right: 4),
-                                                            child: Icon(
-                                                              Icons.attach_file,
-                                                              size: 16,
-                                                              color:
-                                                                  Colors.grey,
-                                                            ),
-                                                          ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            isTyping
-                                                                ? mobileStrings(
-                                                                        context)
-                                                                    .typing
-                                                                : lastMessagePreview(
-                                                                    lastMessageType,
-                                                                    lastMessage,
-                                                                  ),
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: TextStyle(
-                                                              fontSize: 14,
-                                                              color: isTyping
-                                                                  ? Colors.green
-                                                                  : Colors.grey[
-                                                                      700],
-                                                              fontStyle: isTyping
-                                                                  ? FontStyle
-                                                                      .italic
-                                                                  : FontStyle
-                                                                      .normal,
-                                                              fontWeight: unread >
-                                                                      0
-                                                                  ? FontWeight
-                                                                      .w600
-                                                                  : FontWeight
-                                                                      .normal,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        if (unread > 0)
-                                                          Container(
-                                                            margin:
-                                                                const EdgeInsets
-                                                                    .only(
-                                                                    left: 8),
-                                                            padding:
-                                                                const EdgeInsets
-                                                                    .all(6),
-                                                            decoration:
-                                                                const BoxDecoration(
-                                                              color: AppColors
-                                                                  .green,
-                                                              shape: BoxShape
-                                                                  .circle,
-                                                            ),
+                                                /// 💬 TEXT
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      /// NAME + TIME
+                                                      Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .spaceBetween,
+                                                        children: [
+                                                          Expanded(
                                                             child: Text(
-                                                              unread > 9
-                                                                  ? "9+"
-                                                                  : unread
-                                                                      .toString(),
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                                fontSize: 10,
+                                                              chatName,
+                                                              style: TextStyle(
+                                                                fontWeight:
+                                                                    unread > 0
+                                                                    ? FontWeight
+                                                                          .bold
+                                                                    : FontWeight
+                                                                          .w500,
+                                                                fontSize: 16,
+                                                              ),
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            formatTime(
+                                                              updatedAt,
+                                                            ),
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 12,
+                                                                  color: Colors
+                                                                      .grey,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ),
+
+                                                      const SizedBox(height: 4),
+
+                                                      /// MESSAGE
+                                                      Row(
+                                                        children: [
+                                                          if (!isTyping &&
+                                                              lastMessageType !=
+                                                                  "text")
+                                                            const Padding(
+                                                              padding:
+                                                                  EdgeInsets.only(
+                                                                    right: 4,
+                                                                  ),
+                                                              child: Icon(
+                                                                Icons
+                                                                    .attach_file,
+                                                                size: 16,
+                                                                color:
+                                                                    Colors.grey,
+                                                              ),
+                                                            ),
+                                                          Expanded(
+                                                            child: Text(
+                                                              isTyping
+                                                                  ? mobileStrings(
+                                                                      context,
+                                                                    ).typing
+                                                                  : lastMessagePreview(
+                                                                      lastMessageType,
+                                                                      lastMessage,
+                                                                    ),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: 14,
+                                                                color: isTyping
+                                                                    ? Colors
+                                                                          .green
+                                                                    : Colors
+                                                                          .grey[700],
+                                                                fontStyle:
+                                                                    isTyping
+                                                                    ? FontStyle
+                                                                          .italic
+                                                                    : FontStyle
+                                                                          .normal,
+                                                                fontWeight:
+                                                                    unread > 0
+                                                                    ? FontWeight
+                                                                          .w600
+                                                                    : FontWeight
+                                                                          .normal,
                                                               ),
                                                             ),
                                                           ),
-                                                      ],
-                                                    ),
-                                                  ],
+                                                          if (unread > 0)
+                                                            Container(
+                                                              margin:
+                                                                  const EdgeInsets.only(
+                                                                    left: 8,
+                                                                  ),
+                                                              padding:
+                                                                  const EdgeInsets.all(
+                                                                    6,
+                                                                  ),
+                                                              decoration:
+                                                                  const BoxDecoration(
+                                                                    color: AppColors
+                                                                        .green,
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                  ),
+                                                              child: Text(
+                                                                unread > 9
+                                                                    ? "9+"
+                                                                    : unread
+                                                                          .toString(),
+                                                                style: const TextStyle(
+                                                                  color: Colors
+                                                                      .white,
+                                                                  fontSize: 10,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
-                ),
-          ],
+            ],
+          ),
         ),
       ),
     );

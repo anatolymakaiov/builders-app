@@ -20,7 +20,7 @@ class SocialSignInResult {
 
 class SocialAuthService {
   SocialAuthService({FirebaseAuth? auth})
-      : _auth = auth ?? FirebaseAuth.instance;
+    : _auth = auth ?? FirebaseAuth.instance;
 
   final FirebaseAuth _auth;
   static Future<void>? _googleInitialization;
@@ -128,7 +128,8 @@ class SocialAuthService {
         case SocialProvider.apple:
           if (!available(provider)) {
             throw UnsupportedError(
-                'Apple sign-in is not available on this device.');
+              'Apple sign-in is not available on this device.',
+            );
           }
           return SocialSignInResult(
             credential: await _auth.signInWithProvider(AppleAuthProvider()),
@@ -137,16 +138,37 @@ class SocialAuthService {
           if (Platform.isIOS) {
             // Firebase's native generic OAuth provider traps on facebook.com.
             final random = Random.secure();
-            final nonce = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-            final result = await const MethodChannel('stroyka/facebook_ios').invokeMapMethod<String, dynamic>(
-              'login', {'nonce': sha256.convert(utf8.encode(nonce)).toString()},
-            );
-            if (result?['cancelled'] == true) return const SocialSignInResult(cancelled: true);
+            final nonce = List.generate(
+              32,
+              (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+            ).join();
+            final result = await const MethodChannel('stroyka/facebook_ios')
+                .invokeMapMethod<String, dynamic>('login', {
+                  'nonce': sha256.convert(utf8.encode(nonce)).toString(),
+                });
+            if (result?['cancelled'] == true) {
+              return const SocialSignInResult(cancelled: true);
+            }
             final token = result?['token'] as String?;
-            if (token == null || token.isEmpty) throw StateError('Facebook did not return a credential.');
+            if (token == null || token.isEmpty) {
+              throw StateError('Facebook did not return a credential.');
+            }
             return SocialSignInResult(
-              credential: await _auth.signInWithCredential(facebookCredential(token,
-                limited: result?['limited'] == true, nonce: nonce)),
+              credential: await _auth.signInWithCredential(
+                facebookCredential(
+                  token,
+                  limited: result?['limited'] == true,
+                  nonce: nonce,
+                ),
+              ),
+            );
+          }
+          // Firebase's Android provider supports the hosted OAuth flow.
+          if (Platform.isAndroid) {
+            return SocialSignInResult(
+              credential: await _auth.signInWithProvider(
+                FacebookAuthProvider(),
+              ),
             );
           }
           final result = await FacebookAuth.instance.login();
@@ -177,9 +199,14 @@ class SocialAuthService {
     }
   }
 
-  static AuthCredential facebookCredential(String token, {required bool limited, required String nonce}) =>
-      limited ? OAuthProvider('facebook.com').credential(idToken: token, rawNonce: nonce)
-          : FacebookAuthProvider.credential(token);
+  static AuthCredential facebookCredential(
+    String token, {
+    required bool limited,
+    required String nonce,
+  }) => limited
+      ? OAuthProvider('facebook.com')
+            .credential(idToken: token, rawNonce: nonce)
+      : FacebookAuthProvider.credential(token);
 
   static bool isCancellation(String code) =>
       code == 'popup-closed-by-user' ||

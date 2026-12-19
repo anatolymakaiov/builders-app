@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/web_image_service.dart';
@@ -34,6 +35,9 @@ class WebRemoteImage extends StatefulWidget {
 }
 
 class _WebRemoteImageState extends State<WebRemoteImage> {
+  static final _chatRetries =
+      <String, ({DateTime until, Future<String?> url})>{};
+  static String? _retryAccount;
   Future<WebImageResolution>? resolution;
   WebImageResolution? displayedResolution;
   final Set<String> displayedFrames = {};
@@ -75,31 +79,33 @@ class _WebRemoteImageState extends State<WebRemoteImage> {
     final child = clean == null || clean.isEmpty
         ? _Fallback(icon: widget.fallbackIcon, label: widget.errorLabel)
         : cached != null
-            ? (cached.unsupported
-                ? _originalFallback(clean)
-                : _resolvedImage(cached))
-            : FutureBuilder<WebImageResolution>(
-                future: resolution,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    WebImageService.logFailure(clean, snapshot.error!);
-                    return _Fallback(
-                        icon: widget.fallbackIcon, label: widget.errorLabel);
-                  }
-                  final resolved = snapshot.data;
-                  if (resolved == null) {
-                    final previous = displayedResolution;
-                    return previous == null
-                        ? _LoadingPlaceholder(icon: widget.fallbackIcon)
-                        : _resolvedImage(previous);
-                  }
-                  if (resolved.unsupported) {
-                    return _originalFallback(resolved.originalUrl);
-                  }
-                  displayedResolution = resolved;
-                  return _resolvedImage(resolved);
-                },
-              );
+        ? (cached.unsupported
+              ? _originalFallback(clean)
+              : _resolvedImage(cached))
+        : FutureBuilder<WebImageResolution>(
+            future: resolution,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                WebImageService.logFailure(clean, snapshot.error!);
+                return _Fallback(
+                  icon: widget.fallbackIcon,
+                  label: widget.errorLabel,
+                );
+              }
+              final resolved = snapshot.data;
+              if (resolved == null) {
+                final previous = displayedResolution;
+                return previous == null
+                    ? _LoadingPlaceholder(icon: widget.fallbackIcon)
+                    : _resolvedImage(previous);
+              }
+              if (resolved.unsupported) {
+                return _originalFallback(resolved.originalUrl);
+              }
+              displayedResolution = resolved;
+              return _resolvedImage(resolved);
+            },
+          );
 
     if (widget.borderRadius <= 0) return child;
     return ClipRRect(
@@ -141,17 +147,35 @@ class _WebRemoteImageState extends State<WebRemoteImage> {
     if (path.isEmpty || !path.startsWith('chat_attachments/')) {
       return _Fallback(icon: widget.fallbackIcon, label: widget.errorLabel);
     }
-    retryUrl ??= FirebaseStorage.instance.ref(path).getDownloadURL().then(
-      (url) async {
-        if (url == failedUrl) {
-          await NetworkImage(failedUrl,
-                  webHtmlElementStrategy: widget.webHtmlElementStrategy)
-              .evict();
-        }
-        return url;
-      },
-      onError: (_) => null,
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (_retryAccount != uid) {
+      _chatRetries.clear();
+      _retryAccount = uid;
+    }
+    if (uid == null) {
+      return _Fallback(icon: widget.fallbackIcon, label: widget.errorLabel);
+    }
+    final cached = _chatRetries[path];
+    if (cached != null && DateTime.now().isBefore(cached.until)) {
+      retryUrl ??= cached.url;
+    }
+    retryUrl ??= FirebaseStorage.instance.ref(path).getDownloadURL().then((
+      url,
+    ) async {
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return null;
+      if (url == failedUrl) {
+        await NetworkImage(
+          failedUrl,
+          webHtmlElementStrategy: widget.webHtmlElementStrategy,
+        ).evict();
+      }
+      return url;
+    }, onError: (_) => null);
+    _chatRetries[path] = (
+      until: DateTime.now().add(const Duration(seconds: 30)),
+      url: retryUrl!,
     );
+    if (_chatRetries.length > 100) _chatRetries.remove(_chatRetries.keys.first);
     return FutureBuilder<String?>(
       future: retryUrl,
       builder: (context, snapshot) {
@@ -179,10 +203,8 @@ class _WebRemoteImageState extends State<WebRemoteImage> {
     return Tooltip(
       message: 'Preview unavailable. Open original image',
       child: InkWell(
-        onTap: () => launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        ),
+        onTap: () =>
+            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         child: _Fallback(icon: widget.fallbackIcon, label: widget.errorLabel),
       ),
     );
@@ -230,9 +252,7 @@ class _LoadingPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: WebTheme.surfaceAlt,
-      child: Center(
-        child: Icon(icon, color: WebTheme.subtleText),
-      ),
+      child: Center(child: Icon(icon, color: WebTheme.subtleText)),
     );
   }
 }
@@ -249,16 +269,21 @@ class _Fallback extends StatelessWidget {
     return ColoredBox(
       color: failed ? WebTheme.surfaceAlt : WebTheme.accentSoft,
       child: Center(
-          child: label == null
-              ? Icon(icon, color: WebTheme.accent)
-              : Column(mainAxisSize: MainAxisSize.min, children: [
+        child: label == null
+            ? Icon(icon, color: WebTheme.accent)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Icon(icon, color: WebTheme.muted),
                   const SizedBox(height: 4),
-                  Text(label!,
-                      textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(fontSize: 11, color: WebTheme.muted)),
-                ])),
+                  Text(
+                    label!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11, color: WebTheme.muted),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

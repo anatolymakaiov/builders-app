@@ -518,7 +518,7 @@ class _AudioAttachmentState extends State<_AudioAttachment> {
   Widget build(BuildContext context) {
     final duration = player.duration;
     final progress = duration == null || duration.inMilliseconds == 0
-        ? null
+        ? (player.loading ? null : 0.0)
         : (player.position.inMilliseconds / duration.inMilliseconds)
             .clamp(0.0, 1.0);
     return Container(

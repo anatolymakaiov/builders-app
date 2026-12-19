@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../models/chat_image_gallery.dart';
+import '../../../services/service_conversation_repository.dart';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../../widgets/chat_list_avatar_target.dart';
 import '../../../widgets/service_conversation_views.dart';
 import '../../services/web_chat_media_service.dart';
@@ -75,7 +79,6 @@ class _WebChatsPageState extends State<WebChatsPage> {
   Timer? typingTimer;
   bool typing = false;
   bool compactThreadVisible = false;
-  bool serviceChats = false;
   final hiddenChatIds = <String>{};
 
   @override
@@ -101,7 +104,6 @@ class _WebChatsPageState extends State<WebChatsPage> {
     if (identityChanged ||
         oldWidget.navigationRequestId != widget.navigationRequestId ||
         oldWidget.initialChatId != widget.initialChatId) {
-      serviceChats = false;
       selectedChatId = widget.initialChatId;
       compactThreadVisible = widget.initialChatId != null;
       threadStream = null;
@@ -126,12 +128,6 @@ class _WebChatsPageState extends State<WebChatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (serviceChats) {
-      return WebPageContainer(child: Column(children: [
-        ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: true, onChanged: (value) => setState(() => serviceChats = value)),
-        Expanded(child: ServiceConversationInbox(key: ValueKey(widget.userId), uid: widget.userId)),
-      ]));
-    }
     return StreamBuilder<WebDataState<List<WebChatSummary>>>(
       stream: chatsStream,
       builder: (context, snapshot) {
@@ -140,29 +136,35 @@ class _WebChatsPageState extends State<WebChatsPage> {
             .where((chat) => !hiddenChatIds.contains(chat.id))
             .toList();
         if ((state == null || state.loading) && chats.isEmpty) {
-          return Column(children: [
-            ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: false,
-              onChanged: (value) => setState(() => serviceChats = value)),
-            const Expanded(child: WebLoadingState(label: 'Loading conversations')),
-          ]);
+          return const Column(
+            children: [
+              Expanded(
+                child: WebLoadingState(label: 'Loading conversations'),
+              ),
+            ],
+          );
         }
         _ensureSelectedChat(chats);
-        final conversationQuery =
-            conversationSearchController.text.trim().toLowerCase();
+        final conversationQuery = conversationSearchController.text
+            .trim()
+            .toLowerCase();
         final visibleChats = conversationQuery.isEmpty
             ? chats
             : chats
-                .where((chat) =>
-                    chat.title.toLowerCase().contains(conversationQuery) ||
-                    chat.lastMessage.toLowerCase().contains(conversationQuery))
-                .toList();
+                  .where(
+                    (chat) =>
+                        chat.title.toLowerCase().contains(conversationQuery) ||
+                        chat.lastMessage.toLowerCase().contains(
+                          conversationQuery,
+                        ),
+                  )
+                  .toList();
 
         return WebPageContainer(
           topPadding: WebSpacing.xs,
           bottomPadding: WebSpacing.lg,
           child: Column(
             children: [
-              ServiceChatModeControl(key: ValueKey(widget.userId), uid: widget.userId, selected: false, onChanged: (value) => setState(() => serviceChats = value)),
               WebPageHeader(
                 title: 'Chats',
                 bottomSpacing: WebSpacing.sm,
@@ -173,8 +175,10 @@ class _WebChatsPageState extends State<WebChatsPage> {
                       selectedChatId != null)) ...[
                     SizedBox(
                       width: isPortraitWebPresentation(context)
-                          ? (MediaQuery.sizeOf(context).width - 24)
-                              .clamp(0.0, 520.0)
+                          ? (MediaQuery.sizeOf(context).width - 24).clamp(
+                              0.0,
+                              520.0,
+                            )
                           : 300,
                       child: WebToolbarField(
                         child: TextField(
@@ -187,9 +191,13 @@ class _WebChatsPageState extends State<WebChatsPage> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            prefixIconConstraints:
-                                BoxConstraints(minWidth: 40, minHeight: 40),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            prefixIconConstraints: BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
                             hintText: 'Search conversations........',
                             prefixIcon: Icon(Icons.search, size: 20),
                           ),
@@ -209,28 +217,48 @@ class _WebChatsPageState extends State<WebChatsPage> {
               ),
               if (state?.error != null)
                 _ErrorBanner(
-                    message: 'Could not refresh chats: ${state!.error}'),
+                  message: 'Could not refresh chats: ${state!.error}',
+                ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final compact = isPortraitWebPresentation(context) ||
+                    final compact =
+                        isPortraitWebPresentation(context) ||
                         constraints.maxWidth < WebBreakpoints.compactWidth;
                     final list = WebPanel(
                       padding: EdgeInsets.zero,
-                      child: _ChatList(
-                        chats: visibleChats,
-                        emptySearch: conversationQuery.isNotEmpty,
-                        selectedChatId: selectedChatId,
-                        userId: widget.userId,
-                        onSelected: _selectChat,
-                        onOpenProfile: (chat) {
-                          final target =
-                              service.profileTarget(chat, widget.userId);
-                          if (target != null) {
-                            widget.onOpenProfile?.call(target.id, target.role);
-                          }
-                        },
-                        onDelete: _deleteConversation,
+                      child: UnifiedServiceChatRows(
+                        key: ValueKey(widget.userId),
+                        uid: widget.userId,
+                        builder: (services) => _ChatList(
+                          chats: visibleChats,
+                          services: services
+                              .where(
+                                (doc) =>
+                                    conversationQuery.isEmpty ||
+                                    '${doc.data()['peerName']} ${doc.data()['service']} ${doc.data()['lastMessage']}'
+                                        .toLowerCase()
+                                        .contains(conversationQuery),
+                              )
+                              .toList(),
+                          emptySearch: conversationQuery.isNotEmpty,
+                          selectedChatId: selectedChatId,
+                          userId: widget.userId,
+                          onSelected: _selectChat,
+                          onOpenProfile: (chat) {
+                            final target = service.profileTarget(
+                              chat,
+                              widget.userId,
+                            );
+                            if (target != null) {
+                              widget.onOpenProfile?.call(
+                                target.id,
+                                target.role,
+                              );
+                            }
+                          },
+                          onDelete: _deleteConversation,
+                        ),
                       ),
                     );
                     final thread = WebPanel(
@@ -252,8 +280,10 @@ class _WebChatsPageState extends State<WebChatsPage> {
                         onOpenProfile: () {
                           final thread = lastThread;
                           if (thread == null) return;
-                          final target =
-                              service.profileTarget(thread.chat, widget.userId);
+                          final target = service.profileTarget(
+                            thread.chat,
+                            widget.userId,
+                          );
                           if (target != null) {
                             widget.onOpenProfile?.call(target.id, target.role);
                           }
@@ -281,9 +311,8 @@ class _WebChatsPageState extends State<WebChatsPage> {
                             compactThreadVisible && selectedChatId != null,
                         list: list,
                         detail: thread,
-                        onBack: () => setState(
-                          () => compactThreadVisible = false,
-                        ),
+                        onBack: () =>
+                            setState(() => compactThreadVisible = false),
                         backLabel: 'Back to conversations',
                       );
                     }
@@ -413,11 +442,17 @@ class _WebChatsPageState extends State<WebChatsPage> {
     lastThread = null;
     lastMessageCount = 0;
     lastMarkedReadKey = null;
-    threadStream =
-        chatId == null ? null : service.chatThread(chatId, widget.userId);
+    threadStream = chatId == null
+        ? null
+        : service.chatThread(chatId, widget.userId);
     if (chatId != null) {
-      unawaited(service.markRead(chatId, widget.userId).catchError(
-          (Object error) => debugPrint('WEB CHAT READ ERROR $error')));
+      unawaited(
+        service
+            .markRead(chatId, widget.userId)
+            .catchError(
+              (Object error) => debugPrint('WEB CHAT READ ERROR $error'),
+            ),
+      );
       lastMarkedReadKey = '$chatId:selected';
     }
   }
@@ -432,8 +467,13 @@ class _WebChatsPageState extends State<WebChatsPage> {
     final updatedAtKey = thread.chat.updatedAt?.millisecondsSinceEpoch ?? 0;
     final readKey = '${thread.chat.id}:$updatedAtKey';
     if (thread.chat.unreadFor(widget.userId) && lastMarkedReadKey != readKey) {
-      unawaited(service.markRead(thread.chat.id, widget.userId).catchError(
-          (Object error) => debugPrint('WEB CHAT READ ERROR $error')));
+      unawaited(
+        service
+            .markRead(thread.chat.id, widget.userId)
+            .catchError(
+              (Object error) => debugPrint('WEB CHAT READ ERROR $error'),
+            ),
+      );
       lastMarkedReadKey = readKey;
     }
     if (grew && wasNearNewest) _scrollToNewest();
@@ -469,8 +509,9 @@ class _WebChatsPageState extends State<WebChatsPage> {
                 'replyToSenderId': reply!.data['senderId'],
                 'replyToSenderName': reply!.data['senderName'] ?? '',
                 'replyToTextPreview': reply!.text,
-                'replyToAttachmentPreview':
-                    webChatAttachmentPreview(reply!.attachments),
+                'replyToAttachmentPreview': webChatAttachmentPreview(
+                  reply!.attachments,
+                ),
               },
       );
       if (!mounted || selectedChatId != chatId) return;
@@ -480,9 +521,9 @@ class _WebChatsPageState extends State<WebChatsPage> {
       _scrollToNewest();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not send message: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not send message: $error')));
     } finally {
       if (mounted) {
         setState(() {
@@ -498,16 +539,19 @@ class _WebChatsPageState extends State<WebChatsPage> {
     if (thread == null || thread.messages.isEmpty) return;
     try {
       final count = await service.loadOlder(
-          thread.chat.id, thread.messages.last.id, widget.userId);
+        thread.chat.id,
+        thread.messages.last.id,
+        widget.userId,
+      );
       if (mounted && count == 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No older messages.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('No older messages.')));
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not load older messages: $error')));
+          SnackBar(content: Text('Could not load older messages: $error')),
+        );
       }
     }
   }
@@ -518,17 +562,21 @@ class _WebChatsPageState extends State<WebChatsPage> {
     final next = text.trim().isNotEmpty;
     if (next != typing) {
       typing = next;
-      unawaited(service
-          .setTyping(id, widget.userId, next)
-          .catchError((Object e) => debugPrint('WEB TYPING ERROR $e')));
+      unawaited(
+        service
+            .setTyping(id, widget.userId, next)
+            .catchError((Object e) => debugPrint('WEB TYPING ERROR $e')),
+      );
     }
     typingTimer?.cancel();
     if (next) {
       typingTimer = Timer(const Duration(seconds: 2), () {
         typing = false;
-        unawaited(service
-            .setTyping(id, widget.userId, false)
-            .catchError((Object e) => debugPrint('WEB TYPING ERROR $e')));
+        unawaited(
+          service
+              .setTyping(id, widget.userId, false)
+              .catchError((Object e) => debugPrint('WEB TYPING ERROR $e')),
+        );
       });
     }
   }
@@ -554,7 +602,9 @@ class _WebChatsPageState extends State<WebChatsPage> {
         }
         setState(() => recording = true);
         recordingLimit = Timer(
-            const Duration(minutes: 3), () => unawaited(_toggleRecording()));
+          const Duration(minutes: 3),
+          () => unawaited(_toggleRecording()),
+        );
       }
     } catch (error) {
       if (mounted) setState(() => recording = false);
@@ -581,14 +631,21 @@ class _WebChatsPageState extends State<WebChatsPage> {
       }
       if (action == 'edit') {
         final text = await showDialog<String>(
-            context: context,
-            builder: (_) => WebTextDialog(
-                title: 'Edit message',
-                label: 'Message',
-                initial: message.text));
+          context: context,
+          builder: (_) => WebTextDialog(
+            title: 'Edit message',
+            label: 'Message',
+            initial: message.text,
+          ),
+        );
         if (text != null) {
-          await service.messageAction(chatId, message, widget.userId, action,
-              text: text);
+          await service.messageAction(
+            chatId,
+            message,
+            widget.userId,
+            action,
+            text: text,
+          );
         }
         return;
       }
@@ -596,52 +653,61 @@ class _WebChatsPageState extends State<WebChatsPage> {
         final chats = await service.loadChats(widget.userId);
         if (!mounted) return;
         final target = await showDialog<String>(
-            context: context,
-            builder: (context) =>
-                SimpleDialog(title: const Text('Forward to'), children: [
-                  for (final chat in chats)
-                    SimpleDialogOption(
-                        onPressed: () => Navigator.pop(context, chat.id),
-                        child: Text(chat.title)),
-                ]));
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Forward to'),
+            children: [
+              for (final chat in chats)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, chat.id),
+                  child: Text(chat.title),
+                ),
+            ],
+          ),
+        );
         if (target != null) {
           await service.sendMessage(
-              chatId: target,
-              uid: widget.userId,
-              text: message.text,
-              attachments: message.attachments,
-              contextFields: {
-                'forwarded': true,
-                'forwardedFromMessageId': message.id,
-                'forwardedFromChatId': chatId,
-                'forwardedFromSenderId': message.data['senderId'],
-                'forwardedFromSenderName': message.data['senderName'] ?? ''
-              });
+            chatId: target,
+            uid: widget.userId,
+            text: message.text,
+            attachments: message.attachments,
+            contextFields: {
+              'forwarded': true,
+              'forwardedFromMessageId': message.id,
+              'forwardedFromChatId': chatId,
+              'forwardedFromSenderId': message.data['senderId'],
+              'forwardedFromSenderName': message.data['senderName'] ?? '',
+            },
+          );
         }
         return;
       }
       final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-                title: Text(action == 'delete'
-                    ? 'Delete for everyone?'
-                    : 'Delete for me?'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Delete'))
-                ],
-              ));
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            action == 'delete' ? 'Delete for everyone?' : 'Delete for me?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
       if (confirmed == true) {
         await service.messageAction(chatId, message, widget.userId, action);
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not update message: $error')));
+          SnackBar(content: Text('Could not update message: $error')),
+        );
       }
     }
   }
@@ -657,9 +723,9 @@ class _WebChatsPageState extends State<WebChatsPage> {
       setState(() => pendingAttachments.addAll(picked));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not attach file: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not attach file: $error')));
     }
   }
 
@@ -683,6 +749,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
 class _ChatList extends StatelessWidget {
   const _ChatList({
     required this.chats,
+    this.services = const [],
     required this.emptySearch,
     required this.selectedChatId,
     required this.userId,
@@ -692,6 +759,7 @@ class _ChatList extends StatelessWidget {
   });
 
   final List<WebChatSummary> chats;
+  final List<ServiceConversationDoc> services;
   final bool emptySearch;
   final String? selectedChatId;
   final String userId;
@@ -701,26 +769,51 @@ class _ChatList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (chats.isEmpty) {
+    if (chats.isEmpty && services.isEmpty) {
       return WebEmptyState(
         icon: Icons.chat_bubble_outline,
-        title:
-            emptySearch ? 'No matching conversations' : 'No conversations yet',
+        title: emptySearch
+            ? 'No matching conversations'
+            : 'No conversations yet',
         message: emptySearch
             ? 'Try another name or message.'
             : 'Your work conversations will appear here.',
       );
     }
     final portraitWeb = isPortraitWebPresentation(context);
+    final rows = [
+      for (var i = 0; i < chats.length; i++)
+        UnifiedChatRow(
+          chats[i].id,
+          chats[i].updatedAt,
+          service: false,
+          index: i,
+        ),
+      for (var i = 0; i < services.length; i++)
+        UnifiedChatRow(
+          services[i].id,
+          services[i].data()['updatedAt'] as Timestamp?,
+          service: true,
+          index: i,
+        ),
+    ]..sort(UnifiedChatRow.compare);
     return ListView.separated(
       padding: portraitWeb
           ? const EdgeInsets.all(14)
           : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      itemCount: chats.length,
+      itemCount: rows.length,
       separatorBuilder: (_, __) =>
           SizedBox(height: portraitWeb ? 10 : WebSpacing.xs),
       itemBuilder: (context, index) {
-        final chat = chats[index];
+        final row = rows[index];
+        if (row.service) {
+          return UnifiedServiceChatTile(
+            key: ValueKey('service:${row.id}'),
+            uid: userId,
+            doc: services[row.index],
+          );
+        }
+        final chat = chats[row.index];
         final selected = chat.id == selectedChatId;
         return InkWell(
           onTap: () => onSelected(chat.id),
@@ -927,52 +1020,53 @@ class _NewMessageDialogState extends State<_NewMessageDialog> {
                       title: 'Search by name, trade or location',
                     )
                   : !searching && results.isEmpty
-                      ? const WebEmptyState(
-                          icon: Icons.search_off,
-                          title: 'No available recipients found',
-                        )
-                      : ListView.separated(
-                          itemCount: results.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final result = results[index];
-                            final opening = openingId == result.id;
-                            return ListTile(
-                              enabled: openingId == null,
-                              onTap: () => _open(result),
-                              leading: WebCircleImage(
-                                url: result.avatarUrl,
-                                size: 48,
-                                fallbackIcon: result.role == 'team'
-                                    ? Icons.groups_2_outlined
-                                    : result.role == 'employer'
-                                        ? Icons.business_outlined
-                                        : Icons.person_outline,
-                              ),
-                              title: Text(result.name),
-                              subtitle: Text(
-                                [
-                                  result.role == 'team'
-                                      ? 'Team'
-                                      : result.role == 'employer'
-                                          ? 'Company'
-                                          : 'Worker',
-                                  result.context,
-                                ].where((item) => item.isNotEmpty).join(' · '),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: opening
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
-                                    )
-                                  : const Icon(Icons.arrow_forward),
-                            );
-                          },
-                        ),
+                  ? const WebEmptyState(
+                      icon: Icons.search_off,
+                      title: 'No available recipients found',
+                    )
+                  : ListView.separated(
+                      itemCount: results.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final result = results[index];
+                        final opening = openingId == result.id;
+                        return ListTile(
+                          enabled: openingId == null,
+                          onTap: () => _open(result),
+                          leading: WebCircleImage(
+                            url: result.avatarUrl,
+                            size: 48,
+                            fallbackIcon: result.role == 'team'
+                                ? Icons.groups_2_outlined
+                                : result.role == 'employer'
+                                ? Icons.business_outlined
+                                : Icons.person_outline,
+                          ),
+                          title: Text(result.name),
+                          subtitle: Text(
+                            [
+                              result.role == 'team'
+                                  ? 'Team'
+                                  : result.role == 'employer'
+                                  ? 'Company'
+                                  : 'Worker',
+                              result.context,
+                            ].where((item) => item.isNotEmpty).join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: opening
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.arrow_forward),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -1070,21 +1164,25 @@ class _ThreadStreamView extends StatelessWidget {
         return Column(
           children: [
             _ThreadHeader(
-                thread: thread,
-                userId: userId,
-                onOpenProfile: onOpenProfile,
-                onOpenJob: onOpenJob,
-                onDelete: onDelete),
+              thread: thread,
+              userId: userId,
+              onOpenProfile: onOpenProfile,
+              onOpenJob: onOpenJob,
+              onDelete: onDelete,
+            ),
             if (thread.chat.data[thread.chat.data['workerId'] == userId
                     ? 'typing_employer'
                     : 'typing_worker'] ==
                 true)
               const Text('Typing...'),
             TextButton(
-                onPressed: onOlder, child: const Text('Load older messages')),
+              onPressed: onOlder,
+              child: const Text('Load older messages'),
+            ),
             if (state?.error != null)
               _ErrorBanner(
-                  message: 'Could not refresh messages: ${state!.error}'),
+                message: 'Could not refresh messages: ${state!.error}',
+              ),
             Expanded(
               child: ListView.builder(
                 controller: controller,
@@ -1127,25 +1225,28 @@ class _ThreadStreamView extends StatelessWidget {
             ),
             if (reply != null)
               ListTile(
-                  title: const Text('Reply'),
-                  subtitle: Text(
-                      reply!.text.isEmpty
-                          ? webChatAttachmentPreview(reply!.attachments)
-                          : reply!.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  trailing: IconButton(
-                      onPressed: onCancelReply,
-                      tooltip: 'Cancel reply',
-                      icon: const Icon(Icons.close))),
+                title: const Text('Reply'),
+                subtitle: Text(
+                  reply!.text.isEmpty
+                      ? webChatAttachmentPreview(reply!.attachments)
+                      : reply!.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  onPressed: onCancelReply,
+                  tooltip: 'Cancel reply',
+                  icon: const Icon(Icons.close),
+                ),
+              ),
             Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                    tooltip:
-                        recording ? 'Stop recording' : 'Record voice message',
-                    onPressed: onRecord,
-                    icon:
-                        Icon(recording ? Icons.stop_circle : Icons.mic_none))),
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                tooltip: recording ? 'Stop recording' : 'Record voice message',
+                onPressed: onRecord,
+                icon: Icon(recording ? Icons.stop_circle : Icons.mic_none),
+              ),
+            ),
             _Composer(
               controller: messageController,
               sending: sending,
@@ -1274,15 +1375,19 @@ class WebChatMessageBubble extends StatelessWidget {
   final ValueChanged<String> onAction;
   final ImageProvider Function(String url)? imageProviderFor;
   final Widget Function(
-          WebChatAttachment attachment, double width, double height)?
-      imagePreviewBuilder;
+    WebChatAttachment attachment,
+    double width,
+    double height,
+  )?
+  imagePreviewBuilder;
 
   @override
   Widget build(BuildContext context) {
     final isMine = message.data['senderId'] == userId;
     final attachments = message.attachments;
     final deleted = message.deletedForEveryone;
-    final hasImages = !deleted &&
+    final hasImages =
+        !deleted &&
         attachments.any(
           (attachment) =>
               ChatImageGallery.isPreviewableImage(attachment.toMap()),
@@ -1295,33 +1400,44 @@ class WebChatMessageBubble extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment:
-                isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment: isMine
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
             children: [
               _actionsMenu(
-                  isMine: isMine, deleted: deleted, hasImages: hasImages),
+                isMine: isMine,
+                deleted: deleted,
+                hasImages: hasImages,
+              ),
               if (message.data['forwarded'] == true)
-                const Text('Forwarded',
-                    style: TextStyle(fontSize: 11, color: WebTheme.muted)),
+                const Text(
+                  'Forwarded',
+                  style: TextStyle(fontSize: 11, color: WebTheme.muted),
+                ),
               if (_hasReply(message.data))
                 _ReplyPreview(data: message.data, isMine: isMine),
               if (deleted)
-                const Text('Message deleted',
-                    style: TextStyle(color: WebTheme.muted))
+                const Text(
+                  'Message deleted',
+                  style: TextStyle(color: WebTheme.muted),
+                )
               else ...[
                 if (attachments.isNotEmpty)
                   WebChatAttachmentsView(
-                      messageId: message.id,
-                      attachments: attachments,
-                      isMine: isMine,
-                      imageProviderFor: imageProviderFor,
-                      imagePreviewBuilder: imagePreviewBuilder),
+                    messageId: message.id,
+                    attachments: attachments,
+                    isMine: isMine,
+                    imageProviderFor: imageProviderFor,
+                    imagePreviewBuilder: imagePreviewBuilder,
+                  ),
                 if (message.text.trim().isNotEmpty)
                   Container(
                     key: ValueKey('chat-text-bubble:${message.id}'),
                     constraints: const BoxConstraints(maxWidth: 420),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: isMine
                           ? WebTheme.accent
@@ -1361,33 +1477,34 @@ class WebChatMessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _actionsMenu(
-          {required bool isMine,
-          required bool deleted,
-          required bool hasImages}) =>
-      PopupMenuButton<String>(
-        tooltip: 'Message actions',
-        style: IconButton.styleFrom(
-          minimumSize: const Size(36, 36),
-          padding: EdgeInsets.zero,
+  Widget _actionsMenu({
+    required bool isMine,
+    required bool deleted,
+    required bool hasImages,
+  }) => PopupMenuButton<String>(
+    tooltip: 'Message actions',
+    style: IconButton.styleFrom(
+      minimumSize: const Size(36, 36),
+      padding: EdgeInsets.zero,
+    ),
+    icon: const Icon(Icons.more_horiz, color: WebTheme.ink),
+    onSelected: onAction,
+    itemBuilder: (_) => [
+      if (!deleted) const PopupMenuItem(value: 'reply', child: Text('Reply')),
+      if (!deleted && message.text.isNotEmpty)
+        const PopupMenuItem(value: 'copy', child: Text('Copy')),
+      if (!deleted)
+        const PopupMenuItem(value: 'forward', child: Text('Forward')),
+      if (isMine && !deleted && !hasImages && message.type == 'text')
+        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+      const PopupMenuItem(value: 'hide', child: Text('Delete for me')),
+      if (isMine && !deleted)
+        const PopupMenuItem(
+          value: 'delete',
+          child: Text('Delete for everyone'),
         ),
-        icon: const Icon(Icons.more_horiz, color: WebTheme.ink),
-        onSelected: onAction,
-        itemBuilder: (_) => [
-          if (!deleted)
-            const PopupMenuItem(value: 'reply', child: Text('Reply')),
-          if (!deleted && message.text.isNotEmpty)
-            const PopupMenuItem(value: 'copy', child: Text('Copy')),
-          if (!deleted)
-            const PopupMenuItem(value: 'forward', child: Text('Forward')),
-          if (isMine && !deleted && !hasImages && message.type == 'text')
-            const PopupMenuItem(value: 'edit', child: Text('Edit')),
-          const PopupMenuItem(value: 'hide', child: Text('Delete for me')),
-          if (isMine && !deleted)
-            const PopupMenuItem(
-                value: 'delete', child: Text('Delete for everyone')),
-        ],
-      );
+    ],
+  );
 
   bool _hasReply(Map<String, dynamic> data) {
     return (data['replyToTextPreview']?.toString().trim().isNotEmpty ??
@@ -1406,7 +1523,8 @@ class _ReplyPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sender = data['replyToSenderName']?.toString().trim() ?? '';
-    final text = data['replyToTextPreview']?.toString().trim() ??
+    final text =
+        data['replyToTextPreview']?.toString().trim() ??
         data['replyToAttachmentPreview']?.toString().trim() ??
         '';
     return Container(
@@ -1447,10 +1565,7 @@ class _Composer extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          WebChatAttachMenu(
-            enabled: !sending,
-            onSelected: onAttach,
-          ),
+          WebChatAttachMenu(enabled: !sending, onSelected: onAttach),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(

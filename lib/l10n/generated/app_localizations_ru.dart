@@ -10,6 +10,45 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesProvided => 'Предоставляемые услуги';
+
+  @override
+  String get servicesProfessionalHeading => 'Профессиональная информация';
+
+  @override
+  String get servicesPublishAddress => 'Публиковать полный адрес компании';
+
+  @override
+  String get servicesProfileStatus => 'Статус профиля';
+
+  @override
+  String get servicesActivationHint =>
+      'Для публикации необходимы активная подписка и одобрение профиля.';
+
+  @override
+  String get servicesSearchOnly => 'Поиск услуг';
+
+  @override
+  String get servicesMatchAny => 'Любая из выбранных услуг';
+
+  @override
+  String get servicesTrialActive => 'Пробный период активен';
+
+  @override
+  String get servicesTrialEnds => 'Пробный период до';
+
+  @override
+  String get servicesStartTrial => 'Начать бесплатный месяц';
+
+  @override
+  String get servicesTrialConsent =>
+      'Один бесплатный календарный месяц без списаний. Для платного продления требуется отдельно подтверждённая подписка.';
+
+  @override
+  String get servicesNativeBillingInfo =>
+      'Оформление подписки в приложении недоступно. Действующий доступ синхронизируется автоматически.';
+
+  @override
   String get servicesPublicationIncomplete => 'Профиль не заполнен';
 
   @override

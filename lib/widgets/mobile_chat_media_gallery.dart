@@ -43,7 +43,7 @@ class MobileChatMediaGallery extends StatefulWidget {
 }
 
 class _MobileChatMediaGalleryState extends State<MobileChatMediaGallery> {
-  final Map<String, bool> _landscape = {};
+  final Map<String, double> _ratios = {};
   final Map<String, (ImageStream, ImageStreamListener)> _listeners = {};
 
   @override
@@ -58,7 +58,7 @@ class _MobileChatMediaGalleryState extends State<MobileChatMediaGallery> {
     final currentUrls = widget.attachments
         .map((attachment) => attachment['url']?.toString().trim() ?? '')
         .toSet();
-    _landscape.removeWhere((url, _) => !currentUrls.contains(url));
+    _ratios.removeWhere((url, _) => !currentUrls.contains(url));
     for (final url in _listeners.keys.toList()) {
       if (currentUrls.contains(url)) continue;
       final (stream, listener) = _listeners.remove(url)!;
@@ -72,29 +72,33 @@ class _MobileChatMediaGalleryState extends State<MobileChatMediaGallery> {
       if (!ChatImageGallery.isPreviewableImage(attachment)) continue;
       final url = attachment['url']?.toString().trim() ?? '';
       if (url.isEmpty ||
-          _landscape.containsKey(url) ||
+          _ratios.containsKey(url) ||
           _listeners.containsKey(url)) {
         continue;
       }
       final width = _dimension(attachment['width'] ?? attachment['imageWidth']);
-      final height =
-          _dimension(attachment['height'] ?? attachment['imageHeight']);
+      final height = _dimension(
+        attachment['height'] ?? attachment['imageHeight'],
+      );
       if (width != null && height != null) {
-        _landscape[url] = width > height;
+        _ratios[url] = width / height;
         continue;
       }
       final provider = appCachedImageProvider(url);
       final stream =
-          (kIsWeb ? provider : ResizeImage.resizeIfNeeded(512, 512, provider))
+          (kIsWeb ? provider : ResizeImage.resizeIfNeeded(512, null, provider))
               .resolve(
-        createLocalImageConfiguration(context, size: const Size(240, 160)),
-      );
+                createLocalImageConfiguration(
+                  context,
+                  size: const Size(240, 160),
+                ),
+              );
       late ImageStreamListener listener;
       listener = ImageStreamListener(
         (info, _) {
           stream.removeListener(listener);
           _listeners.remove(url);
-          final isLandscape = info.image.width > info.image.height;
+          final ratio = info.image.width / info.image.height;
           Future.microtask(() {
             if (!mounted ||
                 !widget.attachments.any(
@@ -102,7 +106,7 @@ class _MobileChatMediaGalleryState extends State<MobileChatMediaGallery> {
                 )) {
               return;
             }
-            setState(() => _landscape[url] = isLandscape);
+            setState(() => _ratios[url] = ratio);
           });
         },
         onError: (error, stackTrace) {
@@ -135,50 +139,60 @@ class _MobileChatMediaGalleryState extends State<MobileChatMediaGallery> {
       for (final attachment in widget.attachments)
         if (!ChatImageGallery.isPreviewableImage(attachment))
           ChatMediaTileKind.other
-        else if (_landscape[attachment['url']?.toString() ?? ''] == true)
+        else if ((_ratios[attachment['url']?.toString().trim() ?? ''] ?? 0.75) >
+            1)
           ChatMediaTileKind.landscape
         else
           ChatMediaTileKind.portrait,
     ];
     final rows = ChatMediaGalleryLayout.rows(kinds);
-    return LayoutBuilder(builder: (context, constraints) {
-      final width =
-          constraints.maxWidth.isFinite ? constraints.maxWidth : 236.0;
-      const gap = 2.0;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) ...[
-            if (rowIndex > 0) const SizedBox(height: gap),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var cell = 0; cell < rows[rowIndex].length; cell++) ...[
-                  if (cell > 0) const SizedBox(width: gap),
-                  _tile(
-                    rows[rowIndex][cell],
-                    kinds[rows[rowIndex][cell]],
-                    rows[rowIndex].length,
-                    width,
-                    gap,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 236.0;
+        const gap = 2.0;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) ...[
+              if (rowIndex > 0) const SizedBox(height: gap),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var cell = 0; cell < rows[rowIndex].length; cell++) ...[
+                    if (cell > 0) const SizedBox(width: gap),
+                    _tile(
+                      rows[rowIndex][cell],
+                      kinds[rows[rowIndex][cell]],
+                      rows[rowIndex].length,
+                      width,
+                      gap,
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              ),
+            ],
           ],
-        ],
-      );
-    });
+        );
+      },
+    );
   }
 
   Widget _tile(
-      int index, ChatMediaTileKind kind, int count, double width, double gap) {
+    int index,
+    ChatMediaTileKind kind,
+    int count,
+    double width,
+    double gap,
+  ) {
     final cellWidth = (width - gap * (count - 1)) / count;
-    final cellHeight = switch (kind) {
-      ChatMediaTileKind.landscape => cellWidth * 9 / 16,
-      ChatMediaTileKind.portrait => cellWidth * 4 / 3,
-      ChatMediaTileKind.other => 0.0,
-    };
+    final ratio =
+        _ratios[widget.attachments[index]['url']?.toString().trim() ?? ''] ??
+        .75;
+    final cellHeight = kind == ChatMediaTileKind.other
+        ? 0.0
+        : (cellWidth / ratio).clamp(48.0, 420.0);
     return SizedBox(
       width: cellWidth,
       child: kind == ChatMediaTileKind.other

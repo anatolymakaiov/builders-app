@@ -1,4 +1,5 @@
 import '../l10n/mobile_strings.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -52,7 +53,8 @@ class AccountIdentityButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foregroundColor = Theme.of(context).appBarTheme.foregroundColor ??
+    final foregroundColor =
+        Theme.of(context).appBarTheme.foregroundColor ??
         IconTheme.of(context).color;
     return Semantics(
       button: true,
@@ -134,10 +136,11 @@ class CurrentAccountIdentityButton extends StatelessWidget {
             final data =
                 profileSnapshot.data?.data() ?? const <String, dynamic>{};
             final name = _firstText(
-                data,
-                isEmployer
-                    ? const ['companyName', 'name', 'displayName', 'username']
-                    : const ['name', 'fullName', 'displayName', 'username']);
+              data,
+              isEmployer
+                  ? const ['companyName', 'name', 'displayName', 'username']
+                  : const ['name', 'fullName', 'displayName', 'username'],
+            );
             return AccountIdentityButton(
               name: name.isEmpty ? fallbackName : name,
               isEmployer: isEmployer,
@@ -159,10 +162,7 @@ class CurrentAccountIdentityButton extends StatelessWidget {
 }
 
 class _AccountSwitcher extends StatefulWidget {
-  const _AccountSwitcher({
-    required this.web,
-    required this.onCreateNewAccount,
-  });
+  const _AccountSwitcher({required this.web, required this.onCreateNewAccount});
 
   final bool web;
   final Future<void> Function() onCreateNewAccount;
@@ -218,7 +218,9 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                 child: Text(
                   mobileStrings(context).switchAccount,
                   style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w900),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               IconButton(
@@ -258,17 +260,15 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       account.uid,
                     );
                     return ListTile(
-                      enabled: !busy && !account.isServiceProvider,
-                      onTap: current || account.isServiceProvider
-                          ? null
-                          : () => _switch(account.uid),
+                      enabled: !busy,
+                      onTap: current ? null : () => _switch(account.uid),
                       leading: AppCachedCircleAvatar(
                         imageUrl: account.avatarUrl,
                         fallbackIcon: account.isServiceProvider
                             ? Icons.handyman_outlined
                             : account.isEmployer
-                                ? Icons.business_outlined
-                                : Icons.person_outline,
+                            ? Icons.business_outlined
+                            : Icons.person_outline,
                         radius: 24,
                       ),
                       title: Text(
@@ -277,13 +277,16 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
-                      subtitle: Text([
-                        if (account.username.isNotEmpty) '@${account.username}',
-                        if (account.isServiceProvider)
-                          mobileStrings(context).serviceProviderRole
-                        else
-                          account.isEmployer ? 'Employer' : 'Worker',
-                      ].join(' · ')),
+                      subtitle: Text(
+                        [
+                          if (account.username.isNotEmpty)
+                            '@${account.username}',
+                          if (account.isServiceProvider)
+                            mobileStrings(context).serviceProviderRole
+                          else
+                            account.isEmployer ? 'Employer' : 'Worker',
+                        ].join(' · '),
+                      ),
                       trailing: current
                           ? const Icon(Icons.check_circle, color: Colors.blue)
                           : const Icon(Icons.chevron_right),
@@ -333,9 +336,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(mobileStrings(dialogContext).addAnotherAccount),
-        content: Text(
-          mobileStrings(dialogContext).accountLinkPrompt,
-        ),
+        content: Text(mobileStrings(dialogContext).accountLinkPrompt),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'existing'),
@@ -393,8 +394,9 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                   enabled: !submitting,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  decoration:
-                      InputDecoration(labelText: mobileStrings(context).email),
+                  decoration: InputDecoration(
+                    labelText: mobileStrings(context).email,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -403,14 +405,12 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                   obscureText: true,
                   autofillHints: const [AutofillHints.password],
                   decoration: InputDecoration(
-                      labelText: mobileStrings(context).password),
+                    labelText: mobileStrings(context).password,
+                  ),
                 ),
                 if (dialogError != null) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    dialogError!,
-                    style: const TextStyle(color: Colors.red),
-                  ),
+                  Text(dialogError!, style: const TextStyle(color: Colors.red)),
                 ],
               ],
             ),
@@ -439,11 +439,12 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                       } on FirebaseAuthException catch (authError) {
                         setDialogState(() {
                           submitting = false;
-                          dialogError = authError.code == 'wrong-password' ||
+                          dialogError =
+                              authError.code == 'wrong-password' ||
                                   authError.code == 'invalid-credential'
                               ? 'Email or password is incorrect.'
                               : authError.message ??
-                                  'Could not authenticate this account.';
+                                    'Could not authenticate this account.';
                         });
                       } catch (_) {
                         setDialogState(() {
@@ -490,21 +491,20 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
     final code = error is FirebaseFunctionsException
         ? error.code
         : error is FirebaseAuthException
-            ? error.code
-            : '';
-    final serverMessage =
-        error is FirebaseFunctionsException ? error.message?.trim() ?? '' : '';
+        ? error.code
+        : '';
+    final serverMessage = error is FirebaseFunctionsException
+        ? error.message?.trim() ?? ''
+        : '';
     return switch (code) {
       'permission-denied' =>
         'This account is no longer linked to your current account.',
       'unauthenticated' ||
-      'user-token-expired' =>
-        'Your session expired. Please sign in again.',
+      'user-token-expired' => 'Your session expired. Please sign in again.',
       'failed-precondition' when serverMessage.isNotEmpty => serverMessage,
       'user-disabled' => 'This account is currently unavailable.',
       'network-request-failed' ||
-      'unavailable' =>
-        'Check your internet connection and try again.',
+      'unavailable' => 'Check your internet connection and try again.',
       'account-switch-target-mismatch' =>
         'The requested account could not be activated.',
       _ => 'Could not switch account. Please try again.',

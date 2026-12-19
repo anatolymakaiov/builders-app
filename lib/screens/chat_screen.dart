@@ -2053,9 +2053,8 @@ class _ChatScreenState extends State<ChatScreen> {
             imageUrl: url,
             width: imageWidth,
             height: imageHeight,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             memCacheWidth: 512,
-            memCacheHeight: 512,
             errorWidget: Container(
               width: imageWidth,
               height: imageHeight,

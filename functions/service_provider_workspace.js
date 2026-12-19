@@ -16,7 +16,7 @@ const LIMITS = {displayName: 100, bio: 1200, townCity: 80, address: 220, postcod
   registrationAuthority: 160, licenceNumber: 80, qualifications: 400, certificates: 400,
   professionalInsurance: 400};
 const BOOLS = ["online", "inPerson", "publishTelephone", "publishEmail", "publishWebsite",
-  "publishProfessionalInfo"];
+  "publishProfessionalInfo", "publishAddress"];
 const allowed = new Set([...Object.keys(LIMITS), ...BOOLS, "providerType"]);
 const validId = (id) => typeof id === "string" && ID.test(id);
 const email = (value) => typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value);

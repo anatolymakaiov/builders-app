@@ -41,6 +41,10 @@ test("provider projection does not inherit employment data, references, or verif
   assert.equal(consent.vatNumber, undefined);
   assert.equal(consent.professionalInsurance, undefined);
   assert.equal(consent.licenceNumber, undefined);
+  const privateAddress = {...published, address: "1 Test Street", townCity: "Manchester", postcode: "M1 1AA"};
+  assert.equal(publicProviderProjection(providerId, provider, privateAddress).contacts, undefined);
+  assert.equal(publicProviderProjection(providerId, provider, {...privateAddress, publishAddress: true}).contacts.businessAddress,
+    "1 Test Street, Manchester, M1 1AA, United Kingdom");
   assert.equal(publicProviderProjection(providerId, provider,
     {...published, providerId: "someone-else"}), null);
   assert.equal(publicProviderProjection(providerId, {...provider, moderationHold: true},

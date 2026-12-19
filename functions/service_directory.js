@@ -237,18 +237,22 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const input = request.data || {};
     const {categoryId, subcategoryId, serviceId, cursor, mode, origin, radius,
       sort = "distance"} = input;
+    const serviceIds = Array.isArray(input.serviceIds) ? [...new Set(input.serviceIds)] : [];
+    if ((input.serviceIds != null && !Array.isArray(input.serviceIds)) || serviceIds.length > 12 ||
+        !serviceIds.every(validId) || (input.matchAny != null && typeof input.matchAny !== "boolean") ||
+        (serviceIds.length && (categoryId || subcategoryId || serviceId))) invalid();
     if (![categoryId, subcategoryId, serviceId].every((value) => value == null || validId(value)) ||
         !["local", "online"].includes(mode) ||
         !["distance", "rating"].includes(sort) ||
         (mode === "local" && (!ukPoint(origin) || !RADII.has(radius))) ||
         (mode === "online" && (origin != null || radius != null)) ||
         (input.query != null && (typeof input.query !== "string" || input.query.length > 80)) ||
-        (input.language != null && (typeof input.language !== "string" || input.language.length > 40)) ||
+        (input.language != null && (typeof input.language !== "string" || input.language.length > 160)) ||
         (cursor != null && (typeof cursor !== "string" || cursor.length > 512))) invalid();
     const query = normalize(input.query ?? "");
     const language = normalize(input.language ?? "");
     if (query && (query.length < 2 || query.length > 40)) invalid();
-    const filters = {mode, categoryId, subcategoryId, serviceId, query, language, sort,
+    const filters = {mode, categoryId, subcategoryId, serviceId, serviceIds, matchAny: input.matchAny === true, query, language, sort,
       ...(mode === "local" ? {origin: {lat: origin.lat, lng: origin.lng}, radius} : {})};
     const sig = hash(JSON.stringify([uid, filters])).slice(0, 24);
     let after = null;
@@ -267,14 +271,14 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       .limit(31).select().get()).docs : [];
     if (terms.length > 30) throw error("resource-exhausted", "Refine the service search.");
     const termIds = new Set(terms.map((doc) => doc.id));
-    const wanted = [...new Set([scope, ...termIds].filter(Boolean))];
+    const wanted = [...new Set([scope, ...serviceIds, ...termIds].filter(Boolean))];
     const previous = [];
     for (let i = 0; i < wanted.length; i += 30) {
       previous.push(...(await db.collection(COLLECTION).where("replacementId", "in", wanted.slice(i, i + 30))
         .limit(61).select().get()).docs);
     }
     if (previous.length > 60) throw error("resource-exhausted", "Refine the service search.");
-    const keys = scope ? ["service:" + scope] : query
+    const keys = serviceIds.length ? serviceIds.map((id) => "service:" + id) : scope ? ["service:" + scope] : query
       ? ["name:" + query, ...terms.map((doc) => "service:" + doc.id)] : ["all"];
     keys.push(...previous.map((doc) => "service:" + doc.id));
     if (subcategoryId && !serviceId) {
@@ -311,13 +315,18 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const catalogue = await loadTaxonomy(db, serviceId ? [serviceId, ...previous.map((row) => row.id)] :
       rows.flatMap(({profile}) => profile.serviceIds));
     const results = [];
+    const availableLanguages = new Set();
     for (const {profile, grant, rating, count, media, approvals} of rows) {
       if (mode === "online" ? !profile.online : !profile.inPerson ||
           candidates.get(profile.providerId)?.town !== profile.location?.townCity) continue;
-      if (language && !language.split(" ").every((word) =>
-        languages(profile.spokenLanguages).includes(word))) continue;
-      const matched = matchedServices(profile, catalogue, filters, termIds, approvals, now);
+      let matched = matchedServices(profile, catalogue, filters, termIds, approvals, now);
+      if (serviceIds.length) {
+        matched = matched.filter((item) => serviceIds.includes(item.id));
+        if (!filters.matchAny && !serviceIds.every((id) => matched.some((item) => item.id === id))) continue;
+      }
       if (!matched.length) continue;
+      for (const word of languages(profile.spokenLanguages)) availableLanguages.add(word);
+      if (language && !language.split(" ").every((word) => languages(profile.spokenLanguages).includes(word))) continue;
       results.push({providerId: profile.providerId, displayName: profile.displayName,
         townCity: profile.location?.townCity ?? "", distanceMiles: within.get(profile.providerId),
         online: profile.online === true, spokenLanguages: profile.spokenLanguages ?? "",
@@ -329,7 +338,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const items = remaining.slice(0, 16);
     const nextCursor = remaining.length > items.length ? Buffer.from(
       JSON.stringify([sig, sortKey(items.at(-1), sort)])).toString("base64url") : null;
-    return {items, nextCursor};
+    return {items, nextCursor, availableLanguages: [...availableLanguages].sort()};
   }
   async function reviewPage(db, id, cursor) {
     const collection = db.collection("service_provider_published_reviews").doc(id).collection("entries");
@@ -374,9 +383,10 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const reviews = await reviewPage(db, id);
     if (onView) await onView(db, uid, id, "view").catch(() => {});
     const {displayName, bio, location, spokenLanguages, online, inPerson, contacts,
-      providerType, professionalInfo} = row.profile;
+      providerType, professionalInfo, professionalDetails} = row.profile;
     return {providerId: id, displayName, bio, providerType, townCity: location?.townCity ?? "",
       ...(professionalInfo ? {professionalInfo} : {}),
+      ...(professionalDetails ? {professionalDetails} : {}),
       spokenLanguages: spokenLanguages ?? "", online: online === true, inPerson: inPerson === true,
       contacts: contacts ?? {}, services: row.services, rating: row.rating, reviewCount: row.count,
       media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};

@@ -150,7 +150,7 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
   }
   try {
     await env.clearFirestore();
-    await Promise.all([prepare("owner"), prepare("grantee"),
+    await Promise.all([prepare("owner"), prepare("grantee"), prepare("trial-owner"),
       db.doc("users/admin").set({role: "admin"}),
       db.doc("users/employer").set({role: "employer", active: true,
         billing: {planId: "growth", subscriptionStatus: "active"}}),
@@ -158,6 +158,14 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
       fh.set({providerOnboardingEnabled: true, catalogueEnabled: true, publicDirectoryEnabled: true}),
     ]);
     const status = () => billing.status(req("owner"));
+    const trial = await billing.startTrial(req("trial-owner", {planId: "service_featured", version: 1, accepted: true}));
+    assert.equal(trial.status, "trial");
+    assert.equal(trial.entitled, true);
+    assert.equal(trial.accessGrant.kind, "trial");
+    assert.equal(trial.accessGrant.endsAt, Date.parse(calendarMonth(new Date(clock).toISOString().slice(0, 10))) + (clock % 86400000));
+    assert.equal(remote.calls(), 0);
+    await billing.cancelTrial(req("trial-owner"));
+    await assert.rejects(billing.startTrial(req("trial-owner", {planId: "service_basic", version: 1, accepted: true})), {code: "failed-precondition"});
     assert.equal((await status()).sandboxCheckout, false);
     await assert.rejects(start("service_basic"), {code: "permission-denied"});
     await fh.update({sandboxBillingEnabled: true});

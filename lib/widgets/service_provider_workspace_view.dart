@@ -26,6 +26,7 @@ import 'service_billing_panel.dart';
 import 'account_switcher.dart';
 import 'service_provider_profile_content.dart';
 import 'service_conversation_views.dart';
+import 'service_spoken_languages.dart';
 
 class _PendingPhoto {
   _PendingPhoto(this.bytes, this.kind);
@@ -57,7 +58,8 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
   State<ServiceProviderWorkspaceView> createState() => _WorkspaceState();
 }
 
-class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBindingObserver {
+class _WorkspaceState extends State<ServiceProviderWorkspaceView>
+    with WidgetsBindingObserver {
   static const _limits = {
     'displayName': 100,
     'bio': 1200,
@@ -85,6 +87,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
     'publishEmail',
     'publishWebsite',
     'publishProfessionalInfo',
+    'publishAddress',
   ];
   static const _sectionFields = <int, List<String>>{
     0: ['providerType'],
@@ -97,7 +100,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
       'online',
       'inPerson',
     ],
-    3: ['townCity', 'address', 'postcode'],
+    3: ['townCity', 'address', 'postcode', 'publishAddress'],
     4: [
       'telephone',
       'businessEmail',
@@ -112,9 +115,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
       ServiceProviderWorkspaceRepository(ownerUid: widget.uid);
   late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
   Future<void> _signOut() async {
-    if (widget.repository == null) await NotificationService.releaseServiceConversationDevice(widget.uid);
+    if (widget.repository == null) {
+      await NotificationService.releaseServiceConversationDevice(widget.uid);
+    }
     await widget.onSignOut();
   }
+
   final _scroll = ScrollController();
   final _text = {for (final key in _limits.keys) key: TextEditingController()};
   final _options = <String, bool>{};
@@ -159,7 +165,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _tab == 3 && !_editingProfile && !_busy && widget.repository == null) {
+    if (state == AppLifecycleState.resumed &&
+        _tab == 3 &&
+        !_editingProfile &&
+        !_busy &&
+        widget.repository == null) {
       _refreshPublication();
     }
   }
@@ -509,7 +519,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
       2 => _column([
         _field('displayName', labels['displayName']!),
         _field('bio', s.description, lines: 4),
-        _field('spokenLanguages', s.servicesLanguages),
+        ServiceSpokenLanguagePicker(
+          value: _text['spokenLanguages']!.text,
+          onChanged: (value) =>
+              setState(() => _text['spokenLanguages']!.text = value),
+        ),
         _option('online', s.servicesOnline),
         _option('inPerson', s.servicesInPerson),
         if (!_editingProfile)
@@ -531,6 +545,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
         _field('townCity', s.townCity),
         _field('address', s.servicesPrivateAddress),
         _field('postcode', s.servicesPrivatePostcode),
+        _option('publishAddress', s.servicesPublishAddress),
       ]),
       4 => _column([
         _field('telephone', s.servicesTelephone),
@@ -756,7 +771,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
       if (!mounted || _editingProfile || _busy) return;
       setState(() {
         _workspace = updated;
-        if (widget.repository == null) _billingStatus = ServiceBillingRepository().status().onError((_, __) => {});
+        if (widget.repository == null) {
+          _billingStatus = ServiceBillingRepository().status().onError(
+            (_, __) => {},
+          );
+        }
         _restoreFields(updated);
         _basket = ProviderServiceBasket(updated.selections);
         _missing = [];
@@ -1127,14 +1146,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
             'rating': summary.data?['rating'],
             'reviewCount': summary.data?['count'],
           },
-          services: [
-            for (final value in _basket.values)
-              value.code == null ? value.name : '${value.name} · ${value.code}',
-          ],
+          services: [for (final value in _basket.values) value.name],
           ownerStatus: StroykaSurface(
             child: _column([
               Text(
-                '${s.servicesVisibility}: ${switch (state) {
+                '${s.servicesProfileStatus}: ${switch (state) {
                   'published' => s.servicesPublicationActive,
                   'pending' => s.servicesPublicationReview,
                   'suspended' => s.servicesPublicationSuspended,
@@ -1144,15 +1160,10 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
                   'changes_requested' => s.servicesPublicationChanges,
                   _ => s.servicesPublicationInactive,
                 }}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (state == 'changes_requested' && publication['note'] is String)
                 Text(publication['note'] as String),
-              if (publication['canRequestReview'] == true && publication['requiresVerifiedEmail'] == true && !_verify)
-                Text(s.servicesVerify),
-              if (state == 'incomplete')
-                for (final key in (publication['missing'] as List? ?? const []))
-                  if (key == 'contact') Text(s.servicesEnablePublicContact)
-                  else if (_labels(s)[key] case final String label) Text(label),
               FutureBuilder<Map<String, dynamic>>(
                 future: _billingStatus,
                 builder: (_, snap) {
@@ -1170,14 +1181,26 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
                       : snap.connectionState == ConnectionState.waiting
                       ? '…'
                       : '—';
-                  return Text('${s.servicesSubscription}: $value');
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${s.servicesSubscription}: $value',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (grant?['kind'] == 'trial' && grant?['endsAt'] is num)
+                        Text(
+                          '${s.servicesTrialEnds}: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch((grant!['endsAt'] as num).toInt()))}',
+                        ),
+                    ],
+                  );
                 },
               ),
-              _notices(s),
               _actions([
-                if (publication.isNotEmpty && !entitled && state != 'suspended') ...[
-                  Text(s.servicesPublicationNeedsPlan),
-                  _action(s.servicesGoBilling, _busy ? null : _openBilling),
+                if (publication.isNotEmpty &&
+                    !entitled &&
+                    state != 'suspended') ...[
+                  Text(s.servicesActivationHint),
                 ],
                 if (publication['canRequestReview'] == true)
                   _action(
@@ -1189,17 +1212,22 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
                     s.servicesHide,
                     _busy ? null : () => _save(action: 'hide'),
                   ),
-                if (widget.repository == null)
-                  _action(s.retry, _busy ? null : _refreshPublication, icon: Icons.refresh),
               ]),
             ]),
           ),
           contacts: contacts.isEmpty
               ? Text(s.noContacts)
               : _column([
-                  for (final key in ['telephone', 'businessEmail', 'website'])
+                  for (final key in [
+                    'telephone',
+                    'businessEmail',
+                    'website',
+                    'businessAddress',
+                  ])
                     if (contacts[key] case final String value)
-                      SelectableText('${_labels(s)[key]}: $value'),
+                      SelectableText(
+                        '${_labels(s)[key] ?? s.location}: $value',
+                      ),
                 ]),
           photos: _photoGrid(s, editing: false),
           reviews: const ServiceProviderReviewsPanel(),
@@ -1220,7 +1248,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
     final s = mobileStrings(context);
     final workspace = _workspace;
     final complete = workspace?.completed == true;
-    final labels = [s.serviceChatClients, s.servicesReviews, s.billing, s.profile];
+    final labels = [
+      s.serviceChatClients,
+      s.servicesReviews,
+      s.billing,
+      s.profile,
+    ];
     final destinations = [
       Icons.forum_outlined,
       Icons.star_outline,
@@ -1278,7 +1311,10 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
                       if (mounted) setState(() => _performanceRevision++);
                     },
                   ),
-                  if (widget.repository == null) ServiceProviderStatsPanel(key: ValueKey(_performanceRevision)),
+                  if (widget.repository == null)
+                    ServiceProviderStatsPanel(
+                      key: ValueKey(_performanceRevision),
+                    ),
                 ]),
                 3 => _profile(s, workspace),
                 _ => const SizedBox.shrink(),
@@ -1389,34 +1425,40 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView> with WidgetsBi
                       ),
                     Expanded(
                       child: complete && _tab == 0 && widget.repository == null
-                        ? ServiceConversationInbox(key: ValueKey(widget.uid), uid: widget.uid, provider: true)
-                        : Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 780),
-                          child: ListView(
-                            controller: _scroll,
-                            padding: const EdgeInsets.all(16),
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            children: [
-                              if (complete && _tab == 3)
-                                Material(
-                                  type: MaterialType.transparency,
-                                  child: content,
-                                )
-                              else
-                                StroykaSurface(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Material(
-                                    type: MaterialType.transparency,
-                                    child: content,
-                                  ),
+                          ? ServiceConversationInbox(
+                              key: ValueKey(widget.uid),
+                              uid: widget.uid,
+                              provider: true,
+                            )
+                          : Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 780,
                                 ),
-                            ],
-                          ),
-                        ),
-                      ),
+                                child: ListView(
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.all(16),
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  children: [
+                                    if (complete && _tab == 3)
+                                      Material(
+                                        type: MaterialType.transparency,
+                                        child: content,
+                                      )
+                                    else
+                                      StroykaSurface(
+                                        padding: const EdgeInsets.all(14),
+                                        child: Material(
+                                          type: MaterialType.transparency,
+                                          child: content,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
                     ),
                   ],
                 ),

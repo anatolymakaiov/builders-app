@@ -30,17 +30,13 @@ class WebChatSummary {
     if (displayData != null) {
       return WebProfileData(id: '', data: displayData!).displayName;
     }
-    return _firstText(
-      displayData,
-      const [
-        'companyName',
-        'name',
-        'displayName',
-        'firstName',
-        'workerName',
-      ],
-      'User',
-    );
+    return _firstText(displayData, const [
+      'companyName',
+      'name',
+      'displayName',
+      'firstName',
+      'workerName',
+    ], 'User');
   }
 
   String get lastMessage {
@@ -58,8 +54,8 @@ class WebChatSummary {
   Timestamp? get updatedAt => data['updatedAt'] is Timestamp
       ? data['updatedAt'] as Timestamp
       : data['createdAt'] is Timestamp
-          ? data['createdAt'] as Timestamp
-          : null;
+      ? data['createdAt'] as Timestamp
+      : null;
 
   String avatarFor(String uid) {
     if (displayData != null &&
@@ -67,21 +63,17 @@ class WebChatSummary {
         data['type'] != 'internal_team') {
       return WebProfileData(id: '', data: displayData!).avatarUrl;
     }
-    return _firstText(
-      displayData,
-      const [
-        'avatarUrl',
-        'profilePhotoUrl',
-        'photoUrl',
-        'photo',
-        'companyLogo',
-        'companyLogoUrl',
-        'companyAvatarUrl',
-        'teamLogo',
-        'logo',
-      ],
-      '',
-    );
+    return _firstText(displayData, const [
+      'avatarUrl',
+      'profilePhotoUrl',
+      'photoUrl',
+      'photo',
+      'companyLogo',
+      'companyLogoUrl',
+      'companyAvatarUrl',
+      'teamLogo',
+      'logo',
+    ], '');
   }
 
   bool unreadFor(String uid) {
@@ -91,10 +83,7 @@ class WebChatSummary {
 }
 
 class WebMessageItem {
-  const WebMessageItem({
-    required this.id,
-    required this.data,
-  });
+  const WebMessageItem({required this.id, required this.data});
 
   final String id;
   final Map<String, dynamic> data;
@@ -107,10 +96,7 @@ class WebMessageItem {
 }
 
 class WebChatThread {
-  const WebChatThread({
-    required this.chat,
-    required this.messages,
-  });
+  const WebChatThread({required this.chat, required this.messages});
 
   final WebChatSummary chat;
   final List<WebMessageItem> messages;
@@ -150,12 +136,11 @@ class WebChatsDataService {
 
   Future<List<WebChatSummary>> loadChats(String uid) async {
     final snapshot = await chatsForParticipant(_firestore, uid).get();
-    final chats = <WebChatSummary>[];
-    for (final doc in snapshot.docs) {
-      final data = doc.data();
-      if (_isHiddenFor(data, uid)) continue;
-      chats.add(await _summary(doc.id, data, uid));
-    }
+    final chats = await Future.wait(
+      snapshot.docs
+          .where((doc) => !_isHiddenFor(doc.data(), uid))
+          .map((doc) => _summary(doc.id, doc.data(), uid)),
+    );
     chats.sort((a, b) {
       final aTime = a.updatedAt;
       final bTime = b.updatedAt;
@@ -181,12 +166,15 @@ class WebChatsDataService {
         .orderBy('createdAt', descending: true)
         .limit(80)
         .get();
-    final messages = messageSnapshot.docs.where((doc) {
-      final hiddenFor = doc.data()['hiddenFor'];
-      return hiddenFor is! List || !hiddenFor.contains(uid);
-    }).map((doc) {
-      return WebMessageItem(id: doc.id, data: doc.data());
-    }).toList();
+    final messages = messageSnapshot.docs
+        .where((doc) {
+          final hiddenFor = doc.data()['hiddenFor'];
+          return hiddenFor is! List || !hiddenFor.contains(uid);
+        })
+        .map((doc) {
+          return WebMessageItem(id: doc.id, data: doc.data());
+        })
+        .toList();
     final retained = _older[chatId];
     if (retained != null) {
       for (final message in messages) {
@@ -196,15 +184,20 @@ class WebChatsDataService {
 
     return WebChatThread(
       chat: await _summary(chatId, chatData, uid),
-      messages: {
-        ...?_older[chatId],
-        for (final message in messages) message.id: message
-      }.values.toList()
-        ..sort((a, b) =>
-            ((b.data['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0)
-                .compareTo((a.data['createdAt'] as Timestamp?)
-                        ?.millisecondsSinceEpoch ??
-                    0)),
+      messages:
+          {
+            ...?_older[chatId],
+            for (final message in messages) message.id: message,
+          }.values.toList()..sort(
+            (a, b) =>
+                ((b.data['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ??
+                        0)
+                    .compareTo(
+                      (a.data['createdAt'] as Timestamp?)
+                              ?.millisecondsSinceEpoch ??
+                          0,
+                    ),
+          ),
     );
   }
 
@@ -228,14 +221,17 @@ class WebChatsDataService {
     if (!_participantIds(chatData).contains(uid)) {
       throw StateError('You are not a chat participant.');
     }
-    final profile =
-        (await _firestore.collection('users').doc(uid).get()).data();
+    final profile = (await _firestore.collection('users').doc(uid).get())
+        .data();
     if (WebProfileCommunication.unavailable(profile)) {
       throw StateError(
-          'Your profile is temporarily suspended. Please contact Administrator.');
+        'Your profile is temporarily suspended. Please contact Administrator.',
+      );
     }
-    final recipients =
-        _participantIds(chatData).where((id) => id != uid).toSet().toList();
+    final recipients = _participantIds(chatData)
+        .where((id) => id != uid)
+        .toSet()
+        .toList();
     final isWorker = chatData['workerId']?.toString() == uid;
     final messageRef = messageId == null
         ? chatRef.collection('messages').doc()
@@ -244,13 +240,13 @@ class WebChatsDataService {
     final messageType = attachments.isEmpty
         ? 'text'
         : attachments.length == 1 && firstAttachment?.type != 'file'
-            ? firstAttachment!.type
-            : 'attachments';
+        ? firstAttachment!.type
+        : 'attachments';
     final preview = clean.isNotEmpty
         ? clean
         : attachments.isNotEmpty
-            ? webChatAttachmentPreview(attachments)
-            : '';
+        ? webChatAttachmentPreview(attachments)
+        : '';
 
     final batch = _firestore.batch();
     batch.set(messageRef, {
@@ -321,7 +317,7 @@ class WebChatsDataService {
       final read = doc.data()['readBy'];
       if (read is! List || !read.contains(uid)) {
         batch.update(doc.reference, {
-          'readBy': FieldValue.arrayUnion([uid])
+          'readBy': FieldValue.arrayUnion([uid]),
         });
       }
     }
@@ -339,18 +335,20 @@ class WebChatsDataService {
       role: target.collection == 'teams'
           ? 'team'
           : profileRole == 'employer' ||
-                  profileRole == 'company' ||
-                  target.id == employerId
-              ? 'employer'
-              : target.id == workerId
-                  ? 'worker'
-                  : profileRole ?? 'worker'
+                profileRole == 'company' ||
+                target.id == employerId
+          ? 'employer'
+          : target.id == workerId
+          ? 'worker'
+          : profileRole ?? 'worker',
     );
   }
 
   Future<int> loadOlder(String chatId, String beforeId, String uid) async {
-    final collection =
-        _firestore.collection('chats').doc(chatId).collection('messages');
+    final collection = _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('messages');
     final cursor = await collection.doc(beforeId).get();
     if (!cursor.exists) return 0;
     final page = await collection
@@ -369,13 +367,17 @@ class WebChatsDataService {
   }
 
   Future<void> messageAction(
-      String chatId, WebMessageItem message, String uid, String action,
-      {String? text}) async {
+    String chatId,
+    WebMessageItem message,
+    String uid,
+    String action, {
+    String? text,
+  }) async {
     final chat = _firestore.collection('chats').doc(chatId);
     final ref = chat.collection('messages').doc(message.id);
     if (action == 'hide') {
       await ref.update({
-        'hiddenFor': FieldValue.arrayUnion([uid])
+        'hiddenFor': FieldValue.arrayUnion([uid]),
       });
       _older[chatId]?.remove(message.id);
       return;
@@ -391,45 +393,53 @@ class WebChatsDataService {
         if (data['type'] != 'text' || text == null || text.trim().isEmpty) {
           throw StateError('Message cannot be empty.');
         }
-        tx.update(ref,
-            {'text': text.trim(), 'editedAt': FieldValue.serverTimestamp()});
+        tx.update(ref, {
+          'text': text.trim(),
+          'editedAt': FieldValue.serverTimestamp(),
+        });
       } else if (action == 'delete') {
         tx.update(ref, {
           'deletedForEveryone': true,
           'deletedBy': uid,
           'deletedAt': FieldValue.serverTimestamp(),
-          'editedAt': FieldValue.delete()
+          'editedAt': FieldValue.delete(),
         });
       }
     });
     final updated = await ref.get();
     final updatedData = updated.data();
     if (updatedData != null && _older[chatId] != null) {
-      _older[chatId]![message.id] =
-          WebMessageItem(id: message.id, data: updatedData);
+      _older[chatId]![message.id] = WebMessageItem(
+        id: message.id,
+        data: updatedData,
+      );
     }
     final recent = await chat
         .collection('messages')
         .orderBy('createdAt', descending: true)
         .limit(20)
         .get();
-    final visible =
-        recent.docs.where((doc) => doc.data()['deletedForEveryone'] != true);
+    final visible = recent.docs.where(
+      (doc) => doc.data()['deletedForEveryone'] != true,
+    );
     final latest = visible.isEmpty ? null : visible.first.data();
     await chat.update({
       'lastMessage': latest == null
           ? ''
           : (latest['text']?.toString().trim().isNotEmpty == true
-              ? latest['text']
-              : webChatAttachmentPreview(normalizeWebChatAttachments(latest))),
-      'lastMessageType': latest?['type'] ?? 'text'
+                ? latest['text']
+                : webChatAttachmentPreview(
+                    normalizeWebChatAttachments(latest),
+                  )),
+      'lastMessageType': latest?['type'] ?? 'text',
     });
   }
 
   Future<void> hideChat(String chatId, String uid) async {
-    await _firestore.collection('chats').doc(chatId).update(
-          webChatHideUpdate(uid),
-        );
+    await _firestore
+        .collection('chats')
+        .doc(chatId)
+        .update(webChatHideUpdate(uid));
     _older.remove(chatId);
   }
 
@@ -438,7 +448,7 @@ class WebChatsDataService {
     final data = (await ref.get()).data();
     if (data?['workerId'] == null || data?['employerId'] == null) return;
     await ref.update({
-      data!['workerId'] == uid ? 'typing_worker' : 'typing_employer': typing
+      data!['workerId'] == uid ? 'typing_worker' : 'typing_employer': typing,
     });
   }
 
@@ -478,11 +488,9 @@ class WebChatsDataService {
       return _DisplayTarget('public_profiles', targetProfileId);
     }
     final otherId = uid == workerId ? employerId : workerId;
-    final fallback = otherId ??
-        _participantIds(data).firstWhere(
-          (id) => id != uid,
-          orElse: () => '',
-        );
+    final fallback =
+        otherId ??
+        _participantIds(data).firstWhere((id) => id != uid, orElse: () => '');
     if (fallback.isEmpty) return null;
     return _DisplayTarget('public_profiles', fallback);
   }
@@ -508,8 +516,8 @@ class WebChatsDataService {
     if (_cacheDates.length > 900) _cacheDates.clear();
     _cacheDates[cacheKey] = DateTime.now();
     try {
-      final data =
-          (await _firestore.collection(collection).doc(id).get()).data();
+      final data = (await _firestore.collection(collection).doc(id).get())
+          .data();
       cache[id] = data;
       return data;
     } catch (error) {
@@ -590,10 +598,10 @@ class WebChatsDataService {
 }
 
 Map<String, dynamic> webChatHideUpdate(String uid) => {
-      'hiddenForUsers': FieldValue.arrayUnion([uid]),
-      'unreadFor': FieldValue.arrayRemove([uid]),
-      'deletedAtForUser.$uid': FieldValue.serverTimestamp(),
-    };
+  'hiddenForUsers': FieldValue.arrayUnion([uid]),
+  'unreadFor': FieldValue.arrayRemove([uid]),
+  'deletedAtForUser.$uid': FieldValue.serverTimestamp(),
+};
 
 String _firstText(
   Map<String, dynamic>? data,

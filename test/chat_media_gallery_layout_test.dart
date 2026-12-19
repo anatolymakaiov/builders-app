@@ -68,7 +68,7 @@ void main() {
     ];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SizedBox(
+        body: SingleChildScrollView(child: SizedBox(
           width: 240,
           child: MobileChatMediaGallery(
             attachments: attachments,
@@ -77,7 +77,7 @@ void main() {
               color: Colors.blue,
             ),
           ),
-        ),
+        )),
       ),
     ));
     final p1 = tester.getRect(find.byKey(const Key('image-0')));
@@ -88,6 +88,8 @@ void main() {
     expect(p1.top, p2.top);
     expect(l1.top, greaterThan(p1.bottom));
     expect(l1.width, 240);
+    expect(l1.width / l1.height, closeTo(900 / 600, 0.001));
+    expect(p1.width / p1.height, closeTo(600 / 900, 0.001));
     expect(p3.top, greaterThan(l1.bottom));
     expect(l2.width, 240);
     expect(l2.top, greaterThan(p3.bottom));

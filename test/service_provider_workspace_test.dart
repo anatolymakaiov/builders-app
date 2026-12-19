@@ -17,25 +17,29 @@ import 'package:test_app/widgets/mobile_language_menu.dart';
 import 'package:test_app/widgets/service_provider_picker.dart';
 import 'package:test_app/widgets/service_provider_workspace_view.dart';
 
-Map<String, dynamic> entry(String id, String name, String root, String? parent,
-        [String type = 'service']) =>
-    {
-      'id': id,
-      'name': name,
-      'rootId': root,
-      'parentId': parent,
-      'type': type,
-      'aliases': <String>[],
-      'active': true,
-      'displayOrder': 0,
-    };
+Map<String, dynamic> entry(
+  String id,
+  String name,
+  String root,
+  String? parent, [
+  String type = 'service',
+]) => {
+  'id': id,
+  'name': name,
+  'rootId': root,
+  'parentId': parent,
+  'type': type,
+  'aliases': <String>[],
+  'active': true,
+  'displayOrder': 0,
+};
 
 final tax = entry('tax', 'Accounting', 'tax', null, 'category');
 final self = entry('self', 'Self-employed', 'tax', 'tax', 'subcategory');
 final accounts = entry('returns', 'Self Assessment', 'tax', 'self');
 final ipaf = {
   ...entry('ipaf_3a', 'Mobile Vertical', 'training', 'ipaf'),
-  'officialCode': 'IPAF 3a'
+  'officialCode': 'IPAF 3a',
 };
 
 class _PhotoWorkspace extends ServiceProviderWorkspaceRepository {
@@ -52,32 +56,57 @@ class _PhotoWorkspace extends ServiceProviderWorkspaceRepository {
 }
 
 void main() {
-  testWidgets('Inactive Provider opens Billing without submitting for review', (tester) async {
+  testWidgets('Inactive Provider opens Billing without submitting for review', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 900);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     final calls = <String>[];
-    final repo = ServiceProviderWorkspaceRepository(call: (name, data) async {
-      calls.add(name);
-      if (name == 'listServiceProviderMedia') return {'items': []};
-      return {'completed': true, 'displayName': 'Test provider', 'providerType': 'sole_trader',
-        'publicationState': 'published', 'publication': {'status': 'expired', 'entitled': false}};
-    });
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: ServiceProviderWorkspaceView(uid: 'provider', repository: repo, onSignOut: () async {},
-        billingRepository: ServiceBillingRepository(call: (_, __) async => {'status': 'expired', 'entitled': false, 'plans': []})),
-    ));
+    final repo = ServiceProviderWorkspaceRepository(
+      call: (name, data) async {
+        calls.add(name);
+        if (name == 'listServiceProviderMedia') return {'items': []};
+        return {
+          'completed': true,
+          'displayName': 'Test provider',
+          'providerType': 'sole_trader',
+          'publicationState': 'published',
+          'publication': {'status': 'expired', 'entitled': false},
+        };
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ServiceProviderWorkspaceView(
+          uid: 'provider',
+          repository: repo,
+          onSignOut: () async {},
+          billingRepository: ServiceBillingRepository(
+            call: (_, __) async => {
+              'status': 'expired',
+              'entitled': false,
+              'plans': [],
+            },
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    final s = AppLocalizations.of(tester.element(find.byType(ServiceProviderWorkspaceView)));
+    final s = AppLocalizations.of(
+      tester.element(find.byType(ServiceProviderWorkspaceView)),
+    );
     await tester.tap(find.text(s.profile).last);
     await tester.pumpAndSettle();
     expect(find.textContaining(s.servicesPublicationExpired), findsOneWidget);
     expect(find.textContaining(s.servicesPublicationActive), findsNothing);
     expect(find.text(s.servicesRequestReview), findsNothing);
-    final billing = find.text(s.servicesGoBilling);
+    expect(find.text(s.servicesGoBilling), findsNothing);
+    final billing = find.text(s.billing).last;
     await tester.ensureVisible(billing);
     await tester.tap(billing);
     await tester.pumpAndSettle();
@@ -113,16 +142,18 @@ void main() {
         return {'completed': true, 'providerType': 'sole_trader'};
       },
     );
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: ServiceProviderWorkspaceView(
-        uid: 'provider',
-        repository: repo,
-        onSignOut: () async {},
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ServiceProviderWorkspaceView(
+          uid: 'provider',
+          repository: repo,
+          onSignOut: () async {},
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     final s = AppLocalizations.of(
       tester.element(find.byType(ServiceProviderWorkspaceView)),
@@ -153,44 +184,56 @@ void main() {
     final retry = find.widgetWithText(TextButton, s.retry);
     expect(retry, findsOneWidget);
     await tap(retry);
-    expect(attempts, [base64Encode(first), base64Encode(second), base64Encode(second)]);
+    expect(attempts, [
+      base64Encode(first),
+      base64Encode(second),
+      base64Encode(second),
+    ]);
     await tap(find.text(s.save));
     expect(find.byTooltip(s.editProfile), findsOneWidget);
   });
 
-  testWidgets('Finish reports the actual missing field, not a public contact',
-      (tester) async {
+  testWidgets('Finish reports the actual missing field, not a public contact', (
+    tester,
+  ) async {
     var finishAttempts = 0;
-    final repo = ServiceProviderWorkspaceRepository(call: (name, data) async {
-      if (name == 'saveServiceProviderWorkspace') {
-        expect(data['action'], 'complete');
-        finishAttempts++;
-        throw FirebaseFunctionsException(
-          code: 'failed-precondition',
-          message: 'Complete the profile first.',
-          details: const {'missing': ['townCity']},
-        );
-      }
-      return {
-        'step': 6,
-        'revision': 4,
-        'providerType': 'sole_trader',
-        'completed': false,
-      };
-    });
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: ServiceProviderWorkspaceView(
-        uid: 'provider',
-        onSignOut: () async {},
-        repository: repo,
+    final repo = ServiceProviderWorkspaceRepository(
+      call: (name, data) async {
+        if (name == 'saveServiceProviderWorkspace') {
+          expect(data['action'], 'complete');
+          finishAttempts++;
+          throw FirebaseFunctionsException(
+            code: 'failed-precondition',
+            message: 'Complete the profile first.',
+            details: const {
+              'missing': ['townCity'],
+            },
+          );
+        }
+        return {
+          'step': 6,
+          'revision': 4,
+          'providerType': 'sole_trader',
+          'completed': false,
+        };
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ServiceProviderWorkspaceView(
+          uid: 'provider',
+          onSignOut: () async {},
+          repository: repo,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     final s = AppLocalizations.of(
-        tester.element(find.byType(ServiceProviderWorkspaceView)));
+      tester.element(find.byType(ServiceProviderWorkspaceView)),
+    );
     await tester.tap(find.text(s.completeRegistration));
     await tester.pumpAndSettle();
     expect(finishAttempts, 1);
@@ -199,8 +242,9 @@ void main() {
     expect(find.text(s.servicesEnablePublicContact), findsNothing);
   });
 
-  testWidgets('picker persists across paths, global search and removal',
-      (tester) async {
+  testWidgets('picker persists across paths, global search and removal', (
+    tester,
+  ) async {
     final basket = ProviderServiceBasket([]);
     final edits = <List<String>>[];
     final catalogue = ServiceTaxonomyRepository(
@@ -214,20 +258,23 @@ void main() {
         },
       },
     );
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
           body: ServiceProviderPicker(
-        catalogue: catalogue,
-        basket: basket,
-        save: () async {
-          edits.add(basket.ids);
-          return true;
-        },
-      )),
-    ));
+            catalogue: catalogue,
+            basket: basket,
+            save: () async {
+              edits.add(basket.ids);
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('catalogue-tax')));
     await tester.pumpAndSettle();
@@ -250,22 +297,27 @@ void main() {
     await tester.tap(clearSearch);
     await tester.pumpAndSettle();
     expect(
-        tester
-            .widget<CheckboxListTile>(
-                find.byKey(const ValueKey('catalogue-returns')))
-            .value,
-        isTrue);
+      tester
+          .widget<CheckboxListTile>(
+            find.byKey(const ValueKey('catalogue-returns')),
+          )
+          .value,
+      isTrue,
+    );
     await tester.tap(find.text('View selected services (2)'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('selected-ipaf_3a')), findsOneWidget);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byKey(const ValueKey('selected-returns')),
-        matching: find.byTooltip('Remove service')));
+        matching: find.byTooltip('Remove service'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(edits, [
       ['returns'],
       ['returns', 'ipaf_3a'],
-      ['ipaf_3a']
+      ['ipaf_3a'],
     ]);
     basket.add(basket.values.single);
     expect(basket.ids, ['ipaf_3a']);
@@ -273,37 +325,42 @@ void main() {
 
   for (final width in [320.0, 360.0, 390.0, 430.0, 768.0, 1440.0]) {
     for (final code in ['en', 'ru', 'uk', 'pl']) {
-      testWidgets('provider profile and navigation fit $width px in $code',
-          (tester) async {
+      testWidgets('provider profile and navigation fit $width px in $code', (
+        tester,
+      ) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = Size(width, 860);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
-        final repo =
-            ServiceProviderWorkspaceRepository(call: (name, data) async {
-          if (name == 'listServiceProviderMedia') return {'items': []};
-          expect(name, 'getServiceProviderWorkspace');
-          return {
-            'completed': true,
-            'displayName': 'Manchester Construction Training',
-            'providerType': 'training_organisation',
-            'publicationState': 'draft',
-          };
-        });
-        await tester.pumpWidget(MaterialApp(
-          locale: Locale(code),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          theme: width >= 390 ? WebTheme.light : null,
-          home: ServiceProviderWorkspaceView(
-            uid: 'provider',
-            onSignOut: () async {},
-            repository: repo,
+        final repo = ServiceProviderWorkspaceRepository(
+          call: (name, data) async {
+            if (name == 'listServiceProviderMedia') return {'items': []};
+            expect(name, 'getServiceProviderWorkspace');
+            return {
+              'completed': true,
+              'displayName': 'Manchester Construction Training',
+              'providerType': 'training_organisation',
+              'publicationState': 'draft',
+            };
+          },
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(code),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: width >= 390 ? WebTheme.light : null,
+            home: ServiceProviderWorkspaceView(
+              uid: 'provider',
+              onSignOut: () async {},
+              repository: repo,
+            ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
         final s = AppLocalizations.of(
-            tester.element(find.byType(ServiceProviderWorkspaceView)));
+          tester.element(find.byType(ServiceProviderWorkspaceView)),
+        );
         await tester.tap(find.text(s.profile).last);
         await tester.pumpAndSettle();
         expect(find.text(s.servicesEditContacts), findsNothing);
@@ -320,8 +377,9 @@ void main() {
     }
   }
 
-  testWidgets('saved step resumes and profile flag changes locale',
-      (tester) async {
+  testWidgets('saved step resumes and profile flag changes locale', (
+    tester,
+  ) async {
     FlutterSecureStorage.setMockInitialValues({});
     final controller = MobileLocale(accounts: const Stream.empty());
     addTearDown(controller.dispose);
@@ -333,34 +391,37 @@ void main() {
       'providerType': 'sole_trader',
       'townCity': 'Manchester',
     };
-    final repo = ServiceProviderWorkspaceRepository(call: (name, data) async {
-      if (name == 'saveServiceProviderWorkspace') {
-        expect(data['revision'], stored['revision']);
-        stored = {
-          ...stored,
-          ...(data['fields'] as Map<String, dynamic>),
-          'revision': (stored['revision'] as int) + 1,
-          'step': data['step']
-        };
-      }
-      return stored;
-    });
+    final repo = ServiceProviderWorkspaceRepository(
+      call: (name, data) async {
+        if (name == 'saveServiceProviderWorkspace') {
+          expect(data['revision'], stored['revision']);
+          stored = {
+            ...stored,
+            ...(data['fields'] as Map<String, dynamic>),
+            'revision': (stored['revision'] as int) + 1,
+            'step': data['step'],
+          };
+        }
+        return stored;
+      },
+    );
     Widget app(String key) => MobileLocaleScope(
-          controller: controller,
-          child: ValueListenableBuilder<Locale>(
-              valueListenable: controller,
-              builder: (_, locale, __) => MaterialApp(
-                    locale: locale,
-                    localizationsDelegates:
-                        AppLocalizations.localizationsDelegates,
-                    supportedLocales: AppLocalizations.supportedLocales,
-                    home: ServiceProviderWorkspaceView(
-                        key: ValueKey(key),
-                        uid: 'provider',
-                        repository: repo,
-                        onSignOut: () async {}),
-                  )),
-        );
+      controller: controller,
+      child: ValueListenableBuilder<Locale>(
+        valueListenable: controller,
+        builder: (_, locale, __) => MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ServiceProviderWorkspaceView(
+            key: ValueKey(key),
+            uid: 'provider',
+            repository: repo,
+            onSignOut: () async {},
+          ),
+        ),
+      ),
+    );
     await tester.pumpWidget(app('first'));
     await tester.pumpAndSettle();
     expect(find.text('Manchester'), findsOneWidget);
@@ -375,7 +436,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.value, const Locale('pl'));
     final s = AppLocalizations.of(
-        tester.element(find.byType(ServiceProviderWorkspaceView)));
+      tester.element(find.byType(ServiceProviderWorkspaceView)),
+    );
     expect(find.text(s.servicesBusinessEmail), findsOneWidget);
   });
 }

@@ -10,6 +10,45 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesProvided => 'Послуги, що надаються';
+
+  @override
+  String get servicesProfessionalHeading => 'Професійна інформація';
+
+  @override
+  String get servicesPublishAddress => 'Публікувати повну адресу компанії';
+
+  @override
+  String get servicesProfileStatus => 'Статус профілю';
+
+  @override
+  String get servicesActivationHint =>
+      'Для публікації потрібні активна підписка та схвалення профілю.';
+
+  @override
+  String get servicesSearchOnly => 'Пошук послуг';
+
+  @override
+  String get servicesMatchAny => 'Будь-яка з вибраних послуг';
+
+  @override
+  String get servicesTrialActive => 'Пробний період активний';
+
+  @override
+  String get servicesTrialEnds => 'Пробний період до';
+
+  @override
+  String get servicesStartTrial => 'Почати безкоштовний місяць';
+
+  @override
+  String get servicesTrialConsent =>
+      'Один безкоштовний календарний місяць без списань. Платне продовження потребує окремо підтвердженої підписки.';
+
+  @override
+  String get servicesNativeBillingInfo =>
+      'Оформлення підписки в застосунку недоступне. Чинний доступ синхронізується автоматично.';
+
+  @override
   String get servicesPublicationIncomplete => 'Профіль не заповнений';
 
   @override

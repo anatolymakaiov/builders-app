@@ -4,24 +4,36 @@ import 'service_taxonomy_repository.dart';
 
 class ServiceBillingRepository {
   ServiceBillingRepository({TaxonomyCall? call})
-      : _call = call ??
-            ((name, payload) async => Map<String, dynamic>.from(
-                (await FirebaseFunctions.instance
+    : _call =
+          call ??
+          ((name, payload) async => Map<String, dynamic>.from(
+            (await FirebaseFunctions.instance
                         .httpsCallable(name)
                         .call<dynamic>(payload))
-                    .data as Map));
+                    .data
+                as Map,
+          ));
   final TaxonomyCall _call;
 
   Future<Map<String, dynamic>> status() =>
       _call('getServiceProviderBilling', {});
+  Future<Map<String, dynamic>> startTrial(Map plan) => _call(
+    'startServiceProviderTrial',
+    {'planId': plan['id'], 'version': plan['version'], 'accepted': true},
+  );
+  Future<Map<String, dynamic>> cancelTrial() =>
+      _call('cancelServiceProviderTrial', {});
   Future<Map<String, dynamic>> refresh() =>
       _call('refreshServiceProviderSandboxBilling', {});
   Future<Map<String, dynamic>> cancel() =>
       _call('cancelServiceProviderSandboxBilling', {});
 
   Future<Uri> start(Map plan) async {
-    final result = await _call('startServiceProviderSandboxBilling',
-        {'planId': plan['id'], 'version': plan['version'], 'accepted': true});
+    final result = await _call('startServiceProviderSandboxBilling', {
+      'planId': plan['id'],
+      'version': plan['version'],
+      'accepted': true,
+    });
     final url = Uri.parse(result['checkoutUrl'] as String);
     if (url.scheme != 'https' ||
         url.host != 'pay-sandbox.gocardless.com' ||
@@ -37,7 +49,7 @@ class ServiceBillingRepository {
         'planId': plan['id'],
         'version': plan['version'],
         'date': date,
-        'accepted': true
+        'accepted': true,
       });
 
   Future<void> admin(Map<String, dynamic> input) async =>
