@@ -27,7 +27,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>fb$(STROYKA_FACEBOOK_APP_ID)</string>
+				<string>$(STROYKA_FACEBOOK_URL_SCHEME)</string>
 			</array>
 		</dict>
 		<dict>
