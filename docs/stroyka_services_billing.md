@@ -26,7 +26,13 @@ Provider-facing payment history exposes only dates, amounts and status.
   monthly test subscription, then creates a Billing Request and hosted flow.
   GoCardless collects the test customer and bank details. Returning from the
   hosted page is not proof of payment. A fulfilled request and active Bacs
-  mandate allow a recurring subscription to be created; neither grants listing.
+  mandate allow a recurring subscription to be created. For a first Sandbox
+  purchase, the verified mandate and confirmed subscription create a one-calendar-
+  month trial using the accepted plan. The first collection is scheduled no
+  earlier than the trial end and the mandate's next possible charge date. The
+  trial schedule is persisted before the external creation call for safe retries.
+  The standalone complimentary trial is not available on this configured staging
+  path. Stopping the Sandbox renewal also ends its trial access.
 - The first independently fetched `confirmed` or `paid_out` payment for the
   matching Services subscription, amount, currency and mandate opens its paid
   interval. Events do not set status directly. Signed webhooks identify the
@@ -105,6 +111,17 @@ as described in the runbook. Use official scenario simulators for paid out,
 failed and cancelled mandate cases; resend the same signed event for replay.
 Webhook ingress also requires the documented Sandbox Origin header. No live
 credentials, mandates, charges or production checkout are used.
+
+On 2026-12-19 the staging project was provisioned and its Web application
+published. The three synthetic Provider accounts completed onboarding and
+returned the expected GBP 19/39/79 plans without any entitlement. Their real
+checkout requests reached GoCardless Sandbox but the API returned HTTP 401
+for each. No hosted authorization, mandate or payment was verified. The
+owner must check the dedicated Sandbox token and update its staging secret if
+necessary. Redeploy only its bound billing functions after updating the secret.
+The deployed webhook rejects unsigned requests with HTTP 401; this is not
+evidence of successful authentic delivery. Do not mark the external lifecycle
+as passed until the real hosted checkout and signed provider events succeed.
 
 Local emulator tests use deterministic mock API responses, not real
 bank details or a real GoCardless account. The external Sandbox needs a

@@ -66,9 +66,23 @@ const {validateVoiceRequest, transcribeWithOpenAI, voiceRoleAllowed} =
 
 initializeApp();
 
+const functionsProject = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
+  getApp().options.projectId || "";
+const servicesSandboxStaging = isStagingProject(functionsProject);
+// Firebase resolves declared parameters even for filtered deployments.
+// Never provision unrelated production credentials in the Services sandbox.
+const productionSecret = (name) => servicesSandboxStaging ? {name, value: () => {
+  throw new HttpsError("failed-precondition", "This integration is unavailable in Services staging.");
+}} : defineSecret(name);
+
+function serviceResources(options = {}) {
+  return servicesSandboxStaging ? {...options, minInstances: 0,
+    maxInstances: Math.min(options.maxInstances || 3, 3)} : options;
+}
+
 function serviceCall(handler, {availability = false, registration = false,
   registrationStatus = false, ...options} = {}) {
-  return onCall(options, withServiceTesterAccess(handler, {
+  return onCall(serviceResources(options), withServiceTesterAccess(handler, {
     db: getFirestore, project: () => process.env.GCLOUD_PROJECT ||
       process.env.GCP_PROJECT || getApp().options.projectId || "",
     error: (code, message) => new HttpsError(code, message),
@@ -126,17 +140,17 @@ const serviceConversations = createServiceConversations({db: () => getFirestore(
   bucket: () => getStorage().bucket(), directory: serviceDirectory, active: isActiveUserDocument,
   error: (code, message) => new HttpsError(code, message),
   timestamp: (ms) => Timestamp.fromMillis(ms), increment: (value) => FieldValue.increment(value)});
-const serviceMessageResources = {memory: "512MiB", concurrency: 4, maxInstances: 12};
+const serviceMessageResources = serviceResources({memory: "512MiB", concurrency: 4, maxInstances: 12});
 const startServiceConversation = withServiceTesterAccess(serviceConversations.send, {
   db: getFirestore, project: () => process.env.GCLOUD_PROJECT || getApp().options.projectId || "",
   error: (code, message) => new HttpsError(code, message),
 });
 exports.sendServiceConversationMessage = onCall(serviceMessageResources, (request) =>
   request.data?.conversationId == null ? startServiceConversation(request) : serviceConversations.send(request));
-exports.manageServiceConversation = onCall(serviceConversations.action);
+exports.manageServiceConversation = onCall(serviceResources(), serviceConversations.action);
 exports.readServiceConversationAttachment = onCall(serviceMessageResources, serviceConversations.readAttachment);
 exports.readServiceConversationAvatar = onCall(serviceMessageResources, serviceConversations.readAvatar);
-exports.bindServiceConversationDevice = onCall(serviceConversations.bindDevice);
+exports.bindServiceConversationDevice = onCall(serviceResources(), serviceConversations.bindDevice);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
 const serviceReviewStamp = (time) => Timestamp.fromMillis(time);
 const serviceAdmin = createServiceAdmin({db: () => getFirestore(), error: serviceReviewError,
@@ -177,7 +191,7 @@ exports.moderateServiceReview = serviceCall(serviceReviews.moderate);
 exports.getServiceDirectoryImage = serviceCall(serviceDirectory.image, {memory: "256MiB", concurrency: 6, maxInstances: 8});
 exports.reportServiceDirectoryProvider = serviceCall(serviceDirectory.report);
 
-const askStroykaApiKey = defineSecret("ASK_STROYKA_OPENAI_API_KEY");
+const askStroykaApiKey = productionSecret("ASK_STROYKA_OPENAI_API_KEY");
 
 const employerVacancyAi = require("./employer_vacancy_ai").createHandlers({
   getDb: () => getFirestore(),
@@ -539,12 +553,12 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
 });
 
 exports.syncPublicServiceProviderProfile = onDocumentWritten(
-  `${serviceProviderAccounts}/{providerId}`,
+  serviceResources({document: `${serviceProviderAccounts}/{providerId}`}),
   (event) => Promise.all([syncProviderProjection(getFirestore(), event.params.providerId),
     serviceDirectory.sync(event.params.providerId)]),
 );
 
-exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event) => {
+exports.syncServiceProviderIdentity = onDocumentWritten(serviceResources({document: "users/{userId}"}), (event) => {
   if (!isServiceProvider(event.data?.before.data()) &&
       !isServiceProvider(event.data?.after.data())) return;
   const before = event.data?.before.data();
@@ -556,9 +570,9 @@ exports.syncServiceProviderIdentity = onDocumentWritten("users/{userId}", (event
 });
 
 exports.syncServiceDirectoryEntitlement = onDocumentWritten(
-  {document: "service_provider_entitlements/{providerId}",
+  serviceResources({document: "service_provider_entitlements/{providerId}",
     retry: isStagingProject(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
-      getApp().options.projectId || "")},
+      getApp().options.projectId || "")}),
   (event) => serviceDirectory.sync(event.params.providerId),
 );
 
@@ -866,12 +880,9 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
   }
 });
 
-const idealPostcodesApiKey = defineSecret("IDEAL_POSTCODES_API_KEY");
-const goCardlessAccessToken = defineSecret("GOCARDLESS_ACCESS_TOKEN");
-const goCardlessWebhookSecret = defineSecret("GOCARDLESS_WEBHOOK_SECRET");
-const functionsProject = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
-  getApp().options.projectId || "";
-const servicesSandboxStaging = isStagingProject(functionsProject);
+const idealPostcodesApiKey = productionSecret("IDEAL_POSTCODES_API_KEY");
+const goCardlessAccessToken = productionSecret("GOCARDLESS_ACCESS_TOKEN");
+const goCardlessWebhookSecret = productionSecret("GOCARDLESS_WEBHOOK_SECRET");
 const serviceSandboxToken = servicesSandboxStaging ?
   defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN") : null;
 const GOCARDLESS_SANDBOX_API_BASE = "https://api-sandbox.gocardless.com";
@@ -909,8 +920,8 @@ exports.setServiceProviderBillingAdmin = serviceCall(servicesBilling.changeAdmin
 // Firebase validates declared parameters before applying deployment filters.
 if (servicesSandboxStaging) {
   const webhookSecret = defineSecret("STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
-  const options = {secrets: [serviceSandboxToken],
-    timeoutSeconds: 110, memory: "256MiB", maxInstances: 8};
+  const options = serviceResources({secrets: [serviceSandboxToken],
+    timeoutSeconds: 110, memory: "256MiB", maxInstances: 3});
   exports.startServiceProviderSandboxBilling = onCall(options, servicesBilling.start);
   exports.refreshServiceProviderSandboxBilling = onCall(options, servicesBilling.refresh);
   exports.changeServiceProviderSandboxPlan = onCall(options, servicesBilling.change);
@@ -919,9 +930,11 @@ if (servicesSandboxStaging) {
     ...options, secrets: [serviceSandboxToken, webhookSecret],
   }, async (request, response) => {
     if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
+    if (request.get("Origin") !== GOCARDLESS_SANDBOX_API_BASE) return response.sendStatus(401);
     try {
       const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
         webhookSecret.value());
+      console.info("SERVICES_SANDBOX_WEBHOOK", {status});
       return response.sendStatus(status);
     } catch (_) {
       return response.sendStatus(503);
@@ -2345,6 +2358,7 @@ async function goCardlessPost(path, payload, accessToken, idempotencyKey, option
           .find((item) => item === path);
         if (collection) return goCardlessGet(collection + "/" + conflict, accessToken, options);
       }
+      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "POST", status: response.status});
       throw new HttpsError("unavailable", "Services Sandbox operation was not confirmed.");
     }
     console.error(
@@ -2406,6 +2420,7 @@ async function goCardlessGet(path, accessToken, options = {}) {
 
   if (!response.ok) {
     if (options.privateErrors) {
+      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "GET", status: response.status});
       throw new HttpsError("unavailable", "Could not refresh Services Sandbox billing.");
     }
     console.error(

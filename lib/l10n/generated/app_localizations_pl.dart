@@ -45,6 +45,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Jeden bezpłatny miesiąc kalendarzowy bez opłat. Płatne odnowienie wymaga oddzielnie zatwierdzonej subskrypcji.';
 
   @override
+  String get servicesSandboxTrialConsent =>
+      'Bezpłatny miesiąc kalendarzowy zaczyna się po konfiguracji polecenia zapłaty. Po okresie próbnym zaplanowana zostanie wybrana miesięczna płatność testowa, chyba że anulujesz subskrypcję.';
+
+  @override
   String get servicesNativeBillingInfo =>
       'Zakup subskrypcji w aplikacji jest niedostępny. Istniejący dostęp jest synchronizowany automatycznie.';
 

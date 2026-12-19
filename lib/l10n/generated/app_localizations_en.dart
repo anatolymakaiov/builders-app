@@ -45,6 +45,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'One free calendar month; no payment is taken during the trial. Paid renewal requires a separately authorized subscription.';
 
   @override
+  String get servicesSandboxTrialConsent =>
+      'One free calendar month starts after Direct Debit setup. The selected monthly test payment is scheduled after the trial unless you cancel.';
+
+  @override
   String get servicesNativeBillingInfo =>
       'Subscription checkout is not available in this app. Existing access is synchronized automatically.';
 

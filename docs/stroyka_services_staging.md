@@ -210,3 +210,38 @@ dedicated Sandbox credentials and hosted end-to-end evidence are still
 required. Run hosted security, rule/index, device and operational monitoring
 checks before considering production. Production rollout, mobile distribution
 and real commercial payments are separate approvals.
+
+## Deployment update: 2026-12-19
+
+- Blaze was confirmed enabled. The owner confirmed GBP 10 budget and spend
+  cap; the budget metadata API returned HTTP 500, so those limits were not
+  independently verified or changed.
+- Firestore rules and indexes, London Firebase Storage and its rules, and
+  the staging Hosting release were deployed. Catalogue import inserted 391
+  records and the repeat import reported 391 unchanged. The Web release
+  responds with HTTP 200; its compiled JS contains staging project markers
+  and no production project ID or Services secret names.
+- Both dedicated Secret Manager version 1 entries are enabled and the staging
+  runtime identity has secret access. The deployed Services HTTP functions
+  have zero warm instances and at most three instances. Container image
+  cleanup is configured for one day.
+- The named Sandbox webhook is deployed at the registered HTTPS URL. An
+  unsigned request was rejected with HTTP 401. Authentic webhook delivery
+  remains unverified.
+- Three synthetic Providers, a Worker, an Employer and an Admin were created
+  using staging identities only. Test login details are kept in the ignored,
+  owner-readable `build/staging-synthetic-accounts.local.json`, not Git or logs.
+  Provider onboarding succeeded via the deployed callables. No entitlement
+  was granted. Real checkout initiation for all three plans failed because
+  GoCardless returned HTTP 401; verify the Sandbox token before retrying.
+- Staging Web sign-in reached the Provider role but its registration-availability
+  callable returned HTTP 403 after a failed initial function creation. The
+  standard callable invocation IAM setting needs owner approval before repair.
+
+For manual acceptance, use https://stroyka-staging.web.app with a staging-only
+account; open Billing, select a plan, accept the test recurring terms, and
+open the hosted Sandbox setup. Use only the [official Bacs test bank details](https://docs.gocardless.com/docs/developer-resources/test-bank-details)
+and synthetic customer information. After return, refresh Billing. No trial
+entitlement appears until the mandate and subscription have been verified by
+the backend. Complete the remaining lifecycle acceptance gates above using
+the actual Sandbox, not administrative grants.

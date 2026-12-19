@@ -129,7 +129,7 @@ class _BillingState extends State<ServiceBillingPanel> {
       '${_price(plan)} / ${s.serviceBillingMonthly}',
       change
           ? '${s.serviceBillingEffective}: ${_date(when)}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}'
-          : s.serviceBillingTerms,
+          : '${_state?['sandboxTrialAvailable'] == true ? '${s.servicesSandboxTrialConsent}\n\n' : ''}${s.serviceBillingTerms}',
       change ? s.serviceBillingChange : s.serviceBillingStart,
     );
     if (!mounted || !accepted) return;
@@ -350,7 +350,7 @@ class _BillingState extends State<ServiceBillingPanel> {
           if (!browser && data['entitled'] != true)
             Text(s.serviceBillingUnavailable),
           if (!kIsWeb) Text(s.servicesNativeBillingInfo),
-          if (data['status'] == 'trial')
+          if (data['status'] == 'trial' && !management)
             OutlinedButton(
               onPressed: _busy
                   ? null

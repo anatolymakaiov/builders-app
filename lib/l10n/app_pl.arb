@@ -10,6 +10,7 @@
   "servicesTrialEnds": "Koniec okresu próbnego",
   "servicesStartTrial": "Rozpocznij bezpłatny miesiąc",
   "servicesTrialConsent": "Jeden bezpłatny miesiąc kalendarzowy bez opłat. Płatne odnowienie wymaga oddzielnie zatwierdzonej subskrypcji.",
+  "servicesSandboxTrialConsent": "Bezpłatny miesiąc kalendarzowy zaczyna się po konfiguracji polecenia zapłaty. Po okresie próbnym zaplanowana zostanie wybrana miesięczna płatność testowa, chyba że anulujesz subskrypcję.",
   "servicesNativeBillingInfo": "Zakup subskrypcji w aplikacji jest niedostępny. Istniejący dostęp jest synchronizowany automatycznie.",
   "servicesPublicationIncomplete": "Profil niekompletny",
   "servicesPublicationInactive": "Profil nieaktywny",

@@ -168,6 +168,12 @@ abstract class AppLocalizations {
   /// **'One free calendar month; no payment is taken during the trial. Paid renewal requires a separately authorized subscription.'**
   String get servicesTrialConsent;
 
+  /// No description provided for @servicesSandboxTrialConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'One free calendar month starts after Direct Debit setup. The selected monthly test payment is scheduled after the trial unless you cancel.'**
+  String get servicesSandboxTrialConsent;
+
   /// No description provided for @servicesNativeBillingInfo.
   ///
   /// In en, this message translates to:
