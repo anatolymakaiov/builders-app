@@ -25,8 +25,8 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
   const projectId = process.env.GCLOUD_PROJECT || "demo-stroyka-service-chat";
   const app = initializeApp({projectId}, projectId);
   const db = getFirestore(app);
-  const env = await initializeTestEnvironment({projectId, firestore: {rules: fs.readFileSync("firestore.rules", "utf8")},
-    ...(process.env.FIREBASE_STORAGE_EMULATOR_HOST ? {storage: {rules: fs.readFileSync("storage.rules", "utf8")}} : {})});
+  const env = await initializeTestEnvironment({projectId, firestore: {rules: fs.readFileSync(process.env.SERVICE_TEST_FIRESTORE_RULES || "firestore.rules", "utf8")},
+    ...(process.env.FIREBASE_STORAGE_EMULATOR_HOST ? {storage: {rules: fs.readFileSync(process.env.SERVICE_TEST_STORAGE_RULES || "storage.rules", "utf8")}} : {})});
   const objects = new Map();
   const bucket = () => ({file: (path) => ({
     save: async (bytes, options) => objects.set(path, {bytes, options}),

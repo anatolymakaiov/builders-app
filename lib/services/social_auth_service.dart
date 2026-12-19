@@ -1,7 +1,11 @@
 import 'dart:io' show Platform;
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -130,11 +134,19 @@ class SocialAuthService {
             credential: await _auth.signInWithProvider(AppleAuthProvider()),
           );
         case SocialProvider.facebook:
-          // iOS uses Firebase's existing OAuth callback scheme, not the
-          // unconfigured native Meta SDK.
           if (Platform.isIOS) {
+            // Firebase's native generic OAuth provider traps on facebook.com.
+            final random = Random.secure();
+            final nonce = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+            final result = await const MethodChannel('stroyka/facebook_ios').invokeMapMethod<String, dynamic>(
+              'login', {'nonce': sha256.convert(utf8.encode(nonce)).toString()},
+            );
+            if (result?['cancelled'] == true) return const SocialSignInResult(cancelled: true);
+            final token = result?['token'] as String?;
+            if (token == null || token.isEmpty) throw StateError('Facebook did not return a credential.');
             return SocialSignInResult(
-              credential: await _auth.signInWithProvider(FacebookAuthProvider()),
+              credential: await _auth.signInWithCredential(facebookCredential(token,
+                limited: result?['limited'] == true, nonce: nonce)),
             );
           }
           final result = await FacebookAuth.instance.login();
@@ -164,6 +176,10 @@ class SocialAuthService {
       rethrow;
     }
   }
+
+  static AuthCredential facebookCredential(String token, {required bool limited, required String nonce}) =>
+      limited ? OAuthProvider('facebook.com').credential(idToken: token, rawNonce: nonce)
+          : FacebookAuthProvider.credential(token);
 
   static bool isCancellation(String code) =>
       code == 'popup-closed-by-user' ||

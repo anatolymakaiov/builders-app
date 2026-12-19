@@ -3,6 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:test_app/services/social_auth_service.dart';
 
 void main() {
+  test('Facebook limited login uses an ID token and nonce, not generic OAuth sign-in', () {
+    final credential = SocialAuthService.facebookCredential('test-token', limited: true, nonce: 'test-nonce') as OAuthCredential;
+    expect(credential.providerId, 'facebook.com');
+    expect(credential.idToken, 'test-token');
+    expect(credential.rawNonce, 'test-nonce');
+    final classic = SocialAuthService.facebookCredential('test-access', limited: false, nonce: 'unused');
+    expect(classic.providerId, 'facebook.com');
+    expect(classic.accessToken, 'test-access');
+  });
   test('provider cancellation does not become a login error', () {
     expect(SocialAuthService.isCancellation('popup-closed-by-user'), isTrue);
     expect(SocialAuthService.isCancellation('cancelled'), isTrue);
