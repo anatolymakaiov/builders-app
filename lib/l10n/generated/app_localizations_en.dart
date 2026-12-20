@@ -50,7 +50,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Subscription checkout is not available in this app. Existing access is synchronized automatically.';
+      'Test plan preferences are saved to your account. Checkout takes place separately on the Web. Return here to see your subscription status.';
+
+  @override
+  String get servicesPlanSaved =>
+      'Plan preference saved. No subscription has been activated.';
+
+  @override
+  String get servicesOwnerPrivate => 'Private — visible only to you';
 
   @override
   String get servicesPublicationIncomplete => 'Profile incomplete';
@@ -519,7 +526,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceBillingCancelled => 'Cancelled';
 
   @override
-  String get serviceBillingSandbox => 'GoCardless Sandbox · test payments only';
+  String get serviceBillingSandbox =>
+      'GoCardless Sandbox · internal testing · no real charges';
 
   @override
   String get serviceBillingIntro =>

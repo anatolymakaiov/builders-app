@@ -1352,13 +1352,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       contacts: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if ((row['contacts'] as Map?)?['businessAddress']
-                              case final String address)
-                            SelectableText(address),
-                          if (contacts.isEmpty &&
-                              (row['contacts'] as Map?)?['businessAddress'] ==
-                                  null)
-                            Text(s.noContacts),
+                          ServiceProviderContacts(data: row),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,

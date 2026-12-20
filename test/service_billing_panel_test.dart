@@ -5,6 +5,7 @@ import 'package:test_app/services/service_billing_repository.dart';
 import 'package:test_app/web_app/app/service_billing_staging_options.dart';
 import 'package:test_app/web_app/theme/web_theme.dart';
 import 'package:test_app/widgets/service_billing_panel.dart';
+import 'package:test_app/widgets/service_provider_profile_content.dart';
 
 const basic = {
   'id': 'service_basic',
@@ -131,7 +132,7 @@ void main() {
     expect(find.text('GBP 19 / per month'), findsOneWidget);
     expect(find.text('GBP 39 / per month'), findsOneWidget);
     expect(find.text('GBP 79 / per month'), findsOneWidget);
-    await tester.tap(find.text('Set up test Direct Debit').first);
+    await tester.tap(find.text('Select plan').first);
     await tester.pumpAndSettle();
     final confirm = find.descendant(
       of: find.byType(AlertDialog),
@@ -196,6 +197,35 @@ void main() {
       ]);
     },
   );
+  testWidgets('owner sees private saved address while public view does not', (
+    tester,
+  ) async {
+    final data = <String, dynamic>{
+      'location': {'townCity': 'Manchester'},
+    };
+    Widget contacts(Map<String, dynamic>? owner) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: ServiceProviderContacts(data: data, owner: owner),
+      ),
+    );
+    await tester.pumpWidget(
+      contacts({
+        'address': '10 Example Street',
+        'townCity': 'Manchester',
+        'postcode': 'M1 1AA',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('10 Example Street'), findsOneWidget);
+    expect(find.text('M1 1AA'), findsOneWidget);
+    expect(find.text('Private — visible only to you'), findsNWidgets(2));
+    await tester.pumpWidget(contacts(null));
+    await tester.pumpAndSettle();
+    expect(find.text('10 Example Street'), findsNothing);
+    expect(find.text('Manchester'), findsOneWidget);
+  });
   for (final locale in ['en', 'ru', 'uk', 'pl']) {
     testWidgets('billing fits 320 px in $locale', (tester) async {
       tester.view.devicePixelRatio = 1;

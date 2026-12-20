@@ -96,9 +96,11 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
               spacing: 8,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                heading(s.about),
-                if (data['bio'] case final String value when value.isNotEmpty)
+                if (data['bio'] case final String value
+                    when value.isNotEmpty) ...[
+                  heading(s.about),
                   Text(value),
+                ],
                 if (town.isNotEmpty || contacts['businessAddress'] != null) ...[
                   heading(s.location),
                   Text('${contacts['businessAddress'] ?? town}'),
@@ -131,14 +133,16 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
                   heading(s.servicesProvided),
                   for (final service in widget.services) Text(service),
                 ],
-                if (data['professionalInfo'] case final String value
-                    when value.isNotEmpty) ...[
+                if ((data['professionalInfo'] is String &&
+                        (data['professionalInfo'] as String).isNotEmpty) ||
+                    details.isNotEmpty) ...[
                   const Divider(),
                   heading(s.servicesProfessionalHeading),
-                  Text(value),
                 ],
+                if (data['professionalInfo'] case final String value
+                    when value.isNotEmpty)
+                  Text(value),
                 if (details.isNotEmpty) ...[
-                  heading(s.servicesProfessionalHeading),
                   for (final entry in <String, String>{
                     'companyNumber': s.servicesCompanyNumber,
                     'professionalMembership': s.servicesMembership,
@@ -185,6 +189,73 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
             ),
           },
         ),
+      ],
+    );
+  }
+}
+
+/// The public view receives only the server's consent-filtered contacts.
+/// The owner can also see their saved private information, clearly marked.
+class ServiceProviderContacts extends StatelessWidget {
+  const ServiceProviderContacts({super.key, required this.data, this.owner});
+
+  final Map<String, dynamic> data;
+  final Map<String, dynamic>? owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = mobileStrings(context);
+    final contacts = data['contacts'] as Map? ?? const {};
+    final location = data['location'] as Map? ?? const {};
+    final private = owner;
+    final rows = <(String, String, bool)>[];
+    void add(String label, Object? value, [bool hidden = false]) {
+      if (value is String && value.trim().isNotEmpty) {
+        rows.add((label, value.trim(), hidden));
+      }
+    }
+
+    for (final (key, label) in [
+      ('telephone', s.servicesTelephone),
+      ('businessEmail', s.servicesBusinessEmail),
+      ('website', s.servicesWebsite),
+    ]) {
+      add(
+        label,
+        private?[key] ?? contacts[key],
+        private != null && contacts[key] == null,
+      );
+    }
+    if (private != null) {
+      add(s.location, private['address'], private['publishAddress'] != true);
+      add(s.townCity, private['townCity']);
+      add(s.postcode, private['postcode'], private['publishAddress'] != true);
+    } else {
+      add(s.location, contacts['businessAddress']);
+      if (contacts['businessAddress'] == null) {
+        add(s.townCity, location['townCity'] ?? data['townCity']);
+        add(s.postcode, location['postcodeOutward']);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (rows.isEmpty) Text(s.noContacts),
+        for (final (label, value, hidden) in rows)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.labelLarge),
+              SelectableText(value),
+              if (hidden)
+                Text(
+                  s.servicesOwnerPrivate,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+          ),
       ],
     );
   }

@@ -129,6 +129,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   final _pendingPhotos = <String, _PendingPhoto>{};
   final _removePhotos = <String>{};
   Future<Map<String, dynamic>>? _ratingSummary, _billingStatus;
+  late final _billingRepo =
+      widget.billingRepository ?? ServiceBillingRepository();
   List<ProviderMediaItem> _media = [];
   int _visiblePhotos = 8;
   ProviderWorkspace? _workspace;
@@ -171,7 +173,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         !_editingProfile &&
         !_busy &&
         widget.repository == null) {
-      _refreshPublication();
+      _billingRepo
+          .status()
+          .then((billing) {
+            if (mounted) _refreshPublication(billing: billing);
+          })
+          .onError((_, __) {});
     }
   }
 
@@ -598,7 +605,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         if (data['inPerson'] == true) Text(s.servicesInPerson),
       ]),
       if (ids.isNotEmpty)
-        group(s.servicesSelect, [
+        group(s.servicesProvided, [
           for (final item in _basket.values.where(
             (item) => ids.contains(item.id),
           ))
@@ -610,9 +617,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         ]),
       group(s.servicesPublicContacts, [
         if (contacts is Map && contacts.isNotEmpty)
-          for (final name in ['telephone', 'businessEmail', 'website'])
+          for (final name in [
+            'telephone',
+            'businessEmail',
+            'website',
+            'businessAddress',
+          ])
             if (contacts[name] case final String value)
-              SelectableText('${labels[name]}: $value'),
+              SelectableText('${labels[name] ?? s.location}: $value'),
         if (contacts is! Map || contacts.isEmpty) Text(s.servicesHidden),
       ]),
     ]);
@@ -768,17 +780,13 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     _top();
   }
 
-  Future<void> _refreshPublication() async {
+  Future<void> _refreshPublication({Map<String, dynamic>? billing}) async {
     try {
       final updated = await _repo.get();
       if (!mounted || _editingProfile || _busy) return;
       setState(() {
         _workspace = updated;
-        if (widget.repository == null) {
-          _billingStatus = ServiceBillingRepository().status().onError(
-            (_, __) => {},
-          );
-        }
+        if (billing != null) _billingStatus = Future.value(billing);
         _restoreFields(updated);
         _basket = ProviderServiceBasket(updated.selections);
         _missing = [];
@@ -796,9 +804,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _ratingSummary ??= ServiceReviewRepository().owned().onError(
           (_, __) => {},
         );
-        _billingStatus = ServiceBillingRepository().status().onError(
-          (_, __) => {},
-        );
+        _billingStatus = _billingRepo.status().onError((_, __) => {});
       }
     });
     if (widget.repository == null) unawaited(_refreshPublication());
@@ -1083,14 +1089,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _option('publishProfessionalInfo', s.servicesPublishProfessional),
         if (widget.repository == null)
           ServiceProviderDocuments(providerId: widget.uid),
-        _actions([
-          _action(
-            s.servicesAddDocument,
-            _mediaBusy ? null : () => _pickPhotos('document'),
-            icon: Icons.attach_file,
-          ),
-        ]),
-        _photoGrid(s, editing: true, kind: 'document'),
+        if (_media.any((item) => item.kind == 'document'))
+          _photoGrid(s, editing: true, kind: 'document'),
       ] else if (section == 8) ...[
         _actions([
           _action(
@@ -1131,10 +1131,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   Widget _profile(AppLocalizations s, ProviderWorkspace workspace) {
     if (_editingProfile) return _editProfile(s, workspace);
     final preview = workspace.preview;
-    final contacts = preview['contacts'] as Map? ?? const {};
     final publication = workspace.publication;
     final state = publication['status'];
-    final entitled = publication['entitled'] == true;
     return _column([
       _imageHeader(s, workspace),
       FutureBuilder<Map<String, dynamic>>(
@@ -1200,39 +1198,26 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   );
                 },
               ),
-              _actions([
-                if (publication.isNotEmpty &&
-                    !entitled &&
-                    state != 'suspended') ...[
-                  Text(s.servicesActivationHint),
-                ],
-                if (publication['canRequestReview'] == true)
-                  _action(
-                    s.servicesRequestReview,
-                    _busy ? null : () => _save(action: 'request_review'),
-                  ),
-                if (['published', 'pending'].contains(workspace.visibility))
-                  _action(
-                    s.servicesHide,
-                    _busy ? null : () => _save(action: 'hide'),
-                  ),
-              ]),
+              if (publication['canRequestReview'] == true ||
+                  ['published', 'pending'].contains(workspace.visibility))
+                _actions([
+                  if (publication['canRequestReview'] == true)
+                    _action(
+                      s.servicesRequestReview,
+                      _busy ? null : () => _save(action: 'request_review'),
+                    ),
+                  if (['published', 'pending'].contains(workspace.visibility))
+                    _action(
+                      s.servicesHide,
+                      _busy ? null : () => _save(action: 'hide'),
+                    ),
+                ]),
             ]),
           ),
-          contacts: contacts.isEmpty
-              ? Text(s.noContacts)
-              : _column([
-                  for (final key in [
-                    'telephone',
-                    'businessEmail',
-                    'website',
-                    'businessAddress',
-                  ])
-                    if (contacts[key] case final String value)
-                      SelectableText(
-                        '${_labels(s)[key] ?? s.location}: $value',
-                      ),
-                ]),
+          contacts: ServiceProviderContacts(
+            data: preview,
+            owner: workspace.data,
+          ),
           photos: _photoGrid(s, editing: false),
           reviews: const ServiceProviderReviewsPanel(),
           privateDetails: workspace.enabled('publishProfessionalInfo')
@@ -1307,11 +1292,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                 1 => const ServiceProviderReviewsPanel(),
                 2 => _column([
                   ServiceBillingPanel(
-                    repository: widget.billingRepository,
+                    repository: _billingRepo,
                     preferredPlanId: workspace.preferredPlanId,
                     onPlanPreferred: (id) => _save(preferredPlanId: id),
-                    onStatusChanged: (_) {
-                      _refreshPublication();
+                    onStatusChanged: (billing) {
+                      _refreshPublication(billing: billing);
                       if (mounted) setState(() => _performanceRevision++);
                     },
                   ),

@@ -124,6 +124,9 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
   let sandboxOrigin = null;
   const billing = createServiceBilling({db: () => db, api: () => remote, stamp,
     error, verify, now, active, checkoutOrigin: () => sandboxOrigin, returnUrl: () => origin});
+  const production = createServiceBilling({db: () => db, api: () => remote, stamp,
+    error, verify, now, active, checkoutOrigin: () => sandboxOrigin, returnUrl: () => origin,
+    productionTest: true});
   const directory = createDirectory({db: () => db, error, active, timestamp: stamp, clock: now});
   const fh = db.doc("feature_flags/stroyka_services");
   const rec = db.doc("service_provider_billing/owner");
@@ -179,6 +182,15 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await status()).sandboxCheckout, false);
     await assert.rejects(start("service_basic"), {code: "permission-denied"});
     await fh.update({sandboxBillingEnabled: true});
+    await fh.update({sandboxTesterUids: ["owner"], sandboxTestProviderUids: ["owner"]});
+    const internalRequest = req("owner", {nativeSandboxTest: true}, false);
+    assert.equal((await production.status(internalRequest)).sandboxCheckout, false);
+    await fh.update({sandboxNativeInternalTestingEnabled: true});
+    assert.equal((await production.status(internalRequest)).sandboxCheckout, true);
+    assert.equal((await production.status(req("owner", {}, false))).sandboxCheckout, false);
+    assert.equal((await production.status(req("grantee", {nativeSandboxTest: true}, false))).sandboxCheckout, false);
+    assert.equal((await billing.status(internalRequest)).sandboxCheckout, false);
+    await fh.update({sandboxTesterUids: [], sandboxTestProviderUids: [], sandboxNativeInternalTestingEnabled: false});
     await assert.rejects(billing.startTrial(req("owner", {planId: "service_basic", version: 1, accepted: true})), {code: "failed-precondition"});
     await assert.rejects(start("service_basic", 1, false), {code: "permission-denied"});
     await assert.rejects(billing.status(req("employer")), {code: "permission-denied"});

@@ -50,7 +50,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Zakup subskrypcji w aplikacji jest niedostępny. Istniejący dostęp jest synchronizowany automatycznie.';
+      'Wybrany plan testowy zostaje zapisany na koncie. Konfiguracja odbywa się osobno w wersji internetowej. Tutaj widać status subskrypcji.';
+
+  @override
+  String get servicesPlanSaved =>
+      'Plan zapisany. Subskrypcja nie została aktywowana.';
+
+  @override
+  String get servicesOwnerPrivate => 'Prywatne — widoczne tylko dla Ciebie';
 
   @override
   String get servicesPublicationIncomplete => 'Profil niekompletny';
@@ -523,7 +530,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get serviceBillingSandbox =>
-      'GoCardless Sandbox · tylko płatności testowe';
+      'GoCardless Sandbox · testy wewnętrzne · bez rzeczywistych obciążeń';
 
   @override
   String get serviceBillingIntro => 'Ukończenie profilu nie wymaga płatności.';

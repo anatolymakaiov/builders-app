@@ -295,6 +295,8 @@ void main() {
       await tester.tap(find.text('Contacts'));
       await tester.pumpAndSettle();
       for (final label in ['Call', 'Email', 'Visit website']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }

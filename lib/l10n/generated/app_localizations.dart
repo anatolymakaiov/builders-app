@@ -177,8 +177,20 @@ abstract class AppLocalizations {
   /// No description provided for @servicesNativeBillingInfo.
   ///
   /// In en, this message translates to:
-  /// **'Subscription checkout is not available in this app. Existing access is synchronized automatically.'**
+  /// **'Test plan preferences are saved to your account. Checkout takes place separately on the Web. Return here to see your subscription status.'**
   String get servicesNativeBillingInfo;
+
+  /// No description provided for @servicesPlanSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan preference saved. No subscription has been activated.'**
+  String get servicesPlanSaved;
+
+  /// No description provided for @servicesOwnerPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private — visible only to you'**
+  String get servicesOwnerPrivate;
 
   /// No description provided for @servicesPublicationIncomplete.
   ///
@@ -1095,7 +1107,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceBillingSandbox.
   ///
   /// In en, this message translates to:
-  /// **'GoCardless Sandbox · test payments only'**
+  /// **'GoCardless Sandbox · internal testing · no real charges'**
   String get serviceBillingSandbox;
 
   /// No description provided for @serviceBillingIntro.

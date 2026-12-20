@@ -82,8 +82,12 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const staging = checkoutOrigin();
     const web = !!staging && request.rawRequest?.get?.("origin") === staging;
     const allowed = sandboxAllowed(flags, uid);
-    if (action && (!allowed || (action !== "cancel" && action !== "refresh" && !web))) denied();
-    return {db, uid, flags, catalogue, bill, grant, web, allowed};
+    const nativeTest = productionTest && allowed &&
+      flags.get("sandboxNativeInternalTestingEnabled") === true &&
+      request.data?.nativeSandboxTest === true && !request.rawRequest?.get?.("origin");
+    const checkout = web || nativeTest;
+    if (action && (!allowed || (action !== "cancel" && action !== "refresh" && !checkout))) denied();
+    return {db, uid, flags, catalogue, bill, grant, web, allowed, checkout};
   }
 
   function current(bill, grant, sandbox = false) {
@@ -128,12 +132,12 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
   }
 
   async function status(request) {
-    const {flags, catalogue, bill, grant, web, allowed, uid} = await scope(request);
+    const {flags, catalogue, bill, grant, checkout, allowed, uid} = await scope(request);
     const result = current(bill.data(), grant.data(), allowed);
     if (checkoutOrigin() && (!productionTest || sandboxTester(flags, uid))) result.canStartTrial = false;
     return {...result, plans: plans(catalogue.data()).map(publicTerm),
-      sandboxCheckout: web && allowed,
-      sandboxTrialAvailable: web && allowed && !bill.get("trialUsedAt"),
+      sandboxCheckout: checkout && allowed,
+      sandboxTrialAvailable: (checkout || (productionTest && allowed)) && !bill.get("trialUsedAt"),
       sandboxManagement: allowed};
   }
 

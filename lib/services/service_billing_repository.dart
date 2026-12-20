@@ -1,8 +1,12 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import 'service_taxonomy_repository.dart';
 
 class ServiceBillingRepository {
+  static const internalNativeSandbox =
+      !kIsWeb && bool.fromEnvironment('STROYKA_INTERNAL_SERVICES_SANDBOX');
+
   ServiceBillingRepository({TaxonomyCall? call})
     : _call =
           call ??
@@ -15,8 +19,12 @@ class ServiceBillingRepository {
           ));
   final TaxonomyCall _call;
 
+  Map<String, dynamic> get _testContext => {
+    if (internalNativeSandbox) 'nativeSandboxTest': true,
+  };
+
   Future<Map<String, dynamic>> status() =>
-      _call('getServiceProviderBilling', {});
+      _call('getServiceProviderBilling', _testContext);
   Future<Map<String, dynamic>> startTrial(Map plan) => _call(
     'startServiceProviderTrial',
     {'planId': plan['id'], 'version': plan['version'], 'accepted': true},
@@ -24,12 +32,13 @@ class ServiceBillingRepository {
   Future<Map<String, dynamic>> cancelTrial() =>
       _call('cancelServiceProviderTrial', {});
   Future<Map<String, dynamic>> refresh() =>
-      _call('refreshServiceProviderSandboxBilling', {});
+      _call('refreshServiceProviderSandboxBilling', _testContext);
   Future<Map<String, dynamic>> cancel() =>
       _call('cancelServiceProviderSandboxBilling', {});
 
   Future<Uri> start(Map plan) async {
     final result = await _call('startServiceProviderSandboxBilling', {
+      ..._testContext,
       'planId': plan['id'],
       'version': plan['version'],
       'accepted': true,
@@ -46,6 +55,7 @@ class ServiceBillingRepository {
 
   Future<Map<String, dynamic>> change(Map plan, String date) =>
       _call('changeServiceProviderSandboxPlan', {
+        ..._testContext,
         'planId': plan['id'],
         'version': plan['version'],
         'date': date,

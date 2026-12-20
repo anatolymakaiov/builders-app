@@ -50,7 +50,13 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Оформлення підписки в застосунку недоступне. Чинний доступ синхронізується автоматично.';
+      'Обраний тестовий тариф зберігається в акаунті. Оформлення відбувається окремо у вебверсії. Тут відображається статус підписки.';
+
+  @override
+  String get servicesPlanSaved => 'Тариф збережено. Підписку ще не активовано.';
+
+  @override
+  String get servicesOwnerPrivate => 'Приватно — видно лише вам';
 
   @override
   String get servicesPublicationIncomplete => 'Профіль не заповнений';
@@ -522,7 +528,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get serviceBillingSandbox =>
-      'GoCardless Sandbox · лише тестові платежі';
+      'GoCardless Sandbox · внутрішнє тестування · без реальних списань';
 
   @override
   String get serviceBillingIntro =>
