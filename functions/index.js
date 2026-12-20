@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { HttpsError, onCall, onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onInit } = require("firebase-functions/v2/core");
 const { defineSecret } = require("firebase-functions/params");
 const {getApp, initializeApp} = require("firebase-admin/app");
 const {getAuth} = require("firebase-admin/auth");
@@ -889,8 +890,12 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
 const idealPostcodesApiKey = productionSecret("IDEAL_POSTCODES_API_KEY");
 const goCardlessAccessToken = productionSecret("GOCARDLESS_ACCESS_TOKEN");
 const goCardlessWebhookSecret = productionSecret("GOCARDLESS_WEBHOOK_SECRET");
+// The CLI discovers exports before loading project-specific dotenv values.
+// Declare the production-test exports for discovery, but require the explicit
+// opt-in in the running functions as well as the Firestore tester gate.
 const servicesProductionTest = functionsProject === "builder-jobs-app" &&
-  process.env.STROYKA_SERVICES_PRODUCTION_TEST === "true";
+  (process.env.STROYKA_SERVICES_PRODUCTION_TEST === "true" ||
+    process.env.FUNCTIONS_CONTROL_API === "true");
 const serviceSandboxToken = servicesSandboxStaging ?
   defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN") : servicesProductionTest ?
     defineSecret("STROYKA_SERVICES_GC_TEST_TOKEN") : null;
@@ -960,6 +965,22 @@ if (servicesSandboxStaging || servicesProductionTest) {
   });
   exports.changeServiceProviderSandboxPlan = onCall(options, servicesBilling.change);
   exports.cancelServiceProviderSandboxBilling = onCall(options, servicesBilling.cancel);
+  if (servicesProductionTest && process.env.K_SERVICE === "serviceprovidertestwebhook") {
+    // Before activation, verify the bound credential once per cold instance.
+    // No provider data or credential material leaves the runtime.
+    onInit(async () => {
+      try {
+        const flags = await getFirestore().doc("feature_flags/stroyka_services").get();
+        if (flags.get("sandboxBillingEnabled") === true) return;
+        await goCardlessGet("/creditors?limit=1", serviceSandboxToken.value(), {
+          privateErrors: true,
+          onDiagnostic: (result) => console.info("SERVICES_TEST_ACTIVATION_PROBE", result),
+        });
+      } catch (_) {
+        console.info("SERVICES_TEST_ACTIVATION_PROBE_INCOMPLETE");
+      }
+    });
+  }
   exports[servicesProductionTest ? "serviceProviderTestWebhook" : "serviceProviderSandboxWebhook"] = onRequest({
     ...options, secrets: [serviceSandboxToken, webhookSecret],
   }, async (request, response) => {
