@@ -52,9 +52,11 @@ class ServiceBillingPanel extends StatefulWidget {
     this.preferredPlanId,
     this.onPlanPreferred,
     this.onStatusChanged,
+    this.desktopLayout = false,
   });
   final ServiceBillingRepository? repository;
   final bool allowBrowserCheckout;
+  final bool desktopLayout;
   final String? preferredPlanId;
   final Future<bool> Function(String)? onPlanPreferred;
   final ValueChanged<Map<String, dynamic>>? onStatusChanged;
@@ -342,7 +344,7 @@ class _BillingState extends State<ServiceBillingPanel>
                 'promotional' => s.serviceBillingPromotion,
                 'trial' => s.servicesTrialActive,
                 _ => s.serviceBillingGrant,
-              }}: ${billingPlanName(s, grantPlan['id'])} · ${_date(grant?['endsAt'])}',
+              }}: ${billingPlanName(s, grantPlan['id'])}${grant?['kind'] == 'trial' ? '' : ' · ${_date(grant?['endsAt'])}'}',
             ),
           if (grant?['kind'] == 'trial')
             Text('${s.servicesTrialEnds}: ${_date(grant?['endsAt'])}'),
@@ -387,8 +389,11 @@ class _BillingState extends State<ServiceBillingPanel>
           ),
           if (!browser && !management && data['entitled'] != true)
             Text(s.serviceBillingUnavailable),
-          if (!browser && management) Text(s.servicesNativeBillingInfo),
-          if (data['sandboxTrialAvailable'] == true && data['canStart'] == true)
+          if (!widget.allowBrowserCheckout && widget.onPlanPreferred != null)
+            Text(s.servicesNativeBillingInfo),
+          if (browser &&
+              data['sandboxTrialAvailable'] == true &&
+              data['canStart'] == true)
             Text(s.servicesSandboxTrialConsent),
           if (data['status'] == 'trial' && !management)
             OutlinedButton(
@@ -397,75 +402,126 @@ class _BillingState extends State<ServiceBillingPanel>
                   : () => _load(operation: _repo.cancelTrial),
               child: Text(s.serviceBillingCancel),
             ),
-          for (final plan in directoryList(data['plans']))
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(
-                  color:
-                      widget.preferredPlanId == plan['id'] ||
-                          (data['entitled'] == true &&
-                              (grantPlan ?? active)?['id'] == plan['id'])
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    Text(
-                      billingPlanName(s, plan['id']),
-                      style: Theme.of(context).textTheme.titleMedium,
+          if (data['plans'] is List)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final horizontal =
+                    widget.desktopLayout && constraints.maxWidth >= 850;
+                final cards = [
+                  for (final plan in directoryList(data['plans']))
+                    Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(
+                          color:
+                              widget.preferredPlanId == plan['id'] ||
+                                  (data['entitled'] == true &&
+                                      (grantPlan ?? active)?['id'] ==
+                                          plan['id'])
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 6,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 6,
+                              children: [
+                                Text(
+                                  billingPlanName(s, plan['id']),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                Text(
+                                  '${_price(plan)} / ${s.serviceBillingMonthly}',
+                                ),
+                                if (data['entitled'] == true &&
+                                    (grantPlan ?? active)?['id'] == plan['id'])
+                                  Text(s.serviceBillingCurrent),
+                                if (widget.preferredPlanId == plan['id'])
+                                  Text(s.servicesPreferredPlan),
+                                for (final feature in _features(s, plan))
+                                  Text(feature),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 6,
+                              children: [
+                                if (kIsWeb &&
+                                    !browser &&
+                                    data['canStartTrial'] == true)
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _startTrial(plan),
+                                    child: Text(s.servicesStartTrial),
+                                  ),
+                                if (!browser &&
+                                    (!widget.allowBrowserCheckout ||
+                                        data['canStartTrial'] != true) &&
+                                    widget.onPlanPreferred != null &&
+                                    plan['id'] is String)
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _prefer(plan['id'] as String),
+                                    child: Text(s.servicesSelectPlan),
+                                  ),
+                                if (browser && data['canStart'] == true)
+                                  FilledButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _select(plan),
+                                    child: Text(s.servicesSelectPlan),
+                                  ),
+                                if (browser &&
+                                    data['canResume'] == true &&
+                                    active?['id'] == plan['id'])
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _select(active!),
+                                    child: Text(s.serviceBillingResume),
+                                  ),
+                                if (browser &&
+                                    data['canChange'] == true &&
+                                    active?['id'] != plan['id'])
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _select(plan, change: true),
+                                    child: Text(s.serviceBillingChange),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    Text('${_price(plan)} / ${s.serviceBillingMonthly}'),
-                    if (data['entitled'] == true &&
-                        (grantPlan ?? active)?['id'] == plan['id'])
-                      Text(s.serviceBillingCurrent),
-                    if (widget.preferredPlanId == plan['id'])
-                      Text(s.servicesPreferredPlan),
-                    for (final feature in _features(s, plan)) Text(feature),
-                    if (kIsWeb && data['canStartTrial'] == true)
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _startTrial(plan),
-                        child: Text(s.servicesStartTrial),
-                      ),
-                    if (!browser &&
-                        data['canStartTrial'] != true &&
-                        widget.onPlanPreferred != null &&
-                        plan['id'] is String)
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _prefer(plan['id'] as String),
-                        child: Text(s.servicesSelectPlan),
-                      ),
-                    if (browser && data['canStart'] == true)
-                      FilledButton(
-                        onPressed: _busy ? null : () => _select(plan),
-                        child: Text(s.servicesSelectPlan),
-                      ),
-                    if (browser &&
-                        data['canResume'] == true &&
-                        active?['id'] == plan['id'])
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _select(active!),
-                        child: Text(s.serviceBillingResume),
-                      ),
-                    if (browser &&
-                        data['canChange'] == true &&
-                        active?['id'] != plan['id'])
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _select(plan, change: true),
-                        child: Text(s.serviceBillingChange),
-                      ),
-                  ],
-                ),
-              ),
+                ];
+                return horizontal
+                    ? IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final card in cards) Expanded(child: card),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: cards,
+                      );
+              },
             ),
           if (directoryList(data['history']) case final rows
               when rows.isNotEmpty) ...[

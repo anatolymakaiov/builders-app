@@ -20,6 +20,13 @@ enum WebSection {
   final IconData icon;
 }
 
+typedef WebHeaderDestination = ({
+  String label,
+  IconData icon,
+  bool selected,
+  VoidCallback onTap,
+});
+
 class WebTopNavigation extends StatelessWidget {
   const WebTopNavigation({
     super.key,
@@ -36,6 +43,8 @@ class WebTopNavigation extends StatelessWidget {
     this.chatCount = 0,
     this.applicationCount = 0,
     this.adminInboxCount = 0,
+    this.customDestinations,
+    this.customActions,
   });
 
   final WebSection selected;
@@ -51,6 +60,8 @@ class WebTopNavigation extends StatelessWidget {
   final int chatCount;
   final int applicationCount;
   final int adminInboxCount;
+  final List<WebHeaderDestination>? customDestinations;
+  final Widget? customActions;
 
   @override
   Widget build(BuildContext context) {
@@ -90,17 +101,18 @@ class WebTopNavigation extends StatelessWidget {
             ),
             LayoutBuilder(
               builder: (context, constraints) {
-                final showLabels =
-                    WebBreakpoints.isLargeDesktop(constraints.maxWidth) &&
-                        (role != 'employer' || constraints.maxWidth >= 1600);
+                final showLabels = customDestinations != null
+                    ? constraints.maxWidth >= 1400
+                    : WebBreakpoints.isLargeDesktop(constraints.maxWidth) &&
+                          (role != 'employer' || constraints.maxWidth >= 1600);
                 final gutter = WebBreakpoints.gutter(constraints.maxWidth);
                 final brandSpace = showLabels
                     ? 350.0
                     : constraints.maxWidth >= WebBreakpoints.desktop
-                        ? 220.0
-                        : constraints.maxWidth >= 640
-                            ? 120.0
-                            : 0.0;
+                    ? 220.0
+                    : constraints.maxWidth >= 640
+                    ? 120.0
+                    : 0.0;
                 return Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
@@ -122,73 +134,95 @@ class WebTopNavigation extends StatelessWidget {
                                   ? MainAxisAlignment.start
                                   : MainAxisAlignment.center,
                               children: [
-                                for (final section in WebSection.values)
-                                  if ((section != WebSection.talent ||
-                                          role == 'employer') &&
-                                      (section != WebSection.sites ||
-                                          role == 'employer') &&
-                                      (section != WebSection.workforce ||
-                                          role == 'employer') &&
-                                      (section != WebSection.calendar ||
-                                          role == 'worker' ||
-                                          role == 'employer') &&
-                                      (section != WebSection.opportunities ||
-                                          role == 'worker'))
+                                if (customDestinations != null)
+                                  for (final item in customDestinations!)
                                     Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: constraints.maxWidth < 640
-                                            ? 0
-                                            : WebSpacing.xxs,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: WebSpacing.xxs,
                                       ),
                                       child: _WebNavItem(
-                                        section: section,
-                                        selected: section == selected,
+                                        label: item.label,
+                                        icon: item.icon,
+                                        selected: item.selected,
                                         showLabel: showLabels,
-                                        onTap: () => onSelected(section),
-                                        badgeCount: switch (section) {
-                                          WebSection.applications =>
-                                            applicationCount,
-                                          WebSection.chats => chatCount,
-                                          _ => 0,
-                                        },
+                                        onTap: item.onTap,
+                                        badgeCount: 0,
+                                        height: 42,
                                       ),
-                                    ),
+                                    )
+                                else
+                                  for (final section in WebSection.values)
+                                    if ((section != WebSection.talent ||
+                                            role == 'employer') &&
+                                        (section != WebSection.sites ||
+                                            role == 'employer') &&
+                                        (section != WebSection.workforce ||
+                                            role == 'employer') &&
+                                        (section != WebSection.calendar ||
+                                            role == 'worker' ||
+                                            role == 'employer') &&
+                                        (section != WebSection.opportunities ||
+                                            role == 'worker'))
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: constraints.maxWidth < 640
+                                              ? 0
+                                              : WebSpacing.xxs,
+                                        ),
+                                        child: _WebNavItem(
+                                          label: section.label,
+                                          icon: section.icon,
+                                          selected: section == selected,
+                                          showLabel: showLabels,
+                                          onTap: () => onSelected(section),
+                                          badgeCount: switch (section) {
+                                            WebSection.applications =>
+                                              applicationCount,
+                                            WebSection.chats => chatCount,
+                                            _ => 0,
+                                          },
+                                        ),
+                                      ),
                               ],
                             ),
                           ),
-                          if (role == 'employer') ...[
-                            if (showLabels)
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: WebTheme.actionFill,
-                                  foregroundColor: WebTheme.deep,
-                                  overlayColor: const Color(0xFFD4EBF8),
+                          if (customActions != null)
+                            customActions!
+                          else ...[
+                            if (role == 'employer') ...[
+                              if (showLabels)
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: WebTheme.actionFill,
+                                    foregroundColor: WebTheme.deep,
+                                    overlayColor: const Color(0xFFD4EBF8),
+                                  ),
+                                  onPressed: onPostJob,
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Post a job'),
+                                )
+                              else
+                                IconButton(
+                                  tooltip: 'Post a job',
+                                  style: _headerIconButtonStyle(),
+                                  onPressed: onPostJob,
+                                  icon: const Icon(Icons.add_business_outlined),
                                 ),
-                                onPressed: onPostJob,
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Post a job'),
-                              )
-                            else
-                              IconButton(
-                                tooltip: 'Post a job',
-                                style: _headerIconButtonStyle(),
-                                onPressed: onPostJob,
-                                icon: const Icon(Icons.add_business_outlined),
+                              const SizedBox(width: WebSpacing.xs),
+                            ],
+                            IconButton(
+                              tooltip: 'Notifications',
+                              style: _headerIconButtonStyle(),
+                              onPressed: onNotifications,
+                              icon: Badge(
+                                isLabelVisible: notificationCount > 0,
+                                label: Text(_badgeLabel(notificationCount)),
+                                child: const Icon(Icons.notifications_none),
                               ),
-                            const SizedBox(width: WebSpacing.xs),
-                          ],
-                          IconButton(
-                            tooltip: 'Notifications',
-                            style: _headerIconButtonStyle(),
-                            onPressed: onNotifications,
-                            icon: Badge(
-                              isLabelVisible: notificationCount > 0,
-                              label: Text(_badgeLabel(notificationCount)),
-                              child: const Icon(Icons.notifications_none),
                             ),
-                          ),
-                          const SizedBox(width: WebSpacing.xs),
-                          _accountMenu(context),
+                            const SizedBox(width: WebSpacing.xs),
+                            _accountMenu(context),
+                          ],
                         ],
                       ),
                     ),
@@ -296,10 +330,7 @@ class WebTopNavigation extends StatelessWidget {
                 width: 2,
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: avatar,
-            ),
+            child: Padding(padding: const EdgeInsets.all(2), child: avatar),
           ),
         ),
       ),
@@ -309,14 +340,18 @@ class WebTopNavigation extends StatelessWidget {
 
 class _WebNavItem extends StatelessWidget {
   const _WebNavItem({
-    required this.section,
+    required this.label,
+    required this.icon,
     required this.selected,
     required this.showLabel,
     required this.onTap,
     required this.badgeCount,
+    this.height = 48,
   });
 
-  final WebSection section;
+  final String label;
+  final IconData icon;
+  final double height;
   final bool selected;
   final bool showLabel;
   final VoidCallback onTap;
@@ -330,7 +365,7 @@ class _WebNavItem extends StatelessWidget {
       splashColor: Colors.white.withValues(alpha: 0.14),
       onTap: onTap,
       child: Container(
-        height: 48,
+        height: height,
         padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 10),
         decoration: BoxDecoration(
           color: selected
@@ -351,7 +386,7 @@ class _WebNavItem extends StatelessWidget {
               isLabelVisible: badgeCount > 0 && !showLabel,
               label: Text(_badgeLabel(badgeCount)),
               child: Icon(
-                section.icon,
+                icon,
                 size: 20,
                 color: selected ? Colors.white : const Color(0xFFE4F2FA),
               ),
@@ -359,7 +394,7 @@ class _WebNavItem extends StatelessWidget {
             if (showLabel) ...[
               const SizedBox(width: WebSpacing.xs),
               Text(
-                section.label,
+                label,
                 style: WebTypography.button.copyWith(
                   color: selected ? Colors.white : const Color(0xFFE4F2FA),
                 ),
@@ -373,25 +408,25 @@ class _WebNavItem extends StatelessWidget {
         ),
       ),
     );
-    return Tooltip(message: section.label, child: content);
+    return Tooltip(message: label, child: content);
   }
 }
 
 class _MenuGroup extends PopupMenuItem<String> {
   _MenuGroup(String label)
-      : super(
-          enabled: false,
-          height: 30,
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: WebTheme.subtleText,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-            ),
+    : super(
+        enabled: false,
+        height: 30,
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: WebTheme.subtleText,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0,
           ),
-        );
+        ),
+      );
 }
 
 class _MenuRow extends StatelessWidget {
@@ -414,7 +449,9 @@ class _MenuRow extends StatelessWidget {
       children: [
         Icon(icon, size: 19, color: color),
         const SizedBox(width: WebSpacing.sm),
-        Expanded(child: Text(label, style: TextStyle(color: color))),
+        Expanded(
+          child: Text(label, style: TextStyle(color: color)),
+        ),
         if (badgeCount > 0) Badge(label: Text(_badgeLabel(badgeCount))),
       ],
     );
@@ -424,8 +461,8 @@ class _MenuRow extends StatelessWidget {
 String _badgeLabel(int count) => count > 99 ? '99+' : count.toString();
 
 ButtonStyle _headerIconButtonStyle() => IconButton.styleFrom(
-      foregroundColor: Colors.white,
-      backgroundColor: Colors.transparent,
-      hoverColor: Colors.white.withValues(alpha: 0.12),
-      highlightColor: Colors.white.withValues(alpha: 0.14),
-    );
+  foregroundColor: Colors.white,
+  backgroundColor: Colors.transparent,
+  hoverColor: Colors.white.withValues(alpha: 0.12),
+  highlightColor: Colors.white.withValues(alpha: 0.14),
+);

@@ -177,7 +177,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesNativeBillingInfo.
   ///
   /// In en, this message translates to:
-  /// **'Test plan preferences are saved to your account. Checkout takes place separately on the Web. Return here to see your subscription status.'**
+  /// **'This store build saves your plan preference and synchronizes subscription status. Checkout is not available in this build.'**
   String get servicesNativeBillingInfo;
 
   /// No description provided for @servicesPlanSaved.
@@ -1377,7 +1377,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceBillingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Your profile can be prepared for free. Plan selection does not activate access. During testing, an administrator can assign a test plan.'**
+  /// **'Preparing your profile is free. A plan preference does not activate a subscription.'**
   String get serviceBillingUnavailable;
 
   /// No description provided for @serviceBillingChangeBlocked.

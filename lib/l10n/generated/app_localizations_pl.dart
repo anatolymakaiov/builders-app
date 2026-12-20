@@ -50,7 +50,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Wybrany plan testowy zostaje zapisany na koncie. Konfiguracja odbywa się osobno w wersji internetowej. Tutaj widać status subskrypcji.';
+      'Ta wersja zapisuje preferowany plan i synchronizuje status subskrypcji. Zakup subskrypcji nie jest w niej dostępny.';
 
   @override
   String get servicesPlanSaved =>
@@ -671,7 +671,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'Utworzenie profilu jest bezpłatne. Wybór planu nie aktywuje dostępu. Podczas testów administrator może przyznać plan testowy.';
+      'Utworzenie profilu jest bezpłatne. Wybór preferowanego planu nie aktywuje subskrypcji.';
 
   @override
   String get serviceBillingChangeBlocked =>

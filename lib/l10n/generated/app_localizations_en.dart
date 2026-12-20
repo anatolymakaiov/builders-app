@@ -50,7 +50,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Test plan preferences are saved to your account. Checkout takes place separately on the Web. Return here to see your subscription status.';
+      'This store build saves your plan preference and synchronizes subscription status. Checkout is not available in this build.';
 
   @override
   String get servicesPlanSaved =>
@@ -668,7 +668,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'Your profile can be prepared for free. Plan selection does not activate access. During testing, an administrator can assign a test plan.';
+      'Preparing your profile is free. A plan preference does not activate a subscription.';
 
   @override
   String get serviceBillingChangeBlocked =>

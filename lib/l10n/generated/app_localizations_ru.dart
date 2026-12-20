@@ -50,7 +50,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesNativeBillingInfo =>
-      'Выбранный тестовый тариф сохраняется в аккаунте. Оформление выполняется отдельно в веб-версии. Здесь отображается статус подписки.';
+      'Эта сборка сохраняет выбранный тариф и синхронизирует статус подписки. Оформление подписки в ней недоступно.';
 
   @override
   String get servicesPlanSaved =>
@@ -670,7 +670,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get serviceBillingUnavailable =>
-      'Подготовка профиля бесплатна. Выбор тарифа не активирует доступ. Во время тестирования администратор может назначить тестовый тариф.';
+      'Подготовка профиля бесплатна. Выбор предпочтительного тарифа не активирует подписку.';
 
   @override
   String get serviceBillingChangeBlocked =>

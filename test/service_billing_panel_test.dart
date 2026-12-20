@@ -35,6 +35,8 @@ Widget app(
   ServiceBillingRepository repo, {
   required bool web,
   String locale = 'en',
+  bool desktop = false,
+  Future<bool> Function(String)? onPreferred,
 }) => MaterialApp(
   theme: WebTheme.light,
   locale: Locale(locale),
@@ -42,12 +44,84 @@ Widget app(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   home: Scaffold(
     body: SingleChildScrollView(
-      child: ServiceBillingPanel(repository: repo, allowBrowserCheckout: web),
+      child: ServiceBillingPanel(
+        repository: repo,
+        allowBrowserCheckout: web,
+        desktopLayout: desktop,
+        onPlanPreferred: onPreferred,
+      ),
     ),
   ),
 );
 
 void main() {
+  testWidgets('native trial eligibility does not hide plan preferences', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final selected = <String>[];
+    final repo = ServiceBillingRepository(
+      call: (name, _) async {
+        expect(name, 'getServiceProviderBilling');
+        return {
+          'status': 'inactive',
+          'canStartTrial': true,
+          'plans': [basic, professional, featured],
+        };
+      },
+    );
+    await tester.pumpWidget(
+      app(
+        repo,
+        web: false,
+        onPreferred: (id) async {
+          selected.add(id);
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Select plan'), findsNWidgets(3));
+    await tester.ensureVisible(find.text('Select plan').last);
+    await tester.tap(find.text('Select plan').last);
+    await tester.pumpAndSettle();
+    expect(selected, ['service_featured']);
+    expect(find.text('Open secure test setup'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('desktop plans and actions align horizontally', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repo = ServiceBillingRepository(
+      call: (_, __) async => {
+        'status': 'inactive',
+        'sandboxCheckout': true,
+        'canStart': true,
+        'plans': [basic, professional, featured],
+      },
+    );
+    await tester.pumpWidget(app(repo, web: true, desktop: true));
+    await tester.pumpAndSettle();
+    final cards = find.byType(Card);
+    final actions = find.widgetWithText(FilledButton, 'Select plan');
+    expect(cards, findsNWidgets(3));
+    expect(actions, findsNWidgets(3));
+    expect(
+      tester.getRect(cards.first).width,
+      closeTo(tester.getRect(cards.last).width, 0.1),
+    );
+    expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.last).dy);
+    expect(
+      tester.getBottomLeft(actions.first).dy,
+      tester.getBottomLeft(actions.last).dy,
+    );
+    expect(tester.takeException(), isNull);
+  });
   test(
     'staging Web options fail closed instead of using the production project',
     () {

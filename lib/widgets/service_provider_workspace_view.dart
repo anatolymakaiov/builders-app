@@ -16,8 +16,13 @@ import '../services/service_billing_repository.dart';
 import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_profile_widgets.dart';
+import '../theme/app_cards.dart';
 import '../theme/app_theme.dart' show AppColors;
 import '../theme/stroyka_background.dart';
+import '../web_app/portrait/portrait_web_layout.dart';
+import '../web_app/shell/web_top_navigation.dart';
+import '../web_app/theme/web_breakpoints.dart';
+import '../web_app/theme/web_theme.dart';
 import 'mobile_language_menu.dart';
 import 'legal_documents.dart';
 import 'service_provider_picker.dart';
@@ -46,6 +51,7 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
     this.repository,
     this.catalogue,
     this.billingRepository,
+    this.webPresentation = kIsWeb,
   });
 
   final String uid;
@@ -54,6 +60,7 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
   final ServiceProviderWorkspaceRepository? repository;
   final ServiceTaxonomyRepository? catalogue;
   final ServiceBillingRepository? billingRepository;
+  final bool webPresentation;
 
   @override
   State<ServiceProviderWorkspaceView> createState() => _WorkspaceState();
@@ -1071,7 +1078,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           (1, s.servicesSelect),
           (3, s.townCity),
           (4, s.contacts),
-          (7, s.servicesProfessional),
+          (7, s.servicesProfessionalHeading),
           (8, s.photos),
         ])
           ChoiceChip(
@@ -1143,6 +1150,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             'bio': workspace.text('bio'),
             'townCity': workspace.text('townCity'),
             'spokenLanguages': workspace.text('spokenLanguages'),
+            'professionalInfo': workspace.text('professionalInfo'),
+            'professionalDetails': {
+              for (final key in _professionalFields)
+                if (key != 'professionalInfo' && workspace.text(key).isNotEmpty)
+                  key: workspace.text(key),
+            },
             'online': workspace.enabled('online'),
             'inPerson': workspace.enabled('inPerson'),
             'rating': summary.data?['rating'],
@@ -1220,13 +1233,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           ),
           photos: _photoGrid(s, editing: false),
           reviews: const ServiceProviderReviewsPanel(),
-          privateDetails: workspace.enabled('publishProfessionalInfo')
-              ? null
-              : workspace.text('professionalInfo').isEmpty
-              ? null
-              : Text(
-                  '${s.servicesProfessional} (${s.servicesHidden}): ${workspace.text('professionalInfo')}',
-                ),
         ),
       ),
     ]);
@@ -1262,7 +1268,53 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
+        final desktop =
+            widget.webPresentation &&
+            constraints.maxWidth >= WebBreakpoints.narrow &&
+            resolveWebPresentationMode(
+                  viewport: Size(constraints.maxWidth, constraints.maxHeight),
+                  isWeb: true,
+                  uri: Uri.base,
+                ) ==
+                WebPresentationMode.desktop;
+        final wide = !widget.webPresentation && constraints.maxWidth >= 760;
+        void switchAccount() {
+          if (_editingProfile || _busy || _mediaBusy) return;
+          showAccountSwitcher(
+            context,
+            web: widget.webPresentation,
+            onCreateNewAccount: () async {
+              await MultiAccountService().prepareCreateNewAccount();
+              await _signOut();
+            },
+          );
+        }
+
+        void editProfile() {
+          if (_busy || _mediaBusy) return;
+          setState(() {
+            _editingProfile = true;
+            _edit = 2;
+          });
+          _top();
+        }
+
+        final actions = <Widget>[
+          if (!complete) const MobileLanguageMenu(),
+          if (complete)
+            ServiceReviewInboxButton(uid: widget.uid, catalogue: _catalogue),
+          if (complete && _tab == 3 && !_editingProfile)
+            IconButton(
+              tooltip: s.editProfile,
+              onPressed: _busy || _mediaBusy ? null : editProfile,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          IconButton(
+            onPressed: _busy || _mediaBusy || _editingProfile ? null : _signOut,
+            tooltip: s.servicesSignOut,
+            icon: const Icon(Icons.logout),
+          ),
+        ];
         final content = _loadError
             ? _column([
                 Text(s.servicesCouldNotSave),
@@ -1292,6 +1344,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                 1 => const ServiceProviderReviewsPanel(),
                 2 => _column([
                   ServiceBillingPanel(
+                    desktopLayout: desktop,
                     repository: _billingRepo,
                     preferredPlanId: workspace.preferredPlanId,
                     onPlanPreferred: (id) => _save(preferredPlanId: id),
@@ -1316,74 +1369,92 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           minimumSize: const Size(0, 44),
         );
-        return PopScope(
+        final view = PopScope(
           canPop: !_editingProfile,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && _editingProfile) _cancelProfileEdit(s);
           },
           child: Theme(
-            data: theme.copyWith(
-              outlinedButtonTheme: OutlinedButtonThemeData(style: actionStyle),
-              dialogTheme: theme.dialogTheme.copyWith(
-                backgroundColor: AppColors.surface,
-                surfaceTintColor: Colors.transparent,
-              ),
-              inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-                filled: true,
-                fillColor: AppColors.surface,
-              ),
-            ),
-            child: Scaffold(
-              appBar: AppBar(
-                automaticallyImplyLeading: false,
-                title: complete
-                    ? AccountIdentityButton(
-                        name: workspace!.text('displayName'),
-                        onPressed: () {
-                          if (_editingProfile || _busy || _mediaBusy) return;
-                          showAccountSwitcher(
-                            context,
-                            web: kIsWeb,
-                            onCreateNewAccount: () async {
-                              await MultiAccountService()
-                                  .prepareCreateNewAccount();
-                              await _signOut();
-                            },
-                          );
-                        },
-                      )
-                    : Text(s.serviceProviderRole),
-                actions: [
-                  if (!complete) const MobileLanguageMenu(),
-                  if (complete)
-                    ServiceReviewInboxButton(
-                      uid: widget.uid,
-                      catalogue: _catalogue,
+            data: desktop
+                ? WebTheme.light
+                : theme.copyWith(
+                    outlinedButtonTheme: OutlinedButtonThemeData(
+                      style: actionStyle,
                     ),
-                  if (complete && _tab == 3 && !_editingProfile)
-                    IconButton(
-                      tooltip: s.editProfile,
-                      onPressed: _busy || _mediaBusy
-                          ? null
-                          : () {
-                              setState(() {
-                                _editingProfile = true;
-                                _edit = 2;
-                              });
-                              _top();
-                            },
-                      icon: const Icon(Icons.edit_outlined),
+                    dialogTheme: theme.dialogTheme.copyWith(
+                      backgroundColor: AppColors.surface,
+                      surfaceTintColor: Colors.transparent,
                     ),
-                  IconButton(
-                    onPressed: _busy || _mediaBusy || _editingProfile
-                        ? null
-                        : _signOut,
-                    tooltip: s.servicesSignOut,
-                    icon: const Icon(Icons.logout),
+                    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                      filled: true,
+                      fillColor: AppColors.surface,
+                    ),
                   ),
-                ],
-              ),
-              bottomNavigationBar: !complete || wide
+            child: Scaffold(
+              appBar: desktop
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(87),
+                      child: WebTopNavigation(
+                        selected: WebSection.chats,
+                        onSelected: (_) {},
+                        role: 'service_provider',
+                        avatar: const SizedBox.shrink(),
+                        onPostJob: () {},
+                        onNotifications: () {},
+                        onAccountDestination: (_) => switchAccount(),
+                        onProfile: () => select(3),
+                        onSignOut: _signOut,
+                        customDestinations: [
+                          if (complete)
+                            for (var i = 0; i < labels.length; i++)
+                              (
+                                label: labels[i],
+                                icon: destinations[i],
+                                selected: i == _tab,
+                                onTap: () => select(i),
+                              ),
+                        ],
+                        customActions: Theme(
+                          data: WebTheme.light.copyWith(
+                            appBarTheme: const AppBarTheme(
+                              foregroundColor: Colors.white,
+                            ),
+                            iconButtonTheme: IconButtonThemeData(
+                              style: IconButton.styleFrom(
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (complete)
+                                SizedBox(
+                                  width: constraints.maxWidth >= 1180
+                                      ? 150
+                                      : 90,
+                                  child: AccountIdentityButton(
+                                    name: workspace!.text('displayName'),
+                                    onPressed: switchAccount,
+                                  ),
+                                ),
+                              ...actions,
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : AppBar(
+                      automaticallyImplyLeading: false,
+                      title: complete
+                          ? AccountIdentityButton(
+                              name: workspace!.text('displayName'),
+                              onPressed: switchAccount,
+                            )
+                          : Text(s.serviceProviderRole),
+                      actions: actions,
+                    ),
+              bottomNavigationBar: !complete || wide || desktop
                   ? null
                   : NavigationBar(
                       selectedIndex: _tab,
@@ -1414,24 +1485,50 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                       ),
                     Expanded(
                       child: complete && _tab == 0 && widget.repository == null
-                          ? ServiceConversationInbox(
-                              key: ValueKey(widget.uid),
-                              uid: widget.uid,
-                              provider: true,
+                          ? Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: desktop
+                                      ? WebBreakpoints.desktopMaxWidth
+                                      : double.infinity,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: desktop
+                                        ? WebBreakpoints.gutter(
+                                            constraints.maxWidth,
+                                          )
+                                        : 0,
+                                  ),
+                                  child: ServiceConversationInbox(
+                                    key: ValueKey(widget.uid),
+                                    uid: widget.uid,
+                                    provider: true,
+                                  ),
+                                ),
+                              ),
                             )
                           : Align(
                               alignment: Alignment.topCenter,
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 780,
+                                constraints: BoxConstraints(
+                                  maxWidth: desktop
+                                      ? WebBreakpoints.desktopMaxWidth
+                                      : 780,
                                 ),
                                 child: ListView(
                                   controller: _scroll,
-                                  padding: const EdgeInsets.all(16),
+                                  padding: EdgeInsets.all(
+                                    desktop
+                                        ? WebBreakpoints.gutter(
+                                            constraints.maxWidth,
+                                          )
+                                        : 16,
+                                  ),
                                   keyboardDismissBehavior:
                                       ScrollViewKeyboardDismissBehavior.onDrag,
                                   children: [
-                                    if (complete && _tab == 3)
+                                    if (desktop || (complete && _tab == 3))
                                       Material(
                                         type: MaterialType.transparency,
                                         child: content,
@@ -1455,6 +1552,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             ),
           ),
         );
+        return desktop ? FlatStroykaCards(child: view) : view;
       },
     );
   }

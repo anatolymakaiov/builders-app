@@ -13,6 +13,7 @@ import 'package:test_app/services/service_provider_workspace.dart';
 import 'package:test_app/services/service_billing_repository.dart';
 import 'package:test_app/services/service_taxonomy_repository.dart';
 import 'package:test_app/web_app/theme/web_theme.dart';
+import 'package:test_app/web_app/shell/web_top_navigation.dart';
 import 'package:test_app/widgets/mobile_language_menu.dart';
 import 'package:test_app/widgets/service_provider_picker.dart';
 import 'package:test_app/widgets/service_provider_workspace_view.dart';
@@ -354,12 +355,22 @@ void main() {
               uid: 'provider',
               onSignOut: () async {},
               repository: repo,
+              webPresentation: true,
             ),
           ),
         );
         await tester.pumpAndSettle();
         final s = AppLocalizations.of(
           tester.element(find.byType(ServiceProviderWorkspaceView)),
+        );
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          find.byType(WebTopNavigation),
+          width == 1440 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(NavigationBar),
+          width == 1440 ? findsNothing : findsOneWidget,
         );
         await tester.tap(find.text(s.profile).last);
         await tester.pumpAndSettle();
