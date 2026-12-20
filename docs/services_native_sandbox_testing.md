@@ -20,4 +20,18 @@ accept the trial and renewal terms, complete hosted setup, then return to the
 app. Billing refreshes on resume; publication eligibility is determined by the
 server. A preference alone does not activate a subscription.
 
+For an iPhone, use the attached Flutter debug session for the manual test. The
+development build uses the existing app identifier and can replace the installed
+TestFlight build. Do not uninstall the app or clear its data to prepare the test.
+An iPhone must be connected, trusted and unlocked when launching the debug app.
+
+To verify the native consent, launch and return path without making a payment
+request or using a real trial:
+
+```sh
+flutter test --no-pub --dart-define=STROYKA_INTERNAL_SERVICES_SANDBOX=true \
+  test/service_billing_panel_test.dart \
+  --plain-name 'native debug Sandbox starts checkout and refreshes on return'
+```
+
 Do not consume an existing tester's remaining trial during automated checks.

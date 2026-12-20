@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_app/l10n/generated/app_localizations.dart';
 import 'package:test_app/services/service_billing_repository.dart';
@@ -55,6 +56,100 @@ Widget app(
 );
 
 void main() {
+  testWidgets('native debug Sandbox starts checkout and refreshes on return', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final launched = <String>[];
+    var pending = false;
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
+      call,
+    ) async {
+      expect(call.method, 'launch');
+      final args = call.arguments as Map;
+      expect(args['useSafariVC'], false);
+      expect(args['useWebView'], false);
+      launched.add(args['url'] as String);
+      return true;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        launcher,
+        null,
+      ),
+    );
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        expect(data['nativeSandboxTest'], true);
+        calls.add(name);
+        if (name == 'startServiceProviderSandboxBilling') {
+          expect(data['planId'], 'service_basic');
+          expect(data['accepted'], true);
+          pending = true;
+          return {
+            'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing/test',
+          };
+        }
+        final confirmed = name == 'refreshServiceProviderSandboxBilling';
+        return {
+          'status': confirmed
+              ? 'trial'
+              : pending
+              ? 'pending'
+              : 'inactive',
+          'sandboxCheckout': true,
+          'sandboxManagement': true,
+          'sandboxTrialAvailable': !pending,
+          'canStart': !pending,
+          'entitled': confirmed,
+          'plans': [basic, professional, featured],
+          if (pending) 'currentPlan': basic,
+        };
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ServiceBillingPanel(
+              repository: repo,
+              onPlanPreferred: (_) async =>
+                  throw StateError('Preference is not checkout'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Select plan'), findsNWidgets(3));
+    await tester.tap(find.text('Select plan').first);
+    await tester.pumpAndSettle();
+    expect(calls, ['getServiceProviderBilling']);
+    expect(launched, isEmpty);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Set up test Direct Debit'),
+    );
+    await tester.pumpAndSettle();
+    expect(launched, ['https://pay-sandbox.gocardless.com/billing/test']);
+    expect(find.text('Pending'), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(calls, [
+      'getServiceProviderBilling',
+      'startServiceProviderSandboxBilling',
+      'getServiceProviderBilling',
+      'refreshServiceProviderSandboxBilling',
+    ]);
+    expect(find.text('Pending'), findsNothing);
+    expect(find.text('Trial active'), findsOneWidget);
+  }, skip: !ServiceBillingRepository.internalNativeSandbox);
+
   testWidgets('native trial eligibility does not hide plan preferences', (
     tester,
   ) async {
