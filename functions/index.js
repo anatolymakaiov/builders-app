@@ -38,6 +38,7 @@ const {createServiceConversations} = require("./service_conversations");
 const {createServiceReviews} = require("./service_reviews");
 const {createProviderStats} = require("./service_provider_stats");
 const {createServiceBilling} = require("./service_billing");
+const {errorMetadata: servicesApiError, credentialShape} = require("./service_billing_diagnostics");
 const {createServiceAdmin} = require("./service_admin");
 const {createServiceAdminMedia} = require("./service_admin_media");
 const {withServiceTesterAccess} = require("./service_tester_access");
@@ -923,18 +924,45 @@ if (servicesSandboxStaging) {
   const options = serviceResources({secrets: [serviceSandboxToken],
     timeoutSeconds: 110, memory: "256MiB", maxInstances: 3});
   exports.startServiceProviderSandboxBilling = onCall(options, servicesBilling.start);
-  exports.refreshServiceProviderSandboxBilling = onCall(options, servicesBilling.refresh);
+  exports.refreshServiceProviderSandboxBilling = onCall(options, async (request) => {
+    if (request.data?.diagnoseSandbox !== true) return servicesBilling.refresh(request);
+    // The probe is a fixed read-only operation, accessible only to a staging
+    // administrator. It is independent of the checkout activation flag.
+    if (!request.auth?.uid || !servicesSandboxOrigin() ||
+        request.rawRequest.get("origin") !== servicesSandboxOrigin()) {
+      throw new HttpsError("permission-denied", "Staging administrator required.");
+    }
+    const identity = (await getFirestore().doc("users/" + request.auth.uid).get()).data();
+    if (!isActiveUserDocument(identity) || identity.role !== "admin") {
+      throw new HttpsError("permission-denied", "Staging administrator required.");
+    }
+    const token = serviceSandboxToken.value();
+    const shape = credentialShape(token);
+    let diagnostic = null;
+    try {
+      await goCardlessGet("/creditors?limit=1", token, {privateErrors: true,
+        onDiagnostic: (value) => { diagnostic = value; }});
+    } catch (_) {
+      if (!diagnostic) diagnostic = {status: null, category: "transport_or_header_error"};
+    }
+    return {operation: "creditors_read", credential: shape, result: diagnostic};
+  });
   exports.changeServiceProviderSandboxPlan = onCall(options, servicesBilling.change);
   exports.cancelServiceProviderSandboxBilling = onCall(options, servicesBilling.cancel);
   exports.serviceProviderSandboxWebhook = onRequest({
     ...options, secrets: [serviceSandboxToken, webhookSecret],
   }, async (request, response) => {
     if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);
-    if (request.get("Origin") !== GOCARDLESS_SANDBOX_API_BASE) return response.sendStatus(401);
+    const origin = request.get("Origin");
+    const originCategory = origin === GOCARDLESS_SANDBOX_API_BASE ? "sandbox" : !origin ? "absent" : "other";
+    if (originCategory !== "sandbox") {
+      console.info("SERVICES_SANDBOX_WEBHOOK", {status: 401, origin: originCategory});
+      return response.sendStatus(401);
+    }
     try {
       const status = await servicesBilling.webhook(request.rawBody, request.get("Webhook-Signature"),
         webhookSecret.value());
-      console.info("SERVICES_SANDBOX_WEBHOOK", {status});
+      console.info("SERVICES_SANDBOX_WEBHOOK", {status, origin: originCategory});
       return response.sendStatus(status);
     } catch (_) {
       return response.sendStatus(503);
@@ -2358,7 +2386,7 @@ async function goCardlessPost(path, payload, accessToken, idempotencyKey, option
           .find((item) => item === path);
         if (collection) return goCardlessGet(collection + "/" + conflict, accessToken, options);
       }
-      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "POST", status: response.status});
+      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "POST", ...servicesApiError(response.status, body)});
       throw new HttpsError("unavailable", "Services Sandbox operation was not confirmed.");
     }
     console.error(
@@ -2420,7 +2448,9 @@ async function goCardlessGet(path, accessToken, options = {}) {
 
   if (!response.ok) {
     if (options.privateErrors) {
-      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "GET", status: response.status});
+      const diagnostic = servicesApiError(response.status, body);
+      console.warn("SERVICES_SANDBOX_API_ERROR", {method: "GET", ...diagnostic});
+      options.onDiagnostic?.(diagnostic);
       throw new HttpsError("unavailable", "Could not refresh Services Sandbox billing.");
     }
     console.error(
@@ -2438,6 +2468,7 @@ async function goCardlessGet(path, accessToken, options = {}) {
     );
   }
 
+  if (options.privateErrors) options.onDiagnostic?.({status: response.status, code: null, type: null, reasons: []});
   return body;
 }
 

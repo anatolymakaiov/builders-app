@@ -251,3 +251,38 @@ and synthetic customer information. After return, refresh Billing. No trial
 entitlement appears until the mandate and subscription have been verified by
 the backend. Complete the remaining lifecycle acceptance gates above using
 the actual Sandbox, not administrative grants.
+
+## Authentication diagnosis: 2026-12-20
+
+- The owner approved the narrowly scoped standard Cloud Run invocation IAM
+  correction for `serviceProviderRegistrationAvailable`. Its response contains
+  only a registration availability boolean. HTTP 200 and authenticated Provider
+  Web entry were verified after the correction.
+- Redeployed only the five existing Services Sandbox billing/webhook functions.
+  They use Node.js 24, runtime identity `701057393811-compute@developer.gserviceaccount.com`,
+  version 1 of the dedicated staging token (enabled), and zero to three instances.
+  Each new revision receives 100% of its traffic. The diagnostic refresh revision
+  was `refreshserviceprovidersandboxbilling-00002-ges`.
+- An authenticated staging administrator can call
+  `refreshServiceProviderSandboxBilling` with `{diagnoseSandbox: true}` from the
+  configured staging origin even while checkout is disabled. It performs only
+  `GET https://api-sandbox.gocardless.com/creditors?limit=1` and returns safe
+  status/category metadata and boolean credential-format checks, never creditor
+  information or credential material. Non-admin access was rejected with 403.
+- Actual read-only result: HTTP 401, error code 401, type `invalid_api_usage`,
+  reason `access_token_not_found`. The bound value is present and has no
+  whitespace, Bearer prefix or wrapping quotes. The outgoing header is
+  constructed as `Authorization: Bearer <bound secret>` with API version
+  `2015-07-06`. This establishes that GoCardless does not recognize the token
+  in Sandbox independently of subscription payload or creation. The exact
+  reason for the token's invalidity (wrong environment, revoked/deleted or
+  otherwise unrecognized) cannot be determined from this response alone.
+  No rotation or secret mutation was performed. See the official
+  [GoCardless API FAQs](https://support.gocardless.com/hc/en-ca/articles/17144694410652-API-FAQs).
+- The [GoCardless Sandbox documentation](https://docs.gocardless.com/docs/developer-resources/testing-and-sandbox)
+  explicitly documents the Sandbox `Origin` header. The origin check remains,
+  alongside mandatory signature verification and resource ownership checks.
+  Deployed ingress rejected unsigned and invalid signature requests with 401.
+  An authentic dashboard-sent test webhook is still required to verify the
+  actual header and signature; diagnostics now record only origin category and
+  HTTP status. Checkout stays off until the external authentication gate passes.
