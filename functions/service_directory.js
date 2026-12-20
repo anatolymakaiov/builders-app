@@ -1,6 +1,7 @@
 "use strict";
 
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxVisible} = require("./service_billing_environment");
 
 const {isDeepStrictEqual} = require("node:util");
 const {COLLECTION, ID, hash, normalize} = require("./service_taxonomy");
@@ -206,7 +207,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     });
   }
 
-  async function details(db, ids, now) {
+  async function details(db, ids, now, viewerUid) {
     const flags = await db.doc(FLAGS).get();
     const collections = ["users", PRIVATE, ENTITLEMENTS,
       "service_provider_review_summaries", "service_provider_public_media"];
@@ -215,7 +216,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     for (let i = 0; i < ids.length; i++) {
       const docs = snapshots.slice(i * collections.length, (i + 1) * collections.length);
       const rights = docs[2].data();
-      if (rights?.source === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) continue;
+      if (!sandboxVisible(rights, flags, ids[i], viewerUid)) continue;
       const grant = listing(rights, now);
       const profile = grant && publicProviderProjection(ids[i], docs[0].data(), docs[1].data());
       if (!profile) continue;
@@ -311,7 +312,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
         within.set(id, miles(origin, row.area));
       }
     }
-    const rows = await details(db, [...within.keys()], now);
+    const rows = await details(db, [...within.keys()], now, uid);
     const catalogue = await loadTaxonomy(db, serviceId ? [serviceId, ...previous.map((row) => row.id)] :
       rows.flatMap(({profile}) => profile.serviceIds));
     const results = [];
@@ -359,16 +360,16 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     }), nextCursor: page.length > 20 ? page[19].id : null};
   }
   async function listReviews(request) {
-    const {db} = await viewer(request);
+    const {db, uid} = await viewer(request);
     const {providerId, cursor} = request.data || {};
     if (!validProvider(providerId)) invalid();
-    if (!await visibleProfile(db, providerId, clock())) {
+    if (!await visibleProfile(db, providerId, clock(), uid)) {
       throw error("not-found", "Profile unavailable.");
     }
     return reviewPage(db, providerId, cursor);
   }
-  async function visibleProfile(db, id, now) {
-    const [row] = await details(db, [id], now);
+  async function visibleProfile(db, id, now, viewerUid) {
+    const [row] = await details(db, [id], now, viewerUid);
     if (!row) return null;
     const catalogue = await loadTaxonomy(db, row.profile.serviceIds);
     const services = matchedServices(row.profile, catalogue, {}, new Set(), row.approvals, now).map(brief);
@@ -378,24 +379,25 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const {db, uid} = await viewer(request);
     const id = request.data?.providerId;
     if (!validProvider(id)) invalid();
-    const row = await visibleProfile(db, id, clock());
+    const row = await visibleProfile(db, id, clock(), uid);
     if (!row) throw error("not-found", "Profile unavailable.");
     const reviews = await reviewPage(db, id);
     if (onView) await onView(db, uid, id, "view").catch(() => {});
     const {displayName, bio, location, spokenLanguages, online, inPerson, contacts,
-      providerType, professionalInfo, professionalDetails} = row.profile;
+      providerType, professionalInfo, professionalDetails, professionalDocuments} = row.profile;
     return {providerId: id, displayName, bio, providerType, townCity: location?.townCity ?? "",
       ...(professionalInfo ? {professionalInfo} : {}),
       ...(professionalDetails ? {professionalDetails} : {}),
+      ...(professionalDocuments?.length ? {professionalDocuments} : {}),
       spokenLanguages: spokenLanguages ?? "", online: online === true, inPerson: inPerson === true,
       contacts: contacts ?? {}, services: row.services, rating: row.rating, reviewCount: row.count,
       media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};
   }
   async function image(request) {
-    const {db} = await viewer(request);
+    const {db, uid} = await viewer(request);
     const {providerId, id} = request.data || {};
     if (!validProvider(providerId) || typeof id !== "string" || !MEDIA_ID.test(id)) invalid();
-    const row = await visibleProfile(db, providerId, clock());
+    const row = await visibleProfile(db, providerId, clock(), uid);
     if (!row || ![row.media.logo, row.media.cover, ...row.media.gallery].includes(id)) {
       throw error("not-found", "Image unavailable.");
     }
@@ -416,7 +418,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     const {providerId, reason, note} = request.data || {};
     if (!validProvider(providerId) || !REASONS.has(reason) ||
         (note != null && (typeof note !== "string" || note.length > 600))) invalid();
-    if (!await visibleProfile(db, providerId, clock())) throw error("not-found", "Profile unavailable.");
+    if (!await visibleProfile(db, providerId, clock(), uid)) throw error("not-found", "Profile unavailable.");
     const day = new Date(clock()).toISOString().slice(0, 10);
     const limit = db.collection("service_provider_report_limits").doc(hash(uid));
     const ref = db.collection("service_provider_reports").doc(hash([uid, providerId, reason, day].join("|")));

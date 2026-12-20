@@ -751,6 +751,9 @@ service cloud.firestore {
     match /service_provider_entitlements/{providerId} {
       allow read, write: if false;
     }
+    match /service_provider_documents/{providerId}/{document=**} {
+      allow read, write: if false;
+    }
     match /service_provider_billing/{id} { allow read, write: if false; }
     match /service_plan_catalogue/{id} { allow read, write: if false; }
     match /service_billing_provider_resources/{id} { allow read, write: if false; }

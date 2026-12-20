@@ -1,6 +1,7 @@
 "use strict";
 
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxVisible} = require("./service_billing_environment");
 
 const {ROLE, PRIVATE, eligibleProvider, publicProviderProjection, TYPES} =
   require("./service_provider_profiles");
@@ -79,8 +80,8 @@ function snapshot(data, identity, owner) {
 
 function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
   const directory = createDirectory({db: getDb, error, clock: now});
-  const entitlementAvailable = (rights, flags) => !!listing(rights, now()) &&
-    (rights.source !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true);
+  const entitlementAvailable = (rights, flags, uid) => !!listing(rights, now()) &&
+    sandboxVisible(rights, flags, uid, uid);
   function uid(request) {
     if (!request.auth?.uid) throw error("unauthenticated", "Sign in required.");
     return request.auth.uid;
@@ -96,7 +97,7 @@ function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
     }
   };
   async function publication(db, owner, identity, profile, flag, rights, bill, verifiedEmail) {
-    const entitled = entitlementAvailable(rights, flag) && bill?.suspended !== true;
+    const entitled = entitlementAvailable(rights, flag, owner) && bill?.suspended !== true;
     const missing = completion(profile);
     const review = profile.publicationState;
     const note = review === "changes_requested" ? profile.moderatorNote || "" : "";
@@ -110,7 +111,7 @@ function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
     else if (expired) status = "expired";
     else if (review === "pending" && entitled) status = "pending";
     else if (entitled && review === "published" && serviceFeature(flag, "publicDirectory") &&
-        await directory.visibleProfile(db, owner, now())) status = "published";
+        await directory.visibleProfile(db, owner, now(), owner)) status = "published";
     return {...snapshot(profile, identity, owner), publication: {status, entitled, missing, note,
       requiresVerifiedEmail: verifiedEmail !== true,
       canRequestReview: entitled &&
@@ -222,7 +223,7 @@ function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
         if (input.action === "request_review" && (next.listingSuspended === true || bill.get("suspended") === true)) {
           throw error("failed-precondition", "Publication is suspended.");
         }
-        if (input.action === "request_review" && !entitlementAvailable(rights.data(), flag)) {
+        if (input.action === "request_review" && !entitlementAvailable(rights.data(), flag, owner)) {
           throw error("failed-precondition", "Active Services entitlement required.", {missing: ["activeEntitlement"]});
         }
         if (input.action === "request_review" && request.auth.token?.email_verified !== true) {
@@ -243,7 +244,7 @@ function createProviderWorkspace(getDb, error, serverTime, now = Date.now) {
           (Object.keys(patch).some((key) => key === "location" ?
             patch.location.townCity !== before.location?.townCity : patch[key] !== before[key]) ||
             (requested != null && JSON.stringify(next.serviceIds) !== JSON.stringify(before.serviceIds)))) {
-        next.publicationState = entitlementAvailable(rights.data(), flag) ? "pending" : "draft";
+        next.publicationState = entitlementAvailable(rights.data(), flag, owner) ? "pending" : "draft";
       }
       next.updatedAt = serverTime();
       tx.set(document.ref, next);

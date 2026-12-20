@@ -33,6 +33,7 @@ const {publicProfile} = require("./profile_projections");
 const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {createProviderWorkspace} = require("./service_provider_workspace");
 const {createProviderMedia} = require("./service_provider_media");
+const {createProviderDocuments} = require("./service_provider_documents");
 const {createDirectory} = require("./service_directory");
 const {createServiceConversations} = require("./service_conversations");
 const {createServiceReviews} = require("./service_reviews");
@@ -42,7 +43,7 @@ const {errorMetadata: servicesApiError, credentialShape} = require("./service_bi
 const {createServiceAdmin} = require("./service_admin");
 const {createServiceAdminMedia} = require("./service_admin_media");
 const {withServiceTesterAccess} = require("./service_tester_access");
-const {isStagingProject, stageOrigin} = require("./service_billing_environment");
+const {isStagingProject, stageOrigin, testOrigin} = require("./service_billing_environment");
 const {PRIVATE: serviceProviderAccounts, isServiceProvider, eligibleProvider,
   canUseEmploymentFeatures, syncProviderProjection} =
   require("./service_provider_profiles");
@@ -105,6 +106,10 @@ exports.listServiceProviderMedia = serviceCall(providerMedia.list);
 exports.readServiceProviderMedia = serviceCall(providerMedia.read, {memory: "256MiB", concurrency: 4, maxInstances: 6});
 exports.addServiceProviderMedia = serviceCall(providerMedia.add, {memory: "256MiB", concurrency: 4, maxInstances: 6});
 exports.removeServiceProviderMedia = serviceCall(providerMedia.remove);
+exports.manageServiceProviderDocuments = serviceCall(createProviderDocuments({db: () => getFirestore(),
+  bucket: () => getStorage().bucket(), active: isActiveUserDocument,
+  error: (code, message) => new HttpsError(code, message), stamp: (time) => Timestamp.fromMillis(time)}),
+  {memory: "256MiB", concurrency: 2, maxInstances: 3});
 
 const serviceTaxonomy = createTaxonomyHandlers(() => getFirestore(),
   (code, message) => new HttpsError(code, message),
@@ -884,13 +889,17 @@ exports.processAdminBroadcasts = onSchedule({schedule: "every 1 minutes",
 const idealPostcodesApiKey = productionSecret("IDEAL_POSTCODES_API_KEY");
 const goCardlessAccessToken = productionSecret("GOCARDLESS_ACCESS_TOKEN");
 const goCardlessWebhookSecret = productionSecret("GOCARDLESS_WEBHOOK_SECRET");
+const servicesProductionTest = functionsProject === "builder-jobs-app" &&
+  process.env.STROYKA_SERVICES_PRODUCTION_TEST === "true";
 const serviceSandboxToken = servicesSandboxStaging ?
-  defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN") : null;
+  defineSecret("STROYKA_SERVICES_GC_SANDBOX_TOKEN") : servicesProductionTest ?
+    defineSecret("STROYKA_SERVICES_GC_TEST_TOKEN") : null;
 const GOCARDLESS_SANDBOX_API_BASE = "https://api-sandbox.gocardless.com";
 const GOCARDLESS_API_VERSION = "2015-07-06";
 
 function servicesSandboxOrigin() {
-  return stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN, functionsProject);
+  return servicesProductionTest ? testOrigin("https://www.stroyka.uk", functionsProject) :
+    stageOrigin(process.env.STROYKA_SERVICES_SANDBOX_ORIGIN, functionsProject);
 }
 const servicesBilling = createServiceBilling({
   db: () => getFirestore(),
@@ -899,6 +908,7 @@ const servicesBilling = createServiceBilling({
   verify: verifyGoCardlessWebhookSignature,
   stamp: (time) => Timestamp.fromMillis(time),
   checkoutOrigin: servicesSandboxOrigin,
+  productionTest: servicesProductionTest,
   returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + "/" : null,
   api: () => {
     if (!serviceSandboxToken || !servicesSandboxOrigin()) {
@@ -919,8 +929,9 @@ exports.startServiceProviderTrial = serviceCall(servicesBilling.startTrial);
 exports.cancelServiceProviderTrial = serviceCall(servicesBilling.cancelTrial);
 exports.setServiceProviderBillingAdmin = serviceCall(servicesBilling.changeAdmin);
 // Firebase validates declared parameters before applying deployment filters.
-if (servicesSandboxStaging) {
-  const webhookSecret = defineSecret("STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
+if (servicesSandboxStaging || servicesProductionTest) {
+  const webhookSecret = defineSecret(servicesProductionTest ?
+    "STROYKA_SERVICES_GC_TEST_WEBHOOK_SECRET" : "STROYKA_SERVICES_GC_SANDBOX_WEBHOOK_SECRET");
   const options = serviceResources({secrets: [serviceSandboxToken],
     timeoutSeconds: 110, memory: "256MiB", maxInstances: 3});
   exports.startServiceProviderSandboxBilling = onCall(options, servicesBilling.start);
@@ -949,7 +960,7 @@ if (servicesSandboxStaging) {
   });
   exports.changeServiceProviderSandboxPlan = onCall(options, servicesBilling.change);
   exports.cancelServiceProviderSandboxBilling = onCall(options, servicesBilling.cancel);
-  exports.serviceProviderSandboxWebhook = onRequest({
+  exports[servicesProductionTest ? "serviceProviderTestWebhook" : "serviceProviderSandboxWebhook"] = onRequest({
     ...options, secrets: [serviceSandboxToken, webhookSecret],
   }, async (request, response) => {
     if (request.method !== "POST") return response.set("Allow", "POST").sendStatus(405);

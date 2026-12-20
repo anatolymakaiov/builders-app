@@ -1,6 +1,7 @@
 "use strict";
 
 const {PRIVATE, eligibleProvider, publicProviderProjection} = require("./service_provider_profiles");
+const {sandboxVisible} = require("./service_billing_environment");
 const {COLLECTION, ID, normalize, plain} = require("./service_taxonomy");
 const {listing, validProvider} = require("./service_directory");
 const {completion} = require("./service_provider_workspace");
@@ -75,7 +76,7 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
     return {items: existing.map((row, i) => {
       const identity = related[1 + i * 2].data();
       const rights = related[2 + i * 2].data();
-      const grant = rights?.source === "gocardless_sandbox" && related[0].get("sandboxBillingEnabled") !== true ?
+      const grant = !sandboxVisible(rights, related[0], row.id, row.id) ?
         null : listing(rights, now());
       const account = row.data();
       const published = publicProviderProjection(row.id, identity, account);
@@ -217,7 +218,7 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
           } else {
             const [rights, flags] = await tx.getAll(db.collection(RIGHTS).doc(id), db.doc(FLAGS));
             if (completion(profile).length || profile.listingSuspended === true || !listing(rights.data(), now()) ||
-              (rights.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true)) {
+              !sandboxVisible(rights.data(), flags, id, id)) {
               throw error("failed-precondition", "Completed profile and active Services entitlement required.");
             }
             patch = {publicationState: "published", moderatorNote: ""};

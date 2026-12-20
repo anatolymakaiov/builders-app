@@ -1,6 +1,7 @@
 "use strict";
 
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxVisible} = require("./service_billing_environment");
 
 const {COLLECTION, ID, hash, normalize} = require("./service_taxonomy");
 const {validProvider, listing, serviceAllowed} = require("./service_directory");
@@ -107,7 +108,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
         link(db, uid), link(db, providerId), db.collection(COLLECTION).doc(serviceId),
         review(db, id), claim, duplicate, usage);
       if (!enabled(flags) || !customer(viewer) || !provider(owner, account) ||
-          (entitlement.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) ||
+          !sandboxVisible(entitlement.data(), flags, providerId, uid) ||
           !listing(entitlement.data(), now()) || sameGroup(myLink, theirLink) ||
           email === ownerEmail || email === accountEmail(owner.get("email"))) denied();
       const projection = publicProviderProjection(providerId, owner.data(), account.data());
@@ -313,7 +314,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       const key = doc.get("draft.serviceId");
       const services = [];
       if (listing(grant.data(), now()) && projection?.serviceIds.includes(key) &&
-          (grant.get("source") !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true)) {
+          sandboxVisible(grant.data(), flags, providerId, uid)) {
         const item = await db.collection(COLLECTION).doc(key).get();
         if (item.get("active") === true) services.push({id: key, name: item.get("name")});
       }

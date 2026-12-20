@@ -82,6 +82,12 @@ function publicProviderProjection(providerId, identity, account) {
     ...(account.publishProfessionalInfo === true ? {professionalDetails: Object.fromEntries(
       ["companyNumber", "professionalMembership", "registrationAuthority", "licenceNumber", "qualifications", "certificates", "professionalInsurance"]
         .filter((key) => text(account[key], 400)).map((key) => [key, text(account[key], 400)]))} : {}),
+    ...(Array.isArray(account.publishedDocuments) && account.publishedDocuments.length ? {
+      professionalDocuments: account.publishedDocuments.slice(0, 40).map((doc) => ({
+        kind: text(doc.kind, 32), name: text(doc.name, 120), issuer: text(doc.issuer, 120),
+        issued: text(doc.issued, 10), expires: text(doc.expires, 10),
+      })).filter((doc) => doc.name),
+    } : {}),
     ...(account.spokenLanguages ? {spokenLanguages: text(account.spokenLanguages, 160)} : {})};
 }
 

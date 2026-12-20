@@ -27,6 +27,7 @@ import 'account_switcher.dart';
 import 'service_provider_profile_content.dart';
 import 'service_conversation_views.dart';
 import 'service_spoken_languages.dart';
+import 'service_provider_documents.dart';
 
 class _PendingPhoto {
   _PendingPhoto(this.bytes, this.kind);
@@ -528,6 +529,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _option('inPerson', s.servicesInPerson),
         if (!_editingProfile)
           _field('professionalInfo', s.servicesProfessional, lines: 3),
+        if (!_editingProfile && widget.repository == null)
+          ServiceProviderDocuments(providerId: widget.uid),
         if (!_editingProfile &&
             (['limited_company', 'training_organisation'].contains(_type) ||
                 _text['companyNumber']!.text.isNotEmpty)) ...[
@@ -1078,7 +1081,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         for (final key in _professionalFields)
           _field(key, labels[key]!, lines: key == 'professionalInfo' ? 3 : 1),
         _option('publishProfessionalInfo', s.servicesPublishProfessional),
-        Text(s.servicesPrivateDocuments),
+        if (widget.repository == null)
+          ServiceProviderDocuments(providerId: widget.uid),
         _actions([
           _action(
             s.servicesAddDocument,

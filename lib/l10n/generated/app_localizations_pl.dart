@@ -186,11 +186,65 @@ class AppLocalizationsPl extends AppLocalizations {
       'Prześlij dodatkowy opis do moderacji przed publikacją';
 
   @override
-  String get servicesPrivateDocuments =>
-      'Załączaj tylko zdjęcia certyfikatów. Nie przesyłaj dokumentów tożsamości ani poufnych danych. Załączniki są prywatne.';
+  String get servicesAddDocument => 'Dodaj dokument zawodowy';
 
   @override
-  String get servicesAddDocument => 'Dodaj zdjęcia certyfikatów';
+  String get servicesPrivateDocuments =>
+      'Oryginały pozostają prywatne. Publikowane są tylko zatwierdzone informacje.';
+
+  @override
+  String get servicesDocumentName => 'Nazwa dokumentu';
+
+  @override
+  String get servicesDocumentIssuer => 'Organizacja wydająca (opcjonalnie)';
+
+  @override
+  String get servicesDocumentNumber =>
+      'Numer rejestracji lub certyfikatu (prywatny, opcjonalny)';
+
+  @override
+  String get servicesDocumentIssued => 'Data wydania (opcjonalnie)';
+
+  @override
+  String get servicesDocumentExpires => 'Data ważności (opcjonalnie)';
+
+  @override
+  String get servicesDocumentFile => 'Wybierz PDF lub obraz (do 3 MB)';
+
+  @override
+  String get servicesDocumentPublishSummary => 'Poproś o publikację informacji';
+
+  @override
+  String get servicesDocumentPrivate => 'Prywatny';
+
+  @override
+  String get servicesDocumentPending => 'Oczekuje na moderację';
+
+  @override
+  String get servicesDocumentPublished => 'Informacje opublikowane';
+
+  @override
+  String get servicesDocumentRejected => 'Odrzucono';
+
+  @override
+  String get servicesDocumentPreview => 'Podgląd';
+
+  @override
+  String get servicesDocumentApprove => 'Zatwierdź informacje';
+
+  @override
+  String get servicesDocumentReject => 'Odrzuć informacje';
+
+  @override
+  String get servicesDocumentError =>
+      'Nie udało się przetworzyć dokumentu. Sprawdź format i rozmiar (3 MB), spróbuj ponownie.';
+
+  @override
+  String get servicesDocumentsHeading => 'Dokumenty zawodowe';
+
+  @override
+  String get servicesDocumentSelfReported =>
+      'Podane przez usługodawcę, niezweryfikowane niezależnie';
 
   @override
   String get servicesCategoryHeading => 'Kategorie usług';

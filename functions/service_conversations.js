@@ -3,6 +3,7 @@
 const {createHash, randomBytes} = require("node:crypto");
 const {listing: currentListing, validProvider} = require("./service_directory");
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxVisible} = require("./service_billing_environment");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
 const {publicProfile} = require("./profile_projections");
 const {publicPath} = require("./service_admin_media");
@@ -116,7 +117,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     if (!direct) {
       const viewer = await directory.viewer(request);
       if (viewer.uid !== customer || !isCustomer(people[1].data())) denied();
-      listing = await directory.visibleProfile(db, provider, now());
+      listing = await directory.visibleProfile(db, provider, now(), uid);
       if (!listing) denied();
       if (data.serviceId != null) {
         const entry = listing.services.find((item) => item.id === data.serviceId);
@@ -153,7 +154,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
             db.doc("account_link_members/" + customer), db.doc("account_link_members/" + provider));
           if (!listing || fresh[2].get("publicationState") !== "published" || fresh[2].get("listingSuspended") === true ||
             !currentListing(grant.data(), time) || !serviceFeature(flags, "catalogue") || !serviceFeature(flags, "publicDirectory") ||
-            (grant.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) ||
+            !sandboxVisible(grant.data(), flags, provider, customer) ||
             (sourceLink.get("groupId") && sourceLink.get("groupId") === providerLink.get("groupId"))) denied();
         }
         const sameDay = usage.get("day") === day;

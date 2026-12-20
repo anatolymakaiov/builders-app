@@ -432,17 +432,119 @@ abstract class AppLocalizations {
   /// **'Submit the additional professional summary for public display'**
   String get servicesPublishProfessional;
 
-  /// No description provided for @servicesPrivateDocuments.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach only relevant certificate images. Never upload identity or confidential documents. Attachments stay private.'**
-  String get servicesPrivateDocuments;
-
   /// No description provided for @servicesAddDocument.
   ///
   /// In en, this message translates to:
-  /// **'Add certificate images'**
+  /// **'Add professional document'**
   String get servicesAddDocument;
+
+  /// No description provided for @servicesPrivateDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep original documents private. Only approved public summaries are displayed.'**
+  String get servicesPrivateDocuments;
+
+  /// No description provided for @servicesDocumentName.
+  ///
+  /// In en, this message translates to:
+  /// **'Document name'**
+  String get servicesDocumentName;
+
+  /// No description provided for @servicesDocumentIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuing organisation (optional)'**
+  String get servicesDocumentIssuer;
+
+  /// No description provided for @servicesDocumentNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration or certificate number (private, optional)'**
+  String get servicesDocumentNumber;
+
+  /// No description provided for @servicesDocumentIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue date (optional)'**
+  String get servicesDocumentIssued;
+
+  /// No description provided for @servicesDocumentExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date (optional)'**
+  String get servicesDocumentExpires;
+
+  /// No description provided for @servicesDocumentFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose PDF or image (up to 3 MB)'**
+  String get servicesDocumentFile;
+
+  /// No description provided for @servicesDocumentPublishSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Request publication of summary'**
+  String get servicesDocumentPublishSummary;
+
+  /// No description provided for @servicesDocumentPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get servicesDocumentPrivate;
+
+  /// No description provided for @servicesDocumentPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending moderation'**
+  String get servicesDocumentPending;
+
+  /// No description provided for @servicesDocumentPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Published summary'**
+  String get servicesDocumentPublished;
+
+  /// No description provided for @servicesDocumentRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get servicesDocumentRejected;
+
+  /// No description provided for @servicesDocumentPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get servicesDocumentPreview;
+
+  /// No description provided for @servicesDocumentApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve summary'**
+  String get servicesDocumentApprove;
+
+  /// No description provided for @servicesDocumentReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject summary'**
+  String get servicesDocumentReject;
+
+  /// No description provided for @servicesDocumentError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process document. Check the format and size (3 MB), then retry.'**
+  String get servicesDocumentError;
+
+  /// No description provided for @servicesDocumentsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional documents'**
+  String get servicesDocumentsHeading;
+
+  /// No description provided for @servicesDocumentSelfReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-reported, not independently verified'**
+  String get servicesDocumentSelfReported;
 
   /// No description provided for @servicesCategoryHeading.
   ///

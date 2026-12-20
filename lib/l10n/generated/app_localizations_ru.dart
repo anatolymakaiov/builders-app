@@ -186,11 +186,66 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отправить дополнительное описание на модерацию для публикации';
 
   @override
-  String get servicesPrivateDocuments =>
-      'Прикрепляйте только изображения сертификатов. Не загружайте удостоверения личности или конфиденциальные документы. Вложения остаются приватными.';
+  String get servicesAddDocument => 'Добавить профессиональный документ';
 
   @override
-  String get servicesAddDocument => 'Добавить изображения сертификатов';
+  String get servicesPrivateDocuments =>
+      'Оригиналы остаются приватными. Публикуются только одобренные сведения.';
+
+  @override
+  String get servicesDocumentName => 'Название документа';
+
+  @override
+  String get servicesDocumentIssuer =>
+      'Организация, выдавшая документ (необязательно)';
+
+  @override
+  String get servicesDocumentNumber =>
+      'Регистрационный номер (приватно, необязательно)';
+
+  @override
+  String get servicesDocumentIssued => 'Дата выдачи (необязательно)';
+
+  @override
+  String get servicesDocumentExpires => 'Срок действия (необязательно)';
+
+  @override
+  String get servicesDocumentFile => 'Выбрать PDF или изображение (до 3 МБ)';
+
+  @override
+  String get servicesDocumentPublishSummary => 'Запросить публикацию сведений';
+
+  @override
+  String get servicesDocumentPrivate => 'Приватный';
+
+  @override
+  String get servicesDocumentPending => 'На модерации';
+
+  @override
+  String get servicesDocumentPublished => 'Сведения опубликованы';
+
+  @override
+  String get servicesDocumentRejected => 'Отклонён';
+
+  @override
+  String get servicesDocumentPreview => 'Просмотр';
+
+  @override
+  String get servicesDocumentApprove => 'Одобрить сведения';
+
+  @override
+  String get servicesDocumentReject => 'Отклонить сведения';
+
+  @override
+  String get servicesDocumentError =>
+      'Не удалось обработать документ. Проверьте формат и размер (3 МБ) и повторите.';
+
+  @override
+  String get servicesDocumentsHeading => 'Профессиональные документы';
+
+  @override
+  String get servicesDocumentSelfReported =>
+      'Указано исполнителем, независимо не проверено';
 
   @override
   String get servicesCategoryHeading => 'Категории услуг';

@@ -325,15 +325,15 @@ class _BillingState extends State<ServiceBillingPanel> {
                   onPressed: _busy ? null : _cancel,
                   child: Text(s.serviceBillingCancel),
                 ),
-              if (browser)
+              if (browser || management)
                 OutlinedButton.icon(
                   onPressed: _busy
                       ? null
                       : () => _load(operation: _repo.refresh),
                   icon: const Icon(Icons.refresh),
-                  label: Text(s.serviceBillingSync),
+                  label: Text(browser ? s.serviceBillingSync : s.servicesBillingRefresh),
                 ),
-              if (!browser)
+              if (!browser && !management)
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _load,
                   icon: const Icon(Icons.refresh),

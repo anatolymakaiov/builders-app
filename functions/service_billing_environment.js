@@ -10,4 +10,24 @@ function stageOrigin(value, project) {
   return value === origin ? origin : null;
 }
 
-module.exports = {isStagingProject, stageOrigin};
+function testOrigin(value, project) {
+  return project === "builder-jobs-app" && value === "https://www.stroyka.uk" ? value : null;
+}
+
+function sandboxTester(flags, uid) {
+  return typeof uid === "string" && Array.isArray(flags.get("sandboxTesterUids")) &&
+    flags.get("sandboxTesterUids").includes(uid);
+}
+
+function sandboxVisible(rights, flags, provider, viewer) {
+  const testProviders = flags.get("sandboxTestProviderUids");
+  if (Array.isArray(testProviders) && testProviders.includes(provider)) {
+    return sandboxTester(flags, provider) && sandboxTester(flags, viewer) &&
+      (rights?.source !== "gocardless_sandbox" || flags.get("sandboxBillingEnabled") === true);
+  }
+  if (rights?.source !== "gocardless_sandbox") return true;
+  return flags.get("sandboxBillingEnabled") === true &&
+    (!rights.sandboxTestOnly || (sandboxTester(flags, provider) && sandboxTester(flags, viewer)));
+}
+
+module.exports = {isStagingProject, stageOrigin, testOrigin, sandboxTester, sandboxVisible};

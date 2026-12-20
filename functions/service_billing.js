@@ -1,6 +1,7 @@
 "use strict";
 
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxTester} = require("./service_billing_environment");
 
 const {randomUUID} = require("node:crypto");
 const {hash, plain} = require("./service_taxonomy");
@@ -44,7 +45,10 @@ function approvedCheckout(url) {
 }
 
 function createServiceBilling({db: getDb, error, api, stamp, verify, active,
-  checkoutOrigin = () => null, returnUrl, now = Date.now}) {
+  checkoutOrigin = () => null, returnUrl, now = Date.now, productionTest = false}) {
+  const sandboxAllowed = (flags, uid) => sandboxEnabled(flags) && !!checkoutOrigin() &&
+    (!productionTest || (sandboxTester(flags, uid) &&
+      Array.isArray(flags.get("sandboxTestProviderUids")) && flags.get("sandboxTestProviderUids").includes(uid)));
   const invalid = (message = "Invalid billing request.") => { throw error("invalid-argument", message); };
   const denied = () => { throw error("permission-denied", "Services billing is unavailable for this account."); };
   const blocked = (message) => { throw error("failed-precondition", message); };
@@ -77,8 +81,9 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     if ((!provider(user, profile) && !ownerCanManage) || !baseEnabled(flags)) denied();
     const staging = checkoutOrigin();
     const web = !!staging && request.rawRequest?.get?.("origin") === staging;
-    if (action && (!staging || !sandboxEnabled(flags) || (action !== "cancel" && !web))) denied();
-    return {db, uid, flags, catalogue, bill, grant, web};
+    const allowed = sandboxAllowed(flags, uid);
+    if (action && (!allowed || (action !== "cancel" && action !== "refresh" && !web))) denied();
+    return {db, uid, flags, catalogue, bill, grant, web, allowed};
   }
 
   function current(bill, grant, sandbox = false) {
@@ -108,7 +113,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       changeDate: ms(paid?.endAt) > time ? dateKey(ms(paid.endAt)) : null,
       accessUntil: Number.isFinite(visibleUntil) ? visibleUntil : null,
       history: bill?.history ?? [], sandbox: true,
-      canStartTrial: !checkoutOrigin() && !bill?.trialUsedAt && !bill?.suspended && !bill?.change && !grantActive && !futureGrant &&
+      canStartTrial: !sandbox && !bill?.trialUsedAt && !bill?.suspended && !bill?.change && !grantActive && !futureGrant &&
         (!bill?.attempt || bill.stopped === true) && !(ms(paid?.endAt) > time),
       canCancel: !bill?.stopped &&
         !!(bill?.billingRequestId || bill?.subscriptionId || bill?.attempt),
@@ -123,15 +128,16 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
   }
 
   async function status(request) {
-    const {flags, catalogue, bill, grant, web} = await scope(request);
-    return {...current(bill.data(), grant.data(), sandboxEnabled(flags) && !!checkoutOrigin()), plans: plans(catalogue.data()).map(publicTerm),
-      sandboxCheckout: web && sandboxEnabled(flags),
-      sandboxTrialAvailable: web && sandboxEnabled(flags) && !bill.get("trialUsedAt"),
-      sandboxManagement: !!checkoutOrigin() && sandboxEnabled(flags)};
+    const {flags, catalogue, bill, grant, web, allowed, uid} = await scope(request);
+    const result = current(bill.data(), grant.data(), allowed);
+    if (checkoutOrigin() && (!productionTest || sandboxTester(flags, uid))) result.canStartTrial = false;
+    return {...result, plans: plans(catalogue.data()).map(publicTerm),
+      sandboxCheckout: web && allowed,
+      sandboxTrialAvailable: web && allowed && !bill.get("trialUsedAt"),
+      sandboxManagement: allowed};
   }
 
   async function startTrial(request) {
-    if (checkoutOrigin()) blocked("Start a Sandbox checkout to authorize the trial and renewal.");
     const uid = auth(request);
     const db = getDb();
     const {planId, version, accepted} = request.data || {};
@@ -140,6 +146,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       const [user, profile, flags, catalog, bill, rights] = await tx.getAll(person(db, uid),
         account(db, uid), db.doc(FLAGS), db.doc(PATH), billRef(db, uid), db.doc(RIGHTS + "/" + uid));
       if (!provider(user, profile) || !baseEnabled(flags)) denied();
+      if (checkoutOrigin() && (!productionTest || sandboxTester(flags, uid))) blocked("Start a Sandbox checkout to authorize the trial and renewal.");
       const state = bill.data() || {};
       const time = now();
       const contract = plans(catalog.data()).find((p) => p.id === planId && p.version === version);
@@ -198,7 +205,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         if (event) tx.set(db.collection(PROOF).doc(event), {processedAt: stamp(now()),
           expiresAt: stamp(now() + 90 * DAY)});
         applyRights(tx, db, uid, {...doc.data(), ...value,
-          removed: !provider(identity, profile)}, sandboxEnabled(flags) && !!checkoutOrigin());
+          removed: !provider(identity, profile)}, sandboxAllowed(flags, uid));
       });
     }
     try {
@@ -227,7 +234,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const candidate = candidates.sort((a, b) => a.start - b.start)[0];
     const ref = db.doc(RIGHTS + "/" + uid);
     if (candidate && !state.suspended && !state.removed) {
-      tx.set(ref, entitlement(candidate, stamp));
+      tx.set(ref, {...entitlement(candidate, stamp), ...(productionTest && candidate.source === "gocardless_sandbox" ? {sandboxTestOnly: true} : {})});
     } else {
       tx.set(ref, {productFamily: "services", status: state.suspended ? "suspended" : "inactive",
         listing: false, gallery: false, statistics: false, featured: false});
@@ -325,7 +332,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     return exclusive(db, uid, async (old, save) => {
       if (!old.attempt || old.removed) return;
       const [flags, identity, profile] = await db.getAll(db.doc(FLAGS), person(db, uid), account(db, uid));
-      if (!sandboxEnabled(flags)) return;
+      if (!sandboxAllowed(flags, uid)) return;
       if (event && (await db.collection(PROOF).doc(event.id).get()).exists) return;
       const remote = api();
       let state = {...old};
@@ -568,7 +575,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
               "active" : state.attempt ? "pending" : "inactive"} : {})};
       }
       tx.set(bill.ref, patch, {merge: true});
-      applyRights(tx, db, providerId, {...state, ...patch}, sandboxEnabled(flags) && !!checkoutOrigin());
+      applyRights(tx, db, providerId, {...state, ...patch}, sandboxAllowed(flags, providerId));
       tx.create(audit, {type, providerId, adminUid, reason, at: stamp(now()),
         ...(type === "grant" ? {kind, planId, startsAt: stamp(startsAt), endsAt: stamp(endsAt)} : {})});
       return {saved: true};

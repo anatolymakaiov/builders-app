@@ -159,6 +159,7 @@ service firebase.storage {
     match /{root}/{remaining=**} {
       // The legacy catch-all must never override Services' private namespace.
       allow read: if root != "service_provider_drafts"
+        && root != "service_provider_documents_private"
         && root != "service_provider_private_media"
         && root != "service_provider_public_media"
         && root != "service_conversations"

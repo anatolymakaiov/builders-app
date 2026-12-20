@@ -1,6 +1,7 @@
 "use strict";
 
 const {serviceFeature} = require("./service_tester_access");
+const {sandboxVisible} = require("./service_billing_environment");
 
 const {hash} = require("./service_taxonomy");
 const {listing, validProvider} = require("./service_directory");
@@ -39,7 +40,7 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
         db.doc("account_link_members/" + provider), db.doc("feature_flags/stroyka_services"));
       if (myLink.get("groupId") && myLink.get("groupId") === theirLink.get("groupId")) return;
       if (prior.exists || (usage.get("count") || 0) >= 45 || !access(grant.data(), time)) return;
-      if (grant.get("source") === "gocardless_sandbox" && flags.get("sandboxBillingEnabled") !== true) return;
+      if (!sandboxVisible(grant.data(), flags, provider, viewer)) return;
       if (type !== "view" && !(await tx.get(visit)).exists) return;
       const projection = publicProviderProjection(provider, person.data(), account.data());
       const contactKey = type === "email" ? "businessEmail" : type;
@@ -72,7 +73,7 @@ function createProviderStats({db: getDb, directory, error, now = Date.now, times
         account.get("publicationState") === "suspended") throw error("permission-denied", "Provider required.");
     const time = now();
     if (!serviceFeature(flag, "publicDirectory") || !serviceFeature(flag, "catalogue") ||
-        (entitlement.get("source") === "gocardless_sandbox" && flag.get("sandboxBillingEnabled") !== true) ||
+        !sandboxVisible(entitlement.data(), flag, uid, uid) ||
         !access(entitlement.data(), time)) return {enabled: false};
     const stats = db.doc("service_provider_statistics/" + uid);
     if (period === "all") return {enabled: true, counts: counts((await stats.get()).data())};

@@ -1,0 +1,63 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const {initializeApp, deleteApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
+const {initializeTestEnvironment, assertFails} = require("@firebase/rules-unit-testing");
+const {createProviderDocuments, details, content, publicSummary} = require("../service_provider_documents");
+const {testOrigin, sandboxVisible} = require("../service_billing_environment");
+const pdf = Buffer.from("%PDF-1.4\n%%EOF\n").toString("base64");
+const entry = {kind: "certificate", name: "Example training", issuer: "Example institute", number: "private-ID", issued: "2026-01-01", expires: "2027-01-01", publish: true};
+test("private document payload and public summary allowlist", () => {
+  assert.throws(() => details({...entry, expires: "2025-01-01"}));
+  assert.throws(() => content(pdf, "image/jpeg"));
+  assert.equal(publicSummary({...entry, status: "pending"}), null);
+  assert.deepEqual(publicSummary({...entry, status: "published", objectId: "private"}), {kind: entry.kind, name: entry.name, issuer: entry.issuer, issued: entry.issued, expires: entry.expires});
+});
+test("production test visibility requires both authorized identities, including other entitlement sources", () => {
+  const values = {sandboxBillingEnabled: true, sandboxTesterUids: ["provider", "tester"], sandboxTestProviderUids: ["provider"]};
+  const flags = {get: (key) => values[key]};
+  const testRights = {source: "gocardless_sandbox", sandboxTestOnly: true};
+  assert.equal(testOrigin("https://www.stroyka.uk", "builder-jobs-app"), "https://www.stroyka.uk");
+  assert.equal(testOrigin("https://www.stroyka.uk", "stroyka-staging"), null);
+  assert.equal(sandboxVisible(testRights, flags, "provider", "tester"), true);
+  assert.equal(sandboxVisible(testRights, flags, "provider", "ordinary"), false);
+  assert.equal(sandboxVisible({source: "trial"}, flags, "provider", "ordinary"), false);
+  assert.equal(sandboxVisible({source: "trial"}, flags, "ordinary-provider", "ordinary"), true);
+  values.sandboxTesterUids = ["tester"];
+  assert.equal(sandboxVisible(testRights, flags, "provider", "tester"), false);
+});
+test("document owner, moderation, replacement, removal and private rules", {skip: !process.env.FIRESTORE_EMULATOR_HOST}, async () => {
+  const projectId = "demo-stroyka-documents";
+  const app = initializeApp({projectId}, "documents");
+  const db = getFirestore(app);
+  const env = await initializeTestEnvironment({projectId, firestore: {rules: fs.readFileSync("firestore.rules", "utf8")}});
+  const objects = new Map();
+  const bucket = () => ({file: (path) => ({save: async (bytes) => objects.set(path, bytes), download: async () => [objects.get(path)], delete: async () => objects.delete(path)})});
+  const handler = createProviderDocuments({db: () => db, bucket, active: (v) => !!v && v.active !== false, error: (code, msg) => Object.assign(Error(msg), {code}), stamp: Timestamp.fromMillis});
+  const request = (uid, action, data = {}) => handler({auth: {uid}, data: {action, ...data}});
+  try {
+    await env.clearFirestore();
+    await Promise.all([db.doc("users/provider").set({role: "service_provider", active: true}), db.doc("users/admin").set({role: "admin"}), db.doc("users/worker").set({role: "worker"}), db.doc("service_provider_accounts/provider").set({providerId: "provider", publicationState: "draft"}), db.doc("feature_flags/stroyka_services").set({providerOnboardingEnabled: true, catalogueEnabled: true})]);
+    await request("provider", "save", {...entry, mime: "application/pdf", bytes: pdf});
+    const item = (await request("provider", "list")).items[0];
+    assert.equal(item.status, "pending");
+    assert.equal(item.objectId, undefined);
+    await assert.rejects(request("worker", "read", {providerId: "provider", id: item.id}), {code: "permission-denied"});
+    await assert.rejects(request("provider", "moderate", {id: item.id, revision: item.revision, status: "published"}), {code: "permission-denied"});
+    await assertFails(env.authenticatedContext("provider").firestore().doc(`service_provider_documents/provider/items/${item.id}`).get());
+    await request("admin", "moderate", {providerId: "provider", id: item.id, revision: item.revision, status: "published"});
+    const summary = (await db.doc("service_provider_accounts/provider").get()).get("publishedDocuments");
+    assert.equal(summary.length, 1);
+    assert.equal(summary[0].number, undefined);
+    const approved = (await request("provider", "list")).items[0];
+    await request("provider", "save", {...entry, id: item.id, revision: approved.revision, publish: false, mime: "application/pdf", bytes: pdf});
+    assert.equal(objects.size, 1);
+    assert.deepEqual((await db.doc("service_provider_accounts/provider").get()).get("publishedDocuments"), []);
+    const updated = (await request("provider", "list")).items[0];
+    await request("provider", "remove", {id: item.id, revision: updated.revision});
+    assert.equal(objects.size, 0);
+    assert.equal((await request("provider", "list")).items.length, 0);
+  } finally { await env.clearFirestore(); await env.cleanup(); await deleteApp(app); }
+});

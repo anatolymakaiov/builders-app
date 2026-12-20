@@ -4,6 +4,7 @@ import '../l10n/generated/app_localizations.dart';
 import '../l10n/mobile_strings.dart';
 import '../theme/app_profile_widgets.dart';
 import '../theme/stroyka_background.dart';
+import 'service_provider_documents.dart';
 
 String providerTypeLabel(AppLocalizations s, Object? type) => switch (type) {
   'limited_company' => s.servicesCompany,
@@ -154,6 +155,30 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
                     heading(s.certificates),
                     Text(value),
                   ],
+                ],
+                if (data['professionalDocuments'] is List &&
+                    (data['professionalDocuments'] as List).isNotEmpty) ...[
+                  const Divider(),
+                  heading(s.servicesDocumentsHeading),
+                  Text(s.servicesDocumentSelfReported),
+                  for (final doc
+                      in (data['professionalDocuments'] as List)
+                          .whereType<Map>())
+                    if ((doc['name'] ?? '').toString().isNotEmpty)
+                      Text(
+                        [
+                              documentKinds(s)[doc['kind']],
+                              doc['name'],
+                              doc['issuer'],
+                              doc['issued'],
+                              doc['expires'],
+                            ]
+                            .where(
+                              (value) =>
+                                  value != null && value.toString().isNotEmpty,
+                            )
+                            .join(' · '),
+                      ),
                 ],
                 if (widget.privateDetails != null) widget.privateDetails!,
               ],

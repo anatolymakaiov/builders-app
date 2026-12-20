@@ -185,11 +185,65 @@ class AppLocalizationsEn extends AppLocalizations {
       'Submit the additional professional summary for public display';
 
   @override
-  String get servicesPrivateDocuments =>
-      'Attach only relevant certificate images. Never upload identity or confidential documents. Attachments stay private.';
+  String get servicesAddDocument => 'Add professional document';
 
   @override
-  String get servicesAddDocument => 'Add certificate images';
+  String get servicesPrivateDocuments =>
+      'Keep original documents private. Only approved public summaries are displayed.';
+
+  @override
+  String get servicesDocumentName => 'Document name';
+
+  @override
+  String get servicesDocumentIssuer => 'Issuing organisation (optional)';
+
+  @override
+  String get servicesDocumentNumber =>
+      'Registration or certificate number (private, optional)';
+
+  @override
+  String get servicesDocumentIssued => 'Issue date (optional)';
+
+  @override
+  String get servicesDocumentExpires => 'Expiry date (optional)';
+
+  @override
+  String get servicesDocumentFile => 'Choose PDF or image (up to 3 MB)';
+
+  @override
+  String get servicesDocumentPublishSummary => 'Request publication of summary';
+
+  @override
+  String get servicesDocumentPrivate => 'Private';
+
+  @override
+  String get servicesDocumentPending => 'Pending moderation';
+
+  @override
+  String get servicesDocumentPublished => 'Published summary';
+
+  @override
+  String get servicesDocumentRejected => 'Rejected';
+
+  @override
+  String get servicesDocumentPreview => 'Preview';
+
+  @override
+  String get servicesDocumentApprove => 'Approve summary';
+
+  @override
+  String get servicesDocumentReject => 'Reject summary';
+
+  @override
+  String get servicesDocumentError =>
+      'Could not process document. Check the format and size (3 MB), then retry.';
+
+  @override
+  String get servicesDocumentsHeading => 'Professional documents';
+
+  @override
+  String get servicesDocumentSelfReported =>
+      'Self-reported, not independently verified';
 
   @override
   String get servicesCategoryHeading => 'Service categories';
