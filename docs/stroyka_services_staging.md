@@ -286,3 +286,41 @@ the actual Sandbox, not administrative grants.
   An authentic dashboard-sent test webhook is still required to verify the
   actual header and signature; diagnostics now record only origin category and
   HTTP status. Checkout stays off until the external authentication gate passes.
+
+## Real Sandbox acceptance: 2026-12-20, version 2
+
+- Both corrected secret versions were verified ENABLED. Redeployed all five
+  affected functions; all active bindings use version 2 and 100% traffic goes
+  to their latest revisions. The real admin `GET /creditors` probe returns 200.
+- All three plans completed actual hosted Sandbox Direct Debit setup using
+  synthetic payers and GoCardless test bank details. Verified mandates and
+  subscriptions activated calendar-month trial rights, from 2026-12-20 to
+  2027-01-20, with first collection scheduled for 2027-01-21. No manually
+  granted entitlement was used. Authentic webhook receipts and HTTP 204 with
+  Sandbox Origin confirm both signing and event correlation.
+- Submitted and approved all three synthetic listings. Worker and Employer
+  queries each returned three matching providers; only Featured was sponsored.
+  Basic had neither gallery nor statistics rights; both higher plans had both.
+- Cancelled all three trials through the deployed callables. Directory results
+  fell to zero. Repeated actual hosted checkout on each account, with no second
+  trial. Official Sandbox name-triggered scenarios produced `paid_out` for
+  Basic GBP 19 and Featured GBP 79, and `failed` for Professional GBP 39.
+  All payment charge dates were 2026-12-24, with next renewal 2027-01-25.
+  This exercises actual first recurring payments on reactivation, not the
+  original trial's future January collection or a second monthly collection.
+- Fixed early confirmed payments incorrectly appearing expired; confirmed
+  future coverage is retained, starts on its charge date, and does not replace
+  coverage currently in force. Four focused tests passed including emulator.
+  Redeployed only the four reconciliation functions and rechecked live status.
+  Cancelled the three reactivated subscriptions, preserving Basic and Featured
+  paid access for 2026-12-24 through 2027-01-24, and no Professional rights.
+  All synthetic profiles remain stored. Final receipt count: 88. Future
+  effective-date activation/expiry and a second actual monthly collection
+  have not been observed in elapsed time.
+- Checkout remains enabled in staging only. The fresh `manual` Provider in
+  the ignored `build/staging-synthetic-accounts.local.json` has completed
+  onboarding, no entitlement, and an available first trial. Sign in at
+  https://stroyka-staging.web.app and open Billing to choose any of the three
+  plans and initiate a fresh hosted checkout. Do not reuse expired checkout
+  links. No production infrastructure, Employer Billing, budget or mobile
+  artifacts were changed.

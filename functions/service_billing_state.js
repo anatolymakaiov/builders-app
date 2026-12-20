@@ -18,7 +18,8 @@ const compatiblePayment = (payment, subscription, contract) =>
 
 function billState({bill, subscription, mandate, payments, now}) {
   const valid = payments.filter((p) => compatiblePayment(p, subscription, bill.contract)).sort(paymentOrder);
-  const successful = valid.find(PAID);
+  const confirmed = valid.filter(PAID);
+  const successful = confirmed[0];
   const latest = valid[0];
   const old = bill.coverage;
   const fallback = old && old.subscriptionId !== subscription.id && ms(old.endAt) > now ? old : null;
@@ -27,26 +28,32 @@ function billState({bill, subscription, mandate, payments, now}) {
     validDate(p.charge_date) && p.amount === bill.contract.amountPence &&
     p.charge_date >= dateKey(now)).map((p) => p.charge_date).sort();
   let coverage = fallback;
-  if (successful) {
-    const start = Date.parse(successful.charge_date);
+  const periods = confirmed.map((payment) => {
+    const start = Date.parse(payment.charge_date);
     const next = [...new Set([...valid.map(paymentDate), ...upcoming])].sort()
-      .find((date) => date > successful.charge_date);
+      .find((date) => date > payment.charge_date);
     // Never enlarge one paid month to cover an arbitrary gap in the schedule.
     // Bacs dates may move by a few days around weekends and bank holidays.
-    const monthly = Date.parse(calendarMonth(successful.charge_date));
+    const monthly = Date.parse(calendarMonth(payment.charge_date));
     const end = next ? Math.min(Date.parse(next), monthly + 7 * DAY) : monthly;
-    if (start <= now && end > now) coverage = {subscriptionId: subscription.id,
-      paymentId: successful.id, contract: bill.contract, start, end};
-  }
+    // Sandbox may confirm a payment before its scheduled charge date. Retain
+    // the confirmed future period so access starts on that date, not on receipt.
+    return {subscriptionId: subscription.id, paymentId: payment.id, contract: bill.contract, start, end};
+  });
+  coverage = periods.find((period) => period.start <= now && period.end > now) ||
+    fallback || periods.filter((period) => period.start > now).at(-1) || null;
   if (latest && FAILED.has(latest.status) && latest.charge_date <= dateKey(now) &&
       (!successful || latest.charge_date >= successful.charge_date)) {
     if (coverage?.subscriptionId === subscription.id) coverage = null;
   }
-  const inForce = coverage && ms(coverage.endAt) > now || coverage?.end > now;
+  const coverageStart = coverage?.start ?? ms(coverage?.startAt);
+  const coverageEnd = coverage?.end ?? ms(coverage?.endAt);
+  const inForce = coverageStart <= now && coverageEnd > now;
+  const scheduled = coverageStart > now && coverageEnd > coverageStart;
   const status = bill.suspended === true || INACTIVE.has(subscription.status) ? "suspended" :
     stop || bill.cancelRequested === true ? "cancelled" :
     latest && FAILED.has(latest.status) && !inForce ? "past_due" :
-    inForce ? "active" : successful ? "expired" : "pending";
+    inForce ? "active" : scheduled ? "pending" : successful ? "expired" : "pending";
   return {status, coverage: INACTIVE.has(subscription.status) ? null : coverage,
     stopped: stop, upcoming: stop || INACTIVE.has(subscription.status) ? null : upcoming[0] ?? null,
     history: valid.slice(0, 12).map((p) => ({date: p.charge_date, amountPence: p.amount,

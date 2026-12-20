@@ -51,6 +51,14 @@ test("canonical plans, dates, feature matrix and strict Sandbox links", () => {
   assert.equal(billState({...input, payments: [{...paid, links: {subscription: "SBOTHER"}}]}).status, "pending");
   assert.equal(billState({...input, payments: [{...paid, status: "charged_back"}]}).status, "past_due");
   assert.equal(billState({...input, payments: [paid], now: date("2027-02-01")}).status, "expired");
+  const early = billState({...input, payments: [paid], now: date("2026-12-29")});
+  assert.equal(early.status, "pending");
+  assert.equal(early.coverage.start, date("2027-01-01"));
+  assert.equal(early.coverage.end, date("2027-02-01"));
+  const nextPaid = {...paid, id: "PM124", charge_date: "2027-02-01"};
+  const overlapping = billState({...input, payments: [paid, nextPaid]});
+  assert.equal(overlapping.status, "active");
+  assert.equal(overlapping.coverage.paymentId, paid.id);
 });
 
 function fakeSandbox() {
