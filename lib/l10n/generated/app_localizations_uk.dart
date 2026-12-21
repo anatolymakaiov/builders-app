@@ -10,6 +10,22 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get servicesNoActiveSubscription => 'Немає активної підписки';
+
+  @override
+  String get servicesDirectoryListing => 'Розміщення в каталозі';
+
+  @override
+  String get servicesCustomerReviews => 'Відгуки клієнтів';
+
+  @override
+  String get servicesBillingMonth => 'місяць';
+
+  @override
+  String get servicesStoreCheckoutUnavailable =>
+      'Оформлення підписки тут недоступне. Чинними підписками можна керувати.';
+
+  @override
   String get servicesConfirmSubscription => 'Підтвердьте підписку';
 
   @override

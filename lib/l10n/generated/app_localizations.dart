@@ -102,6 +102,36 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesNoActiveSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'No active subscription'**
+  String get servicesNoActiveSubscription;
+
+  /// No description provided for @servicesDirectoryListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Directory listing'**
+  String get servicesDirectoryListing;
+
+  /// No description provided for @servicesCustomerReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer reviews'**
+  String get servicesCustomerReviews;
+
+  /// No description provided for @servicesBillingMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'month'**
+  String get servicesBillingMonth;
+
+  /// No description provided for @servicesStoreCheckoutUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout is unavailable here. Existing subscriptions can still be managed.'**
+  String get servicesStoreCheckoutUnavailable;
+
   /// No description provided for @servicesConfirmSubscription.
   ///
   /// In en, this message translates to:

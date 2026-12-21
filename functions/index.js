@@ -914,7 +914,7 @@ const servicesBilling = createServiceBilling({
   stamp: (time) => Timestamp.fromMillis(time),
   checkoutOrigin: servicesSandboxOrigin,
   productionTest: servicesProductionTest,
-  returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + "/" : null,
+  returnUrl: () => servicesSandboxOrigin() ? servicesSandboxOrigin() + (servicesProductionTest ? "/?servicesBilling=1" : "/") : null,
   api: () => {
     if (!serviceSandboxToken || !servicesSandboxOrigin()) {
       throw new HttpsError("failed-precondition", "Services Sandbox is not configured.");

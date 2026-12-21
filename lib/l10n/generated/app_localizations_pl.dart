@@ -10,6 +10,22 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesNoActiveSubscription => 'Brak aktywnej subskrypcji';
+
+  @override
+  String get servicesDirectoryListing => 'Widoczność w katalogu';
+
+  @override
+  String get servicesCustomerReviews => 'Opinie klientów';
+
+  @override
+  String get servicesBillingMonth => 'miesiąc';
+
+  @override
+  String get servicesStoreCheckoutUnavailable =>
+      'Zakup subskrypcji jest tutaj niedostępny. Można zarządzać istniejącymi subskrypcjami.';
+
+  @override
   String get servicesConfirmSubscription => 'Potwierdź subskrypcję';
 
   @override

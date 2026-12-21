@@ -159,6 +159,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   @override
   void initState() {
     super.initState();
+    if (kIsWeb && Uri.base.queryParameters['servicesBilling'] == '1') _tab = 2;
     WidgetsBinding.instance.addObserver(this);
     _load();
   }
@@ -1413,8 +1414,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   ServiceBillingPanel(
                     desktopLayout: desktop,
                     repository: _billingRepo,
-                    preferredPlanId: workspace.preferredPlanId,
-                    onPlanPreferred: (id) => _save(preferredPlanId: id),
                     onStatusChanged: (billing) {
                       _refreshPublication(billing: billing);
                       if (mounted) setState(() => _performanceRevision++);

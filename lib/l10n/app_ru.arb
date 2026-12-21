@@ -1,4 +1,9 @@
 {
+  "servicesNoActiveSubscription": "Нет активной подписки",
+  "servicesDirectoryListing": "Размещение в каталоге",
+  "servicesCustomerReviews": "Отзывы клиентов",
+  "servicesBillingMonth": "месяц",
+  "servicesStoreCheckoutUnavailable": "Оформление подписки здесь недоступно. Действующими подписками можно управлять.",
   "servicesConfirmSubscription": "Подтвердите подписку",
   "servicesStartFreeTrial": "Начать пробный период",
   "servicesSubscribe": "Подписаться",

@@ -1,4 +1,9 @@
 {
+  "servicesNoActiveSubscription": "Немає активної підписки",
+  "servicesDirectoryListing": "Розміщення в каталозі",
+  "servicesCustomerReviews": "Відгуки клієнтів",
+  "servicesBillingMonth": "місяць",
+  "servicesStoreCheckoutUnavailable": "Оформлення підписки тут недоступне. Чинними підписками можна керувати.",
   "servicesConfirmSubscription": "Підтвердьте підписку",
   "servicesStartFreeTrial": "Почати пробний період",
   "servicesSubscribe": "Підписатися",

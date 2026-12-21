@@ -10,6 +10,22 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesNoActiveSubscription => 'Нет активной подписки';
+
+  @override
+  String get servicesDirectoryListing => 'Размещение в каталоге';
+
+  @override
+  String get servicesCustomerReviews => 'Отзывы клиентов';
+
+  @override
+  String get servicesBillingMonth => 'месяц';
+
+  @override
+  String get servicesStoreCheckoutUnavailable =>
+      'Оформление подписки здесь недоступно. Действующими подписками можно управлять.';
+
+  @override
   String get servicesConfirmSubscription => 'Подтвердите подписку';
 
   @override

@@ -109,9 +109,9 @@ void main() {
       final name = find.widgetWithText(TextField, s.servicesPublicName);
       await tester.ensureVisible(name);
       await tester.enterText(name, 'Updated Provider');
-    await tester.ensureVisible(find.widgetWithText(Tab, s.contacts));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, s.contacts));
+      await tester.ensureVisible(find.widgetWithText(Tab, s.contacts));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Tab, s.contacts));
       await tester.pumpAndSettle();
       final address = find.widgetWithText(TextField, s.servicesContactAddress);
       await tester.ensureVisible(address);
@@ -182,7 +182,7 @@ void main() {
     await tester.ensureVisible(billing);
     await tester.tap(billing);
     await tester.pumpAndSettle();
-    expect(find.text(s.servicesCheckoutUnavailable), findsOneWidget);
+    expect(find.text(s.servicesStoreCheckoutUnavailable), findsOneWidget);
     expect(calls, isNot(contains('saveServiceProviderWorkspace')));
     expect(tester.takeException(), isNull);
   });

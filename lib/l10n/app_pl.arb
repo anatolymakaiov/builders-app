@@ -1,4 +1,9 @@
 {
+  "servicesNoActiveSubscription": "Brak aktywnej subskrypcji",
+  "servicesDirectoryListing": "Widoczność w katalogu",
+  "servicesCustomerReviews": "Opinie klientów",
+  "servicesBillingMonth": "miesiąc",
+  "servicesStoreCheckoutUnavailable": "Zakup subskrypcji jest tutaj niedostępny. Można zarządzać istniejącymi subskrypcjami.",
   "servicesConfirmSubscription": "Potwierdź subskrypcję",
   "servicesStartFreeTrial": "Rozpocznij okres próbny",
   "servicesSubscribe": "Subskrybuj",

@@ -30,13 +30,16 @@ String serviceBillingStatusLabel(AppLocalizations s, Object? status) =>
 
 String _price(Map plan) {
   final pence = plan['amountPence'] as int? ?? 0;
-  return 'GBP ${pence % 100 == 0 ? pence ~/ 100 : (pence / 100).toStringAsFixed(2)}';
+  return '\u00a3${pence % 100 == 0 ? pence ~/ 100 : (pence / 100).toStringAsFixed(2)}';
 }
 
 List<String> _features(AppLocalizations s, Map plan) {
   final features = plan['features'] as Map? ?? {};
   return [
-    if (features['listing'] == true) s.serviceBillingListing,
+    if (features['listing'] == true) ...[
+      s.servicesDirectoryListing,
+      s.servicesCustomerReviews,
+    ],
     if (features['gallery'] == true) s.serviceBillingGallery,
     if (features['statistics'] == true) s.serviceReviewStats,
     if (features['sponsored'] == true) s.serviceBillingSponsored,
@@ -49,16 +52,12 @@ class ServiceBillingPanel extends StatefulWidget {
     this.repository,
     this.allowBrowserCheckout =
         kIsWeb || ServiceBillingRepository.internalNativeSandbox,
-    this.preferredPlanId,
-    this.onPlanPreferred,
     this.onStatusChanged,
     this.desktopLayout = false,
   });
   final ServiceBillingRepository? repository;
   final bool allowBrowserCheckout;
   final bool desktopLayout;
-  final String? preferredPlanId;
-  final Future<bool> Function(String)? onPlanPreferred;
   final ValueChanged<Map<String, dynamic>>? onStatusChanged;
 
   @override
@@ -110,7 +109,6 @@ class _BillingState extends State<ServiceBillingPanel>
     setState(() {
       _busy = true;
       _error = false;
-      _checkout = null;
     });
     try {
       var data = await (operation ?? _repo.status)();
@@ -120,7 +118,10 @@ class _BillingState extends State<ServiceBillingPanel>
         data = await _repo.refresh();
       }
       if (mounted) {
-        setState(() => _state = data);
+        setState(() {
+          _state = data;
+          if (data['canResume'] != true) _checkout = null;
+        });
         widget.onStatusChanged?.call(data);
       }
     } catch (error) {
@@ -164,20 +165,25 @@ class _BillingState extends State<ServiceBillingPanel>
   }
 
   Future<void> _select(Map plan, {bool change = false}) async {
+    if (_busy ||
+        !widget.allowBrowserCheckout ||
+        _state?['sandboxCheckout'] != true) {
+      return;
+    }
     final s = mobileStrings(context);
     final when = _state?['changeDate'] as String?;
     final trial = _state?['sandboxTrialAvailable'] == true;
     if (change && when == null) return;
     final accepted = await _consent(
       change ? billingPlanName(s, plan['id']) : s.servicesConfirmSubscription,
-      '${_price(plan)} / ${s.serviceBillingMonthly}',
+      '${_price(plan)} / ${s.servicesBillingMonth}',
       change
           ? '${s.serviceBillingEffective}: ${_date(when)}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}'
           : s.serviceBillingTerms,
       change ? s.serviceBillingChange : s.servicesContinueGoCardless,
       details: change
           ? null
-          : '${billingPlanName(s, plan['id'])}\n${s.servicesDueToday}: GBP 0\n${trial ? '${s.servicesTrialDuration}\n${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge']).isEmpty ? s.servicesPaymentDatePending : _date(_state?['estimatedFirstTrialCharge'])}\n${s.servicesSandboxTrialConsent}\n' : '${s.serviceBillingRenewal}: ${s.servicesPaymentDatePending}\n'}${s.servicesDirectDebit}\n${s.servicesMonthlyRenewal}\n${s.serviceBillingCancelNote}\n\n${s.servicesCheckoutRedirect}',
+          : '${billingPlanName(s, plan['id'])}\n${s.servicesDueToday}: \u00a30\n${trial ? '${s.servicesTrialDuration}\n${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge']).isEmpty ? s.servicesPaymentDatePending : _date(_state?['estimatedFirstTrialCharge'])}\n${s.servicesSandboxTrialConsent}\n' : '${s.serviceBillingRenewal}: ${s.servicesPaymentDatePending}\n'}${s.servicesDirectDebit}\n${s.servicesMonthlyRenewal}\n${s.serviceBillingCancelNote}\n\n${s.servicesCheckoutRedirect}',
     );
     if (!mounted || !accepted) return;
     if (change) {
@@ -193,17 +199,15 @@ class _BillingState extends State<ServiceBillingPanel>
     Uri? link;
     try {
       link = await _repo.start(plan);
+      if (!mounted) return;
+      setState(() => _checkout = link);
+      // A successful checkout URL must not depend on another network request.
+      await _open(link);
+      if (!mounted) return;
       final status = await _repo.status();
-      if (mounted) {
-        setState(() {
-          _state = status;
-          _checkout = link;
-        });
-        widget.onStatusChanged?.call(status);
-        if (kIsWeb || ServiceBillingRepository.internalNativeSandbox) {
-          await _open(link);
-        }
-      }
+      if (!mounted) return;
+      setState(() => _state = status);
+      widget.onStatusChanged?.call(status);
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = true);
@@ -212,29 +216,6 @@ class _BillingState extends State<ServiceBillingPanel>
       if (link != null) setState(() => _checkout = link);
     } finally {
       _finishOperation();
-    }
-  }
-
-  Future<void> _startTrial(Map plan) async {
-    final s = mobileStrings(context);
-    if (await _consent(
-          billingPlanName(s, plan['id']),
-          '${_price(plan)} / ${s.serviceBillingMonthly}',
-          s.servicesTrialConsent,
-          s.servicesStartTrial,
-        ) &&
-        mounted) {
-      await _load(operation: () => _repo.startTrial(plan));
-    }
-  }
-
-  Future<void> _prefer(String id) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await widget.onPlanPreferred?.call(id);
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -350,10 +331,20 @@ class _BillingState extends State<ServiceBillingPanel>
             ),
           ),
         if (data != null) ...[
-          Text(status, style: Theme.of(context).textTheme.titleMedium),
-          if (active != null && grantPlan == null)
+          Text(
+            s.subscriptionStatus,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(
+            data['status'] == 'inactive' || data['status'] == null
+                ? s.servicesNoActiveSubscription
+                : status,
+          ),
+          if (active != null &&
+              grantPlan == null &&
+              (data['entitled'] == true || data['status'] == 'pending'))
             Text(
-              '${data['entitled'] == true ? s.serviceBillingCurrent : s.servicesPreferredPlan}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.serviceBillingMonthly}',
+              '${data['entitled'] == true ? s.serviceBillingCurrent : s.pending}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.servicesBillingMonth}',
             ),
           if (next != null)
             Text(
@@ -410,10 +401,12 @@ class _BillingState extends State<ServiceBillingPanel>
                 ),
             ],
           ),
-          if (!browser &&
-              data['entitled'] != true &&
-              !(kIsWeb && data['canStartTrial'] == true))
-            Text(s.servicesCheckoutUnavailable),
+          if (!browser && data['entitled'] != true)
+            Text(
+              widget.allowBrowserCheckout
+                  ? s.servicesCheckoutUnavailable
+                  : s.servicesStoreCheckoutUnavailable,
+            ),
           if (data['subscriptionStartedAt'] != null)
             Text(
               '${s.servicesSubscriptionStarted}: ${_date(data['subscriptionStartedAt'])}',
@@ -451,10 +444,8 @@ class _BillingState extends State<ServiceBillingPanel>
                         borderRadius: BorderRadius.circular(8),
                         side: BorderSide(
                           color:
-                              widget.preferredPlanId == plan['id'] ||
-                                  (data['entitled'] == true &&
-                                      (grantPlan ?? active)?['id'] ==
-                                          plan['id'])
+                              (data['entitled'] == true &&
+                                  (grantPlan ?? active)?['id'] == plan['id'])
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.outlineVariant,
                         ),
@@ -477,42 +468,36 @@ class _BillingState extends State<ServiceBillingPanel>
                                       .titleMedium,
                                 ),
                                 Text(
-                                  '${_price(plan)} / ${s.serviceBillingMonthly}',
+                                  '${_price(plan)} / ${s.servicesBillingMonth}',
                                 ),
                                 if (data['entitled'] == true &&
                                     (grantPlan ?? active)?['id'] == plan['id'])
                                   Text(s.serviceBillingCurrent),
-                                if (widget.preferredPlanId == plan['id'])
-                                  Text(s.servicesPreferredPlan),
                                 for (final feature in _features(s, plan))
-                                  Text(feature),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text(feature)),
+                                    ],
+                                  ),
                               ],
                             ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: 6,
                               children: [
-                                if (kIsWeb &&
-                                    !browser &&
-                                    data['canStartTrial'] == true)
-                                  OutlinedButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _startTrial(plan),
-                                    child: Text(s.servicesStartTrial),
-                                  ),
-                                if (!browser &&
-                                    (!widget.allowBrowserCheckout ||
-                                        data['canStartTrial'] != true) &&
-                                    widget.onPlanPreferred != null &&
-                                    plan['id'] is String)
-                                  OutlinedButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _prefer(plan['id'] as String),
-                                    child: Text(s.servicesPreferredPlan),
-                                  ),
-                                if (browser && data['canStart'] == true)
+                                if (browser &&
+                                    data['canStart'] == true &&
+                                    _checkout == null)
                                   FilledButton(
                                     onPressed: _busy
                                         ? null

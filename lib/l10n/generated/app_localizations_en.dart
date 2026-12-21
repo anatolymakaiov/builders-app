@@ -10,6 +10,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesNoActiveSubscription => 'No active subscription';
+
+  @override
+  String get servicesDirectoryListing => 'Directory listing';
+
+  @override
+  String get servicesCustomerReviews => 'Customer reviews';
+
+  @override
+  String get servicesBillingMonth => 'month';
+
+  @override
+  String get servicesStoreCheckoutUnavailable =>
+      'Checkout is unavailable here. Existing subscriptions can still be managed.';
+
+  @override
   String get servicesConfirmSubscription => 'Confirm your subscription';
 
   @override

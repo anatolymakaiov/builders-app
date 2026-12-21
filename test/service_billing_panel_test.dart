@@ -37,7 +37,6 @@ Widget app(
   required bool web,
   String locale = 'en',
   bool desktop = false,
-  Future<bool> Function(String)? onPreferred,
 }) => MaterialApp(
   theme: WebTheme.light,
   locale: Locale(locale),
@@ -49,13 +48,79 @@ Widget app(
         repository: repo,
         allowBrowserCheckout: web,
         desktopLayout: desktop,
-        onPlanPreferred: onPreferred,
       ),
     ),
   ),
 );
 
 void main() {
+  testWidgets('hosted checkout opens before a failing billing status refresh', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    var started = false;
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
+      call,
+    ) async {
+      expect(call.method, 'launch');
+      expect(
+        (call.arguments as Map)['url'],
+        'https://pay-sandbox.gocardless.com/billing/test',
+      );
+      calls.add('launch');
+      return true;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        launcher,
+        null,
+      ),
+    );
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        calls.add(name);
+        if (name == 'startServiceProviderSandboxBilling') {
+          expect(data['accepted'], true);
+          expect(data['planId'], 'service_basic');
+          started = true;
+          return {
+            'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing/test',
+          };
+        }
+        if (started) throw StateError('status unavailable');
+        return {
+          'status': 'inactive',
+          'sandboxCheckout': true,
+          'sandboxTrialAvailable': true,
+          'canStart': true,
+          'plans': [basic, professional, featured],
+        };
+      },
+    );
+    await tester.pumpWidget(app(repo, web: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start free trial').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm your subscription'), findsOneWidget);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Continue to GoCardless'),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, [
+      'getServiceProviderBilling',
+      'startServiceProviderSandboxBilling',
+      'launch',
+      'getServiceProviderBilling',
+    ]);
+    expect(find.text('Open secure test setup'), findsOneWidget);
+    expect(find.text('Start free trial'), findsNothing);
+    expect(find.text('Trial active'), findsNothing);
+  });
   testWidgets('native debug Sandbox starts checkout and refreshes on return', (
     tester,
   ) async {
@@ -114,11 +179,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SingleChildScrollView(
-            child: ServiceBillingPanel(
-              repository: repo,
-              onPlanPreferred: (_) async =>
-                  throw StateError('Preference is not checkout'),
-            ),
+            child: ServiceBillingPanel(repository: repo),
           ),
         ),
       ),
@@ -152,43 +213,40 @@ void main() {
     expect(find.text('Trial active'), findsOneWidget);
   }, skip: !ServiceBillingRepository.internalNativeSandbox);
 
-  testWidgets('native trial eligibility does not hide plan preferences', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 900);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final selected = <String>[];
-    final repo = ServiceBillingRepository(
-      call: (name, _) async {
-        expect(name, 'getServiceProviderBilling');
-        return {
-          'status': 'inactive',
-          'canStartTrial': true,
-          'plans': [basic, professional, featured],
-        };
-      },
-    );
-    await tester.pumpWidget(
-      app(
-        repo,
-        web: false,
-        onPreferred: (id) async {
-          selected.add(id);
-          return true;
+  testWidgets(
+    'store build shows real status and pricing, not a preference or checkout action',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final calls = <String>[];
+      final repo = ServiceBillingRepository(
+        call: (name, _) async {
+          expect(name, 'getServiceProviderBilling');
+          calls.add(name);
+          return {
+            'status': 'inactive',
+            'canStartTrial': true,
+            'plans': [basic, professional, featured],
+          };
         },
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Preferred plan'), findsNWidgets(3));
-    await tester.ensureVisible(find.text('Preferred plan').last);
-    await tester.tap(find.text('Preferred plan').last);
-    await tester.pumpAndSettle();
-    expect(selected, ['service_featured']);
-    expect(find.text('Open secure test setup'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpWidget(app(repo, web: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Subscription status'), findsOneWidget);
+      expect(find.text('No active subscription'), findsOneWidget);
+      expect(find.text('Preferred plan'), findsNothing);
+      expect(find.text('Start free trial'), findsNothing);
+      expect(find.text('Subscribe'), findsNothing);
+      expect(find.text('Directory listing'), findsNWidgets(3));
+      expect(find.text('Customer reviews'), findsNWidgets(3));
+      expect(find.byIcon(Icons.check), findsNWidgets(11));
+      expect(calls, ['getServiceProviderBilling']);
+      expect(find.text('Open secure test setup'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('desktop plans and actions align horizontally', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);
@@ -283,6 +341,17 @@ void main() {
   testWidgets('Web setup requires acceptance and never implies activation', (
     tester,
   ) async {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      launcher,
+      (_) async => true,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        launcher,
+        null,
+      ),
+    );
     final submitted = <Map<String, dynamic>>[];
     final repo = ServiceBillingRepository(
       call: (name, data) async {
@@ -300,9 +369,9 @@ void main() {
     );
     await tester.pumpWidget(app(repo, web: true));
     await tester.pumpAndSettle();
-    expect(find.text('GBP 19 / per month'), findsOneWidget);
-    expect(find.text('GBP 39 / per month'), findsOneWidget);
-    expect(find.text('GBP 79 / per month'), findsOneWidget);
+    expect(find.text('\u00a319 / month'), findsOneWidget);
+    expect(find.text('\u00a339 / month'), findsOneWidget);
+    expect(find.text('\u00a379 / month'), findsOneWidget);
     await tester.tap(find.text('Subscribe').first);
     await tester.pumpAndSettle();
     final confirm = find.descendant(
@@ -417,7 +486,7 @@ void main() {
       final s = AppLocalizations.of(
         tester.element(find.byType(ServiceBillingPanel)),
       );
-      expect(find.text(s.servicesCheckoutUnavailable), findsOneWidget);
+      expect(find.text(s.servicesStoreCheckoutUnavailable), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

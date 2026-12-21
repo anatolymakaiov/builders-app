@@ -1,4 +1,9 @@
 {
+  "servicesNoActiveSubscription": "No active subscription",
+  "servicesDirectoryListing": "Directory listing",
+  "servicesCustomerReviews": "Customer reviews",
+  "servicesBillingMonth": "month",
+  "servicesStoreCheckoutUnavailable": "Checkout is unavailable here. Existing subscriptions can still be managed.",
   "servicesConfirmSubscription": "Confirm your subscription",
   "servicesStartFreeTrial": "Start free trial",
   "servicesSubscribe": "Subscribe",
