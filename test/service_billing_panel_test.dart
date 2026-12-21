@@ -124,15 +124,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Select plan'), findsNWidgets(3));
-    await tester.tap(find.text('Select plan').first);
+    expect(find.text('Start free trial'), findsNWidgets(3));
+    await tester.tap(find.text('Start free trial').first);
     await tester.pumpAndSettle();
     expect(calls, ['getServiceProviderBilling']);
     expect(launched, isEmpty);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.widgetWithText(OutlinedButton, 'Set up test Direct Debit'),
+      find.widgetWithText(OutlinedButton, 'Continue to GoCardless'),
     );
     await tester.pumpAndSettle();
     expect(launched, ['https://pay-sandbox.gocardless.com/billing/test']);
@@ -179,9 +181,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Select plan'), findsNWidgets(3));
-    await tester.ensureVisible(find.text('Select plan').last);
-    await tester.tap(find.text('Select plan').last);
+    expect(find.text('Preferred plan'), findsNWidgets(3));
+    await tester.ensureVisible(find.text('Preferred plan').last);
+    await tester.tap(find.text('Preferred plan').last);
     await tester.pumpAndSettle();
     expect(selected, ['service_featured']);
     expect(find.text('Open secure test setup'), findsNothing);
@@ -203,7 +205,7 @@ void main() {
     await tester.pumpWidget(app(repo, web: true, desktop: true));
     await tester.pumpAndSettle();
     final cards = find.byType(Card);
-    final actions = find.widgetWithText(FilledButton, 'Select plan');
+    final actions = find.widgetWithText(FilledButton, 'Subscribe');
     expect(cards, findsNWidgets(3));
     expect(actions, findsNWidgets(3));
     expect(
@@ -301,11 +303,11 @@ void main() {
     expect(find.text('GBP 19 / per month'), findsOneWidget);
     expect(find.text('GBP 39 / per month'), findsOneWidget);
     expect(find.text('GBP 79 / per month'), findsOneWidget);
-    await tester.tap(find.text('Select plan').first);
+    await tester.tap(find.text('Subscribe').first);
     await tester.pumpAndSettle();
     final confirm = find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.widgetWithText(OutlinedButton, 'Set up test Direct Debit'),
+      matching: find.widgetWithText(OutlinedButton, 'Continue to GoCardless'),
     );
     expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
     await tester.tap(find.byType(CheckboxListTile));
@@ -342,7 +344,7 @@ void main() {
       await tester.pumpWidget(app(repo, web: false));
       await tester.pumpAndSettle();
       for (final action in [
-        'Set up test Direct Debit',
+        'Continue to GoCardless',
         'Open secure test setup',
         'Change next plan',
         'Check payment status',
@@ -387,9 +389,11 @@ void main() {
       }),
     );
     await tester.pumpAndSettle();
-    expect(find.text('10 Example Street'), findsOneWidget);
-    expect(find.text('M1 1AA'), findsOneWidget);
-    expect(find.text('Private — visible only to you'), findsNWidgets(2));
+    expect(
+      find.text('10 Example Street, Manchester, M1 1AA, United Kingdom'),
+      findsOneWidget,
+    );
+    expect(find.text('Private — visible only to you'), findsOneWidget);
     await tester.pumpWidget(contacts(null));
     await tester.pumpAndSettle();
     expect(find.text('10 Example Street'), findsNothing);
@@ -413,7 +417,7 @@ void main() {
       final s = AppLocalizations.of(
         tester.element(find.byType(ServiceBillingPanel)),
       );
-      expect(find.text(s.serviceBillingUnavailable), findsOneWidget);
+      expect(find.text(s.servicesCheckoutUnavailable), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

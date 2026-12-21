@@ -10,13 +10,32 @@ const firebase = require("firebase/compat/app");
 require("firebase/compat/firestore");
 const {initializeTestEnvironment, assertFails} = require("@firebase/rules-unit-testing");
 const {createProviderWorkspace, completion} = require("../service_provider_workspace");
-const {createProviderMedia, sanitizedImage} = require("../service_provider_media");
+const {createProviderMedia, sanitizedImage, linkedProviderAvatar} = require("../service_provider_media");
 const {createTaxonomyHandlers} = require("../service_taxonomy_api");
 
 const error = (code, message, details) => Object.assign(new Error(message), {code, details});
 const time = FieldValue.serverTimestamp;
 const jpegBase64 = jpeg.encode({data: Buffer.alloc(4 * 8 * 8), width: 8, height: 8})
   .data.toString("base64");
+
+test("linked provider avatar only reads its logo and returns a small thumbnail", async () => {
+  const uid = "provider-test", id = "a".repeat(32);
+  const db = {collection(name) { assert.equal(name, "service_provider_media"); return {
+    doc(owner) { assert.equal(owner, uid); return {collection(items) {
+      assert.equal(items, "items"); return {where(field, op, value) {
+        assert.deepEqual([field, op, value], ["kind", "==", "logo"]);
+        return {limit(n) { assert.equal(n, 1); return {get: async () => ({docs: [{id}]})}; }};
+      }};
+    }}; }
+  }; }};
+  const bucket = {file(path) { assert.equal(path, `service_provider_private_media/${uid}/${id}`); return {
+    getMetadata: async () => [{contentType: "image/jpeg", size: 1024}],
+    download: async () => [Buffer.from(jpegBase64, "base64")],
+  }; }};
+  const result = jpeg.decode(Buffer.from(await linkedProviderAvatar(db, bucket, uid), "base64"));
+  assert.equal(result.width, 96);
+  assert.equal(result.height, 96);
+});
 
 test("provider images must be decodable JPEG and are normalized", () => {
   assert.equal(sanitizedImage("data:image/jpeg;base64," + jpegBase64), null);

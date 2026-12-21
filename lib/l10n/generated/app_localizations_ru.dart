@@ -10,6 +10,61 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get servicesConfirmSubscription => 'Подтвердите подписку';
+
+  @override
+  String get servicesStartFreeTrial => 'Начать пробный период';
+
+  @override
+  String get servicesSubscribe => 'Подписаться';
+
+  @override
+  String get servicesContinueGoCardless => 'Перейти в GoCardless';
+
+  @override
+  String get servicesDueToday => 'К оплате сегодня';
+
+  @override
+  String get servicesTrialDuration => 'Пробный период: один календарный месяц';
+
+  @override
+  String get servicesEstimatedFirstPayment =>
+      'Ориентировочная дата первого платежа';
+
+  @override
+  String get servicesPaymentDatePending =>
+      'Подтверждается после настройки Direct Debit';
+
+  @override
+  String get servicesDirectDebit => 'Способ оплаты: Direct Debit';
+
+  @override
+  String get servicesMonthlyRenewal => 'Автоматическое ежемесячное продление';
+
+  @override
+  String get servicesCheckoutRedirect =>
+      'Вы перейдёте в GoCardless для безопасного ввода банковских реквизитов и настройки Direct Debit.';
+
+  @override
+  String get servicesCheckoutUnavailable =>
+      'Оформление подписки сейчас недоступно для этого аккаунта.';
+
+  @override
+  String get servicesSubscriptionStarted => 'Дата начала подписки';
+
+  @override
+  String get servicesNextPaymentAmount => 'Сумма следующего платежа';
+
+  @override
+  String get servicesAutoRenew => 'Автопродление';
+
+  @override
+  String get servicesSaveChanges => 'Сохранить изменения';
+
+  @override
+  String get servicesContactAddress => 'Рабочий / контактный адрес';
+
+  @override
   String get servicesProvided => 'Предоставляемые услуги';
 
   @override

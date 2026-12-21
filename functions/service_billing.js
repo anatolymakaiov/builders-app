@@ -113,6 +113,12 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         (bill?.coverage.contract.id !== bill?.contract?.id ||
           bill?.coverage.contract.version !== bill?.contract?.version) ? publicTerm(bill.contract) : null,
       renewalDate: bill?.upcoming ?? null,
+      subscriptionStartedAt: bill?.subscriptionId && Number.isFinite(ms(bill?.subscriptionStartedAt ?? bill?.trialUsedAt ?? paid?.startAt))
+        ? ms(bill.subscriptionStartedAt ?? bill.trialUsedAt ?? paid?.startAt) : null,
+      nextPaymentAmountPence: bill?.upcoming && bill?.contract ? bill.contract.amountPence : null,
+      directDebit: !!bill?.mandateId && sandbox,
+      autoRenew: !!bill?.subscriptionId && !bill?.stopped && !bill?.cancelRequested && sandbox,
+      estimatedFirstTrialCharge: dateKey(Math.ceil((Date.parse(calendarMonth(dateKey(time))) + (time % DAY)) / DAY) * DAY),
       effectiveDate: bill?.change?.effectiveAt ?? bill?.effectiveAt ?? null,
       changeDate: ms(paid?.endAt) > time ? dateKey(ms(paid.endAt)) : null,
       accessUntil: Number.isFinite(visibleUntil) ? visibleUntil : null,
@@ -276,7 +282,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
           history: before.history ?? [], status: "pending", subscriptionId: null,
           mandateId: null, customerId: null, billingRequestId: null, stopped: false,
           cancelRequested: false, checkoutUrl: null, checkoutValidUntil: null, coverage: before.coverage ?? null,
-          upcoming: null, effectiveAt: null, trialSetup: null};
+          upcoming: null, effectiveAt: null, trialSetup: null, subscriptionStartedAt: null};
         if (ms(state.coverage?.endAt) > now()) {
           blocked("Cancel the current renewal and wait until the paid period ends before reactivating.");
         }
@@ -422,7 +428,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         }
         const trial = state.trialSetup;
         const subscriptionId = await createSubscription(uid, state, remote, trial?.firstCharge);
-        await write({subscriptionId, checkoutUrl: null, ...(trial ? {
+        await write({subscriptionId, subscriptionStartedAt: stamp(now()), checkoutUrl: null, ...(trial ? {
           trialUsedAt: trial.startsAt, grant: {kind: "trial", sandbox: true,
             contract: state.contract, startsAt: trial.startsAt, endsAt: trial.endsAt},
           trialSetup: null,

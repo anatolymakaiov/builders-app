@@ -33,7 +33,7 @@ const {adminSubscriptionSummary} = require("./admin_subscription_summary");
 const {publicProfile} = require("./profile_projections");
 const {createTaxonomyHandlers} = require("./service_taxonomy_api");
 const {createProviderWorkspace} = require("./service_provider_workspace");
-const {createProviderMedia} = require("./service_provider_media");
+const {createProviderMedia, linkedProviderAvatar} = require("./service_provider_media");
 const {createProviderDocuments} = require("./service_provider_documents");
 const {createDirectory} = require("./service_directory");
 const {createServiceConversations} = require("./service_conversations");
@@ -1081,11 +1081,14 @@ function assertLinkableUser(snapshot) {
 
 async function linkedAccountIdentity(db, snapshot) {
   const identity = accountIdentity(snapshot.id, snapshot.data() || {});
-  if (!isServiceProvider(snapshot.data())) return identity;
+  if (!isServiceProvider(snapshot.data()) || !eligibleProvider(snapshot.data())) return identity;
   const profile = await db.collection(serviceProviderAccounts).doc(snapshot.id).get();
-  return profile.get("providerId") === snapshot.id
-    ? {...identity, displayName: cleanText(profile.get("displayName")) || identity.displayName}
-    : identity;
+  if (profile.get("providerId") !== snapshot.id) return identity;
+  let avatarBase64;
+  try { avatarBase64 = await linkedProviderAvatar(db, getStorage().bucket(), snapshot.id); }
+  catch (_) { /* The existing fallback remains available when a logo cannot be read. */ }
+  return {...identity, displayName: cleanText(profile.get("displayName")) || identity.displayName,
+    ...(avatarBase64 ? {avatarBase64} : {})};
 }
 
 async function linkAccountUids(transaction, sourceUid, targetUid, {allowPending = false} = {}) {

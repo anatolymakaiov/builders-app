@@ -71,6 +71,7 @@ class _BillingState extends State<ServiceBillingPanel>
   Map<String, dynamic>? _state;
   Uri? _checkout;
   bool _busy = false, _error = false;
+  bool _refreshOnResume = false;
 
   @override
   void initState() {
@@ -88,6 +89,10 @@ class _BillingState extends State<ServiceBillingPanel>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (_busy) {
+        _refreshOnResume = true;
+        return;
+      }
       _load(
         operation:
             _state?['sandboxManagement'] == true &&
@@ -108,7 +113,12 @@ class _BillingState extends State<ServiceBillingPanel>
       _checkout = null;
     });
     try {
-      final data = await (operation ?? _repo.status)();
+      var data = await (operation ?? _repo.status)();
+      if (operation == null &&
+          data['sandboxManagement'] == true &&
+          data['status'] == 'pending') {
+        data = await _repo.refresh();
+      }
       if (mounted) {
         setState(() => _state = data);
         widget.onStatusChanged?.call(data);
@@ -128,7 +138,16 @@ class _BillingState extends State<ServiceBillingPanel>
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _finishOperation();
+    }
+  }
+
+  void _finishOperation() {
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (_refreshOnResume) {
+      _refreshOnResume = false;
+      didChangeAppLifecycleState(AppLifecycleState.resumed);
     }
   }
 
@@ -147,14 +166,18 @@ class _BillingState extends State<ServiceBillingPanel>
   Future<void> _select(Map plan, {bool change = false}) async {
     final s = mobileStrings(context);
     final when = _state?['changeDate'] as String?;
+    final trial = _state?['sandboxTrialAvailable'] == true;
     if (change && when == null) return;
     final accepted = await _consent(
-      billingPlanName(s, plan['id']),
+      change ? billingPlanName(s, plan['id']) : s.servicesConfirmSubscription,
       '${_price(plan)} / ${s.serviceBillingMonthly}',
       change
           ? '${s.serviceBillingEffective}: ${_date(when)}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}'
-          : '${_state?['sandboxTrialAvailable'] == true ? '${s.servicesSandboxTrialConsent}\n\n' : ''}${s.serviceBillingTerms}',
-      change ? s.serviceBillingChange : s.serviceBillingStart,
+          : s.serviceBillingTerms,
+      change ? s.serviceBillingChange : s.servicesContinueGoCardless,
+      details: change
+          ? null
+          : '${billingPlanName(s, plan['id'])}\n${s.servicesDueToday}: GBP 0\n${trial ? '${s.servicesTrialDuration}\n${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge']).isEmpty ? s.servicesPaymentDatePending : _date(_state?['estimatedFirstTrialCharge'])}\n${s.servicesSandboxTrialConsent}\n' : '${s.serviceBillingRenewal}: ${s.servicesPaymentDatePending}\n'}${s.servicesDirectDebit}\n${s.servicesMonthlyRenewal}\n${s.serviceBillingCancelNote}\n\n${s.servicesCheckoutRedirect}',
     );
     if (!mounted || !accepted) return;
     if (change) {
@@ -177,7 +200,7 @@ class _BillingState extends State<ServiceBillingPanel>
           _checkout = link;
         });
         widget.onStatusChanged?.call(status);
-        if (ServiceBillingRepository.internalNativeSandbox) {
+        if (kIsWeb || ServiceBillingRepository.internalNativeSandbox) {
           await _open(link);
         }
       }
@@ -188,7 +211,7 @@ class _BillingState extends State<ServiceBillingPanel>
           .showSnackBar(SnackBar(content: Text(s.serviceBillingError)));
       if (link != null) setState(() => _checkout = link);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _finishOperation();
     }
   }
 
@@ -209,12 +232,7 @@ class _BillingState extends State<ServiceBillingPanel>
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final saved = await widget.onPlanPreferred?.call(id);
-      if (mounted && saved == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(mobileStrings(context).servicesPlanSaved)),
-        );
-      }
+      await widget.onPlanPreferred?.call(id);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -224,8 +242,9 @@ class _BillingState extends State<ServiceBillingPanel>
     String title,
     String terms,
     String note,
-    String action,
-  ) async {
+    String action, {
+    String? details,
+  }) async {
     final s = mobileStrings(context);
     var accepted = false;
     return await showDialog<bool>(
@@ -241,6 +260,10 @@ class _BillingState extends State<ServiceBillingPanel>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(terms),
+                    if (details != null) ...[
+                      const SizedBox(height: 8),
+                      Text(details),
+                    ],
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: accepted,
@@ -387,10 +410,23 @@ class _BillingState extends State<ServiceBillingPanel>
                 ),
             ],
           ),
-          if (!browser && !management && data['entitled'] != true)
-            Text(s.serviceBillingUnavailable),
-          if (!widget.allowBrowserCheckout && widget.onPlanPreferred != null)
-            Text(s.servicesNativeBillingInfo),
+          if (!browser &&
+              data['entitled'] != true &&
+              !(kIsWeb && data['canStartTrial'] == true))
+            Text(s.servicesCheckoutUnavailable),
+          if (data['subscriptionStartedAt'] != null)
+            Text(
+              '${s.servicesSubscriptionStarted}: ${_date(data['subscriptionStartedAt'])}',
+            ),
+          if (data['nextPaymentAmountPence'] is int)
+            Text(
+              '${s.servicesNextPaymentAmount}: ${_price({'amountPence': data['nextPaymentAmountPence']})}',
+            ),
+          if (data['directDebit'] == true) Text(s.servicesDirectDebit),
+          if (data['directDebit'] == true)
+            Text(
+              '${s.servicesAutoRenew}: ${data['autoRenew'] == true ? s.active : s.serviceBillingCancelled}',
+            ),
           if (browser &&
               data['sandboxTrialAvailable'] == true &&
               data['canStart'] == true)
@@ -474,14 +510,18 @@ class _BillingState extends State<ServiceBillingPanel>
                                     onPressed: _busy
                                         ? null
                                         : () => _prefer(plan['id'] as String),
-                                    child: Text(s.servicesSelectPlan),
+                                    child: Text(s.servicesPreferredPlan),
                                   ),
                                 if (browser && data['canStart'] == true)
                                   FilledButton(
                                     onPressed: _busy
                                         ? null
                                         : () => _select(plan),
-                                    child: Text(s.servicesSelectPlan),
+                                    child: Text(
+                                      data['sandboxTrialAvailable'] == true
+                                          ? s.servicesStartFreeTrial
+                                          : s.servicesSubscribe,
+                                    ),
                                   ),
                                 if (browser &&
                                     data['canResume'] == true &&

@@ -10,6 +10,59 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get servicesConfirmSubscription => 'Confirm your subscription';
+
+  @override
+  String get servicesStartFreeTrial => 'Start free trial';
+
+  @override
+  String get servicesSubscribe => 'Subscribe';
+
+  @override
+  String get servicesContinueGoCardless => 'Continue to GoCardless';
+
+  @override
+  String get servicesDueToday => 'Amount due today';
+
+  @override
+  String get servicesTrialDuration => 'Free trial: one calendar month';
+
+  @override
+  String get servicesEstimatedFirstPayment => 'Estimated first payment';
+
+  @override
+  String get servicesPaymentDatePending => 'Confirmed after Direct Debit setup';
+
+  @override
+  String get servicesDirectDebit => 'Payment method: Direct Debit';
+
+  @override
+  String get servicesMonthlyRenewal => 'Automatic monthly renewal';
+
+  @override
+  String get servicesCheckoutRedirect =>
+      'You will be redirected to GoCardless to securely enter your bank details and set up your Direct Debit.';
+
+  @override
+  String get servicesCheckoutUnavailable =>
+      'Checkout is currently unavailable for this account.';
+
+  @override
+  String get servicesSubscriptionStarted => 'Subscription start date';
+
+  @override
+  String get servicesNextPaymentAmount => 'Next payment amount';
+
+  @override
+  String get servicesAutoRenew => 'Auto-renewal';
+
+  @override
+  String get servicesSaveChanges => 'Save changes';
+
+  @override
+  String get servicesContactAddress => 'Business/contact address';
+
+  @override
   String get servicesProvided => 'Services provided';
 
   @override

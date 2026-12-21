@@ -143,7 +143,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   ProviderWorkspace? _workspace;
   ProviderServiceBasket _basket = ProviderServiceBasket([]);
   String _type = 'individual_specialist';
-  int? _edit;
+  int _profileTab = 0;
   bool _editingProfile = false;
   int _tab = 0;
   int _performanceRevision = 0;
@@ -418,6 +418,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         });
         try {
           await _repo.uploadPreparedPhoto(photo.bytes, photo.kind);
+          if (photo.kind == 'logo') MultiAccountState.invalidate();
           if (!mounted) return;
           setState(() => _pendingPhotos.remove(entry.key));
         } catch (_) {
@@ -707,7 +708,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   : () {
                       setState(() {
                         _editingProfile = true;
-                        _edit = 4;
+                        _profileTab = 1;
                       });
                       _top();
                     },
@@ -891,30 +892,38 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           _workspace!.selections.map((value) => value.id).toList(),
         );
     if (changed) {
-      final discard = await showDialog<bool>(
+      final decision = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(s.servicesDiscardEdits),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context, 'stay'),
               child: Text(s.stay),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, 'discard'),
               child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'save'),
+              child: Text(s.servicesSaveChanges),
             ),
           ],
         ),
       );
-      if (!mounted || discard != true) return;
+      if (!mounted) return;
+      if (decision == 'save') {
+        await _commitProfileEdit(s);
+        return;
+      }
+      if (decision != 'discard') return;
     }
     setState(() {
       _restoreFields(_workspace!);
       _pendingPhotos.clear();
       _removePhotos.clear();
       _editingProfile = false;
-      _edit = null;
     });
     _top();
   }
@@ -1013,6 +1022,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     });
     try {
       await _repo.uploadPreparedPhoto(photo.bytes, photo.kind);
+      if (photo.kind == 'logo') MultiAccountState.invalidate();
       if (!mounted) return;
       setState(() => _pendingPhotos.remove(key));
       await _loadMedia();
@@ -1055,60 +1065,111 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
       final documentFailed = _pendingPhotos.values.any(
         (photo) => photo.kind == 'document' && photo.failed,
       );
-      setState(() => _edit = documentFailed ? 7 : 8);
+      setState(() => _profileTab = documentFailed ? 0 : 2);
       return;
     }
     setState(() {
       _editingProfile = false;
-      _edit = null;
     });
     _note(s.profileSaved);
     _top();
   }
 
   Widget _editProfile(AppLocalizations s, ProviderWorkspace workspace) {
-    final section = _edit ?? 2;
     final labels = _labels(s);
     return _column([
       _imageHeader(s, workspace, editing: true),
-      _actions([
-        for (final (id, label) in [
-          (0, s.servicesProviderType),
-          (2, s.info),
-          (1, s.servicesSelect),
-          (3, s.townCity),
-          (4, s.contacts),
-          (7, s.servicesProfessionalHeading),
-          (8, s.photos),
-        ])
-          ChoiceChip(
-            label: Text(label),
-            selected: section == id,
-            onSelected: _busy || _mediaBusy
-                ? null
-                : (_) => setState(() => _edit = id),
-          ),
-      ]),
       if (_mediaBusy) const LinearProgressIndicator(),
-      if (section == 7) ...[
-        for (final key in _professionalFields)
-          _field(key, labels[key]!, lines: key == 'professionalInfo' ? 3 : 1),
-        _option('publishProfessionalInfo', s.servicesPublishProfessional),
-        if (widget.repository == null)
-          ServiceProviderDocuments(providerId: widget.uid),
-        if (_media.any((item) => item.kind == 'document'))
-          _photoGrid(s, editing: true, kind: 'document'),
-      ] else if (section == 8) ...[
-        _actions([
-          _action(
-            s.servicesAddPhoto,
-            _mediaBusy ? null : () => _pickPhotos('gallery'),
-            icon: Icons.add_photo_alternate_outlined,
+      ServiceProviderProfileContent(
+        key: const ValueKey('profile-editor'),
+        initialTab: _profileTab,
+        onTabChanged: (index) => _profileTab = index,
+        data: const {},
+        services: const [],
+        infoEditor: _column([
+          _field('displayName', s.servicesPublicName),
+          _section(0, s),
+          _heading(s.about),
+          _field('bio', s.about, lines: 4),
+          _heading(s.location),
+          _field('townCity', s.townCity),
+          ServiceSpokenLanguagePicker(
+            value: _text['spokenLanguages']!.text,
+            onChanged: (value) =>
+                setState(() => _text['spokenLanguages']!.text = value),
           ),
+          _heading(s.servicesDelivery),
+          _option('online', s.servicesOnline),
+          _option('inPerson', s.servicesInPerson),
+          _heading(s.servicesProvided),
+          for (final service in _basket.values) Text(service.name),
+          _actions([
+            _action(
+              s.servicesSelect,
+              _busy
+                  ? null
+                  : () async {
+                      await showDialog<void>(
+                        context: context,
+                        builder: (context) => Dialog(
+                          child: SizedBox(
+                            width: 620,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: SingleChildScrollView(
+                                child: _column([
+                                  _section(1, s),
+                                  _action(
+                                    s.close,
+                                    () => Navigator.pop(context),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+              icon: Icons.edit_outlined,
+            ),
+          ]),
+          _heading(s.servicesProfessionalHeading),
+          for (final key in _professionalFields)
+            _field(
+              key,
+              key == 'professionalInfo'
+                  ? s.servicesProfessionalHeading
+                  : labels[key]!,
+              lines: key == 'professionalInfo' ? 3 : 1,
+            ),
+          _option('publishProfessionalInfo', s.servicesPublishProfessional),
+          if (widget.repository == null)
+            ServiceProviderDocuments(providerId: widget.uid),
+          if (_media.any((item) => item.kind == 'document'))
+            _photoGrid(s, editing: true, kind: 'document'),
         ]),
-        _photoGrid(s, editing: true),
-      ] else
-        _section(section, s),
+        contacts: _column([
+          _section(4, s),
+          _field('address', s.servicesContactAddress),
+          _field('townCity', s.townCity),
+          _field('postcode', s.servicesPrivatePostcode),
+          _option('publishAddress', s.servicesPublishAddress),
+        ]),
+        photos: _column([
+          _actions([
+            _action(
+              s.servicesAddPhoto,
+              _mediaBusy ? null : () => _pickPhotos('gallery'),
+              icon: Icons.add_photo_alternate_outlined,
+            ),
+          ]),
+          _photoGrid(s, editing: true),
+        ]),
+        reviews: widget.repository == null
+            ? const ServiceProviderReviewsPanel()
+            : const SizedBox.shrink(),
+      ),
       if (_pendingPhotos.values.any((photo) => photo.failed)) ...[
         Text(s.servicesPhotoFailed),
         _actions([
@@ -1127,7 +1188,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           _busy || _mediaBusy ? null : () => _cancelProfileEdit(s),
         ),
         _action(
-          s.save,
+          s.servicesSaveChanges,
           _busy || _conflict || _mediaBusy ? null : () => _commitProfileEdit(s),
           icon: Icons.save_outlined,
         ),
@@ -1145,6 +1206,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
       FutureBuilder<Map<String, dynamic>>(
         future: _ratingSummary,
         builder: (_, summary) => ServiceProviderProfileContent(
+          initialTab: _profileTab,
+          onTabChanged: (index) => _profileTab = index,
           data: {
             ...preview,
             'bio': workspace.text('bio'),
@@ -1256,12 +1319,17 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
       Icons.person_outline,
     ];
     void select(int index) {
-      if (_busy || _editingProfile || _tab == index) return;
+      if (_busy || _tab == index) return;
+      if (_editingProfile) {
+        _cancelProfileEdit(s).then((_) {
+          if (mounted && !_editingProfile) select(index);
+        });
+        return;
+      }
       if (index == 3) {
         _openProfile();
         return;
       }
-      if (_edit != null) return;
       setState(() => _tab = index);
       _top();
     }
@@ -1294,7 +1362,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           if (_busy || _mediaBusy) return;
           setState(() {
             _editingProfile = true;
-            _edit = 2;
           });
           _top();
         }

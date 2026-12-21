@@ -27,19 +27,25 @@ class ServiceProviderProfileContent extends StatefulWidget {
     required this.reviews,
     this.ownerStatus,
     this.privateDetails,
+    this.infoEditor,
+    this.initialTab = 0,
+    this.onTabChanged,
   });
 
   final Map<String, dynamic> data;
   final List<String> services;
   final Widget contacts, photos, reviews;
   final Widget? ownerStatus, privateDetails;
+  final Widget? infoEditor;
+  final int initialTab;
+  final ValueChanged<int>? onTabChanged;
 
   @override
   State<ServiceProviderProfileContent> createState() => _ProfileContentState();
 }
 
 class _ProfileContentState extends State<ServiceProviderProfileContent> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -81,113 +87,128 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
           ),
         DefaultTabController(
           length: 4,
+          initialIndex: _tab,
           child: StroykaTabBar(
             labels: [s.info, s.contacts, s.photos, s.servicesReviews],
             margin: EdgeInsets.zero,
-            onTap: (index) => setState(() => _tab = index),
+            onTap: (index) {
+              setState(() => _tab = index);
+              widget.onTabChanged?.call(index);
+            },
           ),
         ),
         StroykaSurface(
-          child: switch (_tab) {
-            1 => widget.contacts,
-            2 => widget.photos,
-            3 => widget.reviews,
-            _ => Column(
-              spacing: 8,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (data['bio'] case final String value
-                    when value.isNotEmpty) ...[
-                  heading(s.about),
-                  Text(value),
-                ],
-                if (town.isNotEmpty || contacts['businessAddress'] != null) ...[
-                  heading(s.location),
-                  Text('${contacts['businessAddress'] ?? town}'),
-                ],
-                if (data['spokenLanguages'] case final String value
-                    when value.isNotEmpty) ...[
-                  heading(s.servicesLanguages),
-                  Text(value),
-                ],
-                if (data['online'] == true || data['inPerson'] == true)
-                  heading(s.servicesDelivery),
-                if (data['online'] == true)
-                  Row(
-                    children: [
-                      const Icon(Icons.check, size: 18),
-                      const SizedBox(width: 6),
-                      Text(s.servicesOnline),
-                    ],
-                  ),
-                if (data['inPerson'] == true)
-                  Row(
-                    children: [
-                      const Icon(Icons.check, size: 18),
-                      const SizedBox(width: 6),
-                      Text(s.servicesInPerson),
-                    ],
-                  ),
-                if (widget.services.isNotEmpty) ...[
-                  const Divider(),
-                  heading(s.servicesProvided),
-                  for (final service in widget.services) Text(service),
-                ],
-                if ((data['professionalInfo'] is String &&
-                        (data['professionalInfo'] as String).isNotEmpty) ||
-                    details.isNotEmpty) ...[
-                  const Divider(),
-                  heading(s.servicesProfessionalHeading),
-                ],
-                if (data['professionalInfo'] case final String value
-                    when value.isNotEmpty)
-                  Text(value),
-                if (details.isNotEmpty) ...[
-                  for (final entry in <String, String>{
-                    'companyNumber': s.servicesCompanyNumber,
-                    'professionalMembership': s.servicesMembership,
-                    'registrationAuthority': s.servicesRegistrationAuthority,
-                    'licenceNumber': s.servicesLicenceNumber,
-                    'qualifications': s.qualifications,
-                    'professionalInsurance': s.servicesInsurance,
-                  }.entries)
-                    if (details[entry.key] case final String value
-                        when value.isNotEmpty)
-                      Text('${entry.value}: $value'),
-                  if (details['certificates'] case final String value
-                      when value.isNotEmpty) ...[
-                    heading(s.certificates),
-                    Text(value),
-                  ],
-                ],
-                if (data['professionalDocuments'] is List &&
-                    (data['professionalDocuments'] as List).isNotEmpty) ...[
-                  const Divider(),
-                  heading(s.servicesDocumentsHeading),
-                  Text(s.servicesDocumentSelfReported),
-                  for (final doc
-                      in (data['professionalDocuments'] as List)
-                          .whereType<Map>())
-                    if ((doc['name'] ?? '').toString().isNotEmpty)
-                      Text(
-                        [
-                              documentKinds(s)[doc['kind']],
-                              doc['name'],
-                              doc['issuer'],
-                              doc['issued'],
-                              doc['expires'],
-                            ]
-                            .where(
-                              (value) =>
-                                  value != null && value.toString().isNotEmpty,
-                            )
-                            .join(' · '),
-                      ),
-                ],
-                if (widget.privateDetails != null) widget.privateDetails!,
-              ],
-            ),
-          },
+          child: Material(
+            type: MaterialType.transparency,
+            child: switch (_tab) {
+              1 => widget.contacts,
+              2 => widget.photos,
+              3 => widget.reviews,
+              _ =>
+                widget.infoEditor ??
+                    Column(
+                      spacing: 8,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (data['bio'] case final String value
+                            when value.isNotEmpty) ...[
+                          heading(s.about),
+                          Text(value),
+                        ],
+                        if (town.isNotEmpty ||
+                            contacts['businessAddress'] != null) ...[
+                          heading(s.location),
+                          Text('${contacts['businessAddress'] ?? town}'),
+                        ],
+                        if (data['spokenLanguages'] case final String value
+                            when value.isNotEmpty) ...[
+                          heading(s.servicesLanguages),
+                          Text(value),
+                        ],
+                        if (data['online'] == true || data['inPerson'] == true)
+                          heading(s.servicesDelivery),
+                        if (data['online'] == true)
+                          Row(
+                            children: [
+                              const Icon(Icons.check, size: 18),
+                              const SizedBox(width: 6),
+                              Text(s.servicesOnline),
+                            ],
+                          ),
+                        if (data['inPerson'] == true)
+                          Row(
+                            children: [
+                              const Icon(Icons.check, size: 18),
+                              const SizedBox(width: 6),
+                              Text(s.servicesInPerson),
+                            ],
+                          ),
+                        if (widget.services.isNotEmpty) ...[
+                          const Divider(),
+                          heading(s.servicesProvided),
+                          for (final service in widget.services) Text(service),
+                        ],
+                        if ((data['professionalInfo'] is String &&
+                                (data['professionalInfo'] as String)
+                                    .isNotEmpty) ||
+                            details.isNotEmpty) ...[
+                          const Divider(),
+                          heading(s.servicesProfessionalHeading),
+                        ],
+                        if (data['professionalInfo'] case final String value
+                            when value.isNotEmpty)
+                          Text(value),
+                        if (details.isNotEmpty) ...[
+                          for (final entry in <String, String>{
+                            'companyNumber': s.servicesCompanyNumber,
+                            'professionalMembership': s.servicesMembership,
+                            'registrationAuthority':
+                                s.servicesRegistrationAuthority,
+                            'licenceNumber': s.servicesLicenceNumber,
+                            'qualifications': s.qualifications,
+                            'professionalInsurance': s.servicesInsurance,
+                          }.entries)
+                            if (details[entry.key] case final String value
+                                when value.isNotEmpty)
+                              Text('${entry.value}: $value'),
+                          if (details['certificates'] case final String value
+                              when value.isNotEmpty) ...[
+                            heading(s.certificates),
+                            Text(value),
+                          ],
+                        ],
+                        if (data['professionalDocuments'] is List &&
+                            (data['professionalDocuments'] as List)
+                                .isNotEmpty) ...[
+                          const Divider(),
+                          heading(s.servicesDocumentsHeading),
+                          Text(s.servicesDocumentSelfReported),
+                          for (final doc
+                              in (data['professionalDocuments'] as List)
+                                  .whereType<Map>())
+                            if ((doc['name'] ?? '').toString().isNotEmpty)
+                              Text(
+                                [
+                                      documentKinds(s)[doc['kind']],
+                                      doc['name'],
+                                      doc['issuer'],
+                                      doc['issued'],
+                                      doc['expires'],
+                                    ]
+                                    .where(
+                                      (value) =>
+                                          value != null &&
+                                          value.toString().isNotEmpty,
+                                    )
+                                    .join(' · '),
+                              ),
+                        ],
+                        if (widget.privateDetails != null)
+                          widget.privateDetails!,
+                      ],
+                    ),
+            },
+          ),
         ),
       ],
     );
@@ -227,11 +248,21 @@ class ServiceProviderContacts extends StatelessWidget {
       );
     }
     if (private != null) {
-      add(s.location, private['address'], private['publishAddress'] != true);
-      add(s.townCity, private['townCity']);
-      add(s.postcode, private['postcode'], private['publishAddress'] != true);
+      final address =
+          [private['address'], private['townCity'], private['postcode']]
+              .whereType<String>()
+              .map((value) => value.trim())
+              .where((value) => value.isNotEmpty)
+              .toList();
+      if (address.isNotEmpty) {
+        add(
+          s.servicesContactAddress,
+          [...address, 'United Kingdom'].join(', '),
+          private['publishAddress'] != true,
+        );
+      }
     } else {
-      add(s.location, contacts['businessAddress']);
+      add(s.servicesContactAddress, contacts['businessAddress']);
       if (contacts['businessAddress'] == null) {
         add(s.townCity, location['townCity'] ?? data['townCity']);
         add(s.postcode, location['postcodeOutward']);

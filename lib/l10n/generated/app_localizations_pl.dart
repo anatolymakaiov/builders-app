@@ -10,6 +10,62 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get servicesConfirmSubscription => 'Potwierdź subskrypcję';
+
+  @override
+  String get servicesStartFreeTrial => 'Rozpocznij okres próbny';
+
+  @override
+  String get servicesSubscribe => 'Subskrybuj';
+
+  @override
+  String get servicesContinueGoCardless => 'Przejdź do GoCardless';
+
+  @override
+  String get servicesDueToday => 'Kwota do zapłaty dzisiaj';
+
+  @override
+  String get servicesTrialDuration =>
+      'Okres próbny: jeden miesiąc kalendarzowy';
+
+  @override
+  String get servicesEstimatedFirstPayment =>
+      'Przewidywana data pierwszej płatności';
+
+  @override
+  String get servicesPaymentDatePending =>
+      'Potwierdzenie po konfiguracji Direct Debit';
+
+  @override
+  String get servicesDirectDebit => 'Metoda płatności: Direct Debit';
+
+  @override
+  String get servicesMonthlyRenewal => 'Automatyczne miesięczne odnowienie';
+
+  @override
+  String get servicesCheckoutRedirect =>
+      'Przejdziesz do GoCardless, aby bezpiecznie wprowadzić dane bankowe i skonfigurować Direct Debit.';
+
+  @override
+  String get servicesCheckoutUnavailable =>
+      'Zakup subskrypcji jest obecnie niedostępny dla tego konta.';
+
+  @override
+  String get servicesSubscriptionStarted => 'Data rozpoczęcia subskrypcji';
+
+  @override
+  String get servicesNextPaymentAmount => 'Kwota następnej płatności';
+
+  @override
+  String get servicesAutoRenew => 'Automatyczne odnowienie';
+
+  @override
+  String get servicesSaveChanges => 'Zapisz zmiany';
+
+  @override
+  String get servicesContactAddress => 'Adres firmy / kontaktowy';
+
+  @override
   String get servicesProvided => 'Oferowane usługi';
 
   @override

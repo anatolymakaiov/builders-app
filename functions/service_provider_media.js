@@ -131,4 +131,27 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
   return {list, read, add, remove};
 }
 
-module.exports = {createProviderMedia, sanitizedImage};
+// Called only after the account linker has authorized the target identity.
+async function linkedProviderAvatar(db, bucket, uid) {
+  const items = await db.collection("service_provider_media").doc(uid)
+    .collection("items").where("kind", "==", "logo").limit(1).get();
+  const item = items.docs[0];
+  if (!item || !mediaId.test(item.id)) return null;
+  const file = bucket.file("service_provider_private_media/" + uid + "/" + item.id);
+  const [meta] = await file.getMetadata();
+  if (meta.contentType !== "image/jpeg" || Number(meta.size) > MAX_BYTES * 2) return null;
+  const [bytes] = await file.download();
+  const source = jpeg.decode(bytes, {useTArray: true, maxResolutionInMP: 4, maxMemoryUsageInMB: 48});
+  const size = 96;
+  const crop = Math.min(source.width, source.height);
+  const data = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const sx = Math.floor((source.width - crop) / 2 + x * crop / size);
+    const sy = Math.floor((source.height - crop) / 2 + y * crop / size);
+    const from = (sy * source.width + sx) * 4;
+    data.set(source.data.subarray(from, from + 4), (y * size + x) * 4);
+  }
+  return Buffer.from(jpeg.encode({data, width: size, height: size}, 75).data).toString("base64");
+}
+
+module.exports = {createProviderMedia, sanitizedImage, linkedProviderAvatar};

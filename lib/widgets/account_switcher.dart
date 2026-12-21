@@ -262,15 +262,31 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                     return ListTile(
                       enabled: !busy,
                       onTap: current ? null : () => _switch(account.uid),
-                      leading: AppCachedCircleAvatar(
-                        imageUrl: account.avatarUrl,
-                        fallbackIcon: account.isServiceProvider
-                            ? Icons.handyman_outlined
-                            : account.isEmployer
-                            ? Icons.business_outlined
-                            : Icons.person_outline,
-                        radius: 24,
-                      ),
+                      leading:
+                          account.avatarBytes != null &&
+                              account.isServiceProvider
+                          ? ClipOval(
+                              child: Image.memory(
+                                account.avatarBytes!,
+                                width: 48,
+                                height: 48,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const CircleAvatar(
+                                      radius: 24,
+                                      child: Icon(Icons.handyman_outlined),
+                                    ),
+                              ),
+                            )
+                          : AppCachedCircleAvatar(
+                              imageUrl: account.avatarUrl,
+                              fallbackIcon: account.isServiceProvider
+                                  ? Icons.handyman_outlined
+                                  : account.isEmployer
+                                  ? Icons.business_outlined
+                                  : Icons.person_outline,
+                              radius: 24,
+                            ),
                       title: Text(
                         account.displayName,
                         maxLines: 1,

@@ -102,6 +102,108 @@ abstract class AppLocalizations {
     Locale('uk'),
   ];
 
+  /// No description provided for @servicesConfirmSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your subscription'**
+  String get servicesConfirmSubscription;
+
+  /// No description provided for @servicesStartFreeTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Start free trial'**
+  String get servicesStartFreeTrial;
+
+  /// No description provided for @servicesSubscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe'**
+  String get servicesSubscribe;
+
+  /// No description provided for @servicesContinueGoCardless.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to GoCardless'**
+  String get servicesContinueGoCardless;
+
+  /// No description provided for @servicesDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount due today'**
+  String get servicesDueToday;
+
+  /// No description provided for @servicesTrialDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial: one calendar month'**
+  String get servicesTrialDuration;
+
+  /// No description provided for @servicesEstimatedFirstPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated first payment'**
+  String get servicesEstimatedFirstPayment;
+
+  /// No description provided for @servicesPaymentDatePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed after Direct Debit setup'**
+  String get servicesPaymentDatePending;
+
+  /// No description provided for @servicesDirectDebit.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method: Direct Debit'**
+  String get servicesDirectDebit;
+
+  /// No description provided for @servicesMonthlyRenewal.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic monthly renewal'**
+  String get servicesMonthlyRenewal;
+
+  /// No description provided for @servicesCheckoutRedirect.
+  ///
+  /// In en, this message translates to:
+  /// **'You will be redirected to GoCardless to securely enter your bank details and set up your Direct Debit.'**
+  String get servicesCheckoutRedirect;
+
+  /// No description provided for @servicesCheckoutUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout is currently unavailable for this account.'**
+  String get servicesCheckoutUnavailable;
+
+  /// No description provided for @servicesSubscriptionStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription start date'**
+  String get servicesSubscriptionStarted;
+
+  /// No description provided for @servicesNextPaymentAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Next payment amount'**
+  String get servicesNextPaymentAmount;
+
+  /// No description provided for @servicesAutoRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-renewal'**
+  String get servicesAutoRenew;
+
+  /// No description provided for @servicesSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get servicesSaveChanges;
+
+  /// No description provided for @servicesContactAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Business/contact address'**
+  String get servicesContactAddress;
+
   /// No description provided for @servicesProvided.
   ///
   /// In en, this message translates to:

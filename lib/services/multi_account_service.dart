@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_functions/cloud_functions.dart';
+
 import 'notification_service.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../models/service_provider.dart';
 
 class LinkedAccountIdentity {
@@ -15,6 +19,7 @@ class LinkedAccountIdentity {
     required this.displayName,
     required this.avatarUrl,
     required this.username,
+    this.avatarBytes,
   });
 
   final String uid;
@@ -22,17 +27,28 @@ class LinkedAccountIdentity {
   final String displayName;
   final String avatarUrl;
   final String username;
+  final Uint8List? avatarBytes;
 
   bool get isEmployer => role == 'employer' || role == 'company';
   bool get isServiceProvider => role == serviceProviderRole;
 
   factory LinkedAccountIdentity.fromMap(Map<String, dynamic> data) {
+    Uint8List? avatarBytes;
+    final encoded = data['avatarBase64'];
+    if (encoded is String && encoded.length <= 100000) {
+      try {
+        avatarBytes = base64Decode(encoded);
+      } on FormatException {
+        /* Use fallback. */
+      }
+    }
     return LinkedAccountIdentity(
       uid: (data['uid'] ?? '').toString(),
       role: (data['role'] ?? 'worker').toString().toLowerCase(),
       displayName: (data['displayName'] ?? 'STROYKA account').toString(),
       avatarUrl: (data['avatarUrl'] ?? '').toString(),
       username: (data['username'] ?? '').toString(),
+      avatarBytes: avatarBytes,
     );
   }
 }
@@ -84,8 +100,9 @@ class MultiAccountState {
   MultiAccountState._();
 
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
-  static final ValueNotifier<String?> switchTargetUid =
-      ValueNotifier<String?>(null);
+  static final ValueNotifier<String?> switchTargetUid = ValueNotifier<String?>(
+    null,
+  );
   static Completer<void>? _shellQuiesced;
 
   static String? get pendingSwitchTargetUid => switchTargetUid.value;
@@ -143,9 +160,9 @@ class MultiAccountService {
     FirebaseAuth? auth,
     FirebaseFunctions? functions,
     FlutterSecureStorage? secureStorage,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _functions = functions ?? FirebaseFunctions.instance,
-        _secureStorage = secureStorage ?? const FlutterSecureStorage();
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _functions = functions ?? FirebaseFunctions.instance,
+       _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FirebaseAuth _auth;
   final FirebaseFunctions _functions;
@@ -162,9 +179,10 @@ class MultiAccountService {
     if (raw is! Iterable) return const <LinkedAccountIdentity>[];
     return raw
         .whereType<Map>()
-        .map((item) => LinkedAccountIdentity.fromMap(
-              Map<String, dynamic>.from(item),
-            ))
+        .map(
+          (item) =>
+              LinkedAccountIdentity.fromMap(Map<String, dynamic>.from(item)),
+        )
         .where((account) => account.uid.isNotEmpty)
         .toList(growable: false);
   }
@@ -201,10 +219,9 @@ class MultiAccountService {
           message: 'Could not verify the account.',
         );
       }
-      final result =
-          await _functions.httpsCallable('linkAuthenticatedAccount').call({
-        'secondaryIdToken': idToken,
-      });
+      final result = await _functions
+          .httpsCallable('linkAuthenticatedAccount')
+          .call({'secondaryIdToken': idToken});
       final payload = Map<String, dynamic>.from(result.data as Map);
       final target = payload['target'];
       if (target is! Map) {
@@ -354,8 +371,8 @@ class MultiAccountService {
     final code = error is FirebaseFunctionsException
         ? error.code
         : error is FirebaseAuthException
-            ? error.code
-            : error.runtimeType.toString();
+        ? error.code
+        : error.runtimeType.toString();
     debugPrint(
       'MULTI_ACCOUNT_SWITCH_FAILED sourceUid=$sourceUid targetUid=$targetUid '
       'stage=$stage code=$code',
@@ -370,8 +387,9 @@ class MultiAccountService {
   }
 
   Future<void> prepareCreateNewAccount() async {
-    final result =
-        await _functions.httpsCallable('createAccountLinkSession').call();
+    final result = await _functions
+        .httpsCallable('createAccountLinkSession')
+        .call();
     final payload = Map<String, dynamic>.from(result.data as Map);
     final token = (payload['sessionToken'] ?? '').toString();
     if (token.isEmpty) {

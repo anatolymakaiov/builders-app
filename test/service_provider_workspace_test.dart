@@ -57,6 +57,77 @@ class _PhotoWorkspace extends ServiceProviderWorkspaceRepository {
 }
 
 void main() {
+  testWidgets(
+    'editing across Info and Contacts saves only changed fields once',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      var data = <String, dynamic>{
+        'completed': true,
+        'displayName': 'Provider',
+        'providerType': 'sole_trader',
+        'bio': 'Original biography',
+        'townCity': 'Manchester',
+        'address': '10 Example St',
+        'postcode': 'M1 1AA',
+        'businessEmail': 'example@example.test',
+        'professionalInfo': 'Keep this text',
+      };
+      final writes = <Map<String, dynamic>>[];
+      final repo = ServiceProviderWorkspaceRepository(
+        call: (name, payload) async {
+          if (name == 'listServiceProviderMedia') return {'items': []};
+          if (name == 'saveServiceProviderWorkspace') {
+            final fields = Map<String, dynamic>.from(payload['fields'] as Map);
+            writes.add(fields);
+            data = {...data, ...fields};
+          }
+          return data;
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ServiceProviderWorkspaceView(
+            uid: 'provider',
+            repository: repo,
+            onSignOut: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final s = AppLocalizations.of(
+        tester.element(find.byType(ServiceProviderWorkspaceView)),
+      );
+      await tester.tap(find.text(s.profile).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(s.editProfile));
+      await tester.pumpAndSettle();
+      final name = find.widgetWithText(TextField, s.servicesPublicName);
+      await tester.ensureVisible(name);
+      await tester.enterText(name, 'Updated Provider');
+    await tester.ensureVisible(find.widgetWithText(Tab, s.contacts));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, s.contacts));
+      await tester.pumpAndSettle();
+      final address = find.widgetWithText(TextField, s.servicesContactAddress);
+      await tester.ensureVisible(address);
+      await tester.enterText(address, '20 Example St');
+      expect(writes, isEmpty);
+      await tester.ensureVisible(find.text(s.servicesSaveChanges));
+      await tester.tap(find.text(s.servicesSaveChanges));
+      await tester.pumpAndSettle();
+      expect(writes.single, {
+        'displayName': 'Updated Provider',
+        'address': '20 Example St',
+      });
+      expect(data['professionalInfo'], 'Keep this text');
+      expect(data['businessEmail'], 'example@example.test');
+    },
+  );
   testWidgets('Inactive Provider opens Billing without submitting for review', (
     tester,
   ) async {
@@ -111,7 +182,7 @@ void main() {
     await tester.ensureVisible(billing);
     await tester.tap(billing);
     await tester.pumpAndSettle();
-    expect(find.text(s.serviceBillingUnavailable), findsOneWidget);
+    expect(find.text(s.servicesCheckoutUnavailable), findsOneWidget);
     expect(calls, isNot(contains('saveServiceProviderWorkspace')));
     expect(tester.takeException(), isNull);
   });
@@ -167,7 +238,7 @@ void main() {
 
     Future<void> choosePhotos() async {
       await tap(find.byTooltip(s.editProfile));
-      await tap(find.widgetWithText(ChoiceChip, s.photos));
+      await tap(find.widgetWithText(Tab, s.photos));
       await tap(find.text(s.servicesAddPhoto));
       expect(find.byTooltip(s.removePhoto), findsNWidgets(2));
       expect(attempts, isEmpty);
@@ -180,7 +251,7 @@ void main() {
     await tap(find.widgetWithText(TextButton, s.cancel));
     expect(find.byTooltip(s.editProfile), findsOneWidget);
     await choosePhotos();
-    await tap(find.text(s.save));
+    await tap(find.text(s.servicesSaveChanges));
     expect(attempts, [base64Encode(first), base64Encode(second)]);
     final retry = find.widgetWithText(TextButton, s.retry);
     expect(retry, findsOneWidget);
@@ -190,7 +261,7 @@ void main() {
       base64Encode(second),
       base64Encode(second),
     ]);
-    await tap(find.text(s.save));
+    await tap(find.text(s.servicesSaveChanges));
     expect(find.byTooltip(s.editProfile), findsOneWidget);
   });
 
@@ -378,7 +449,7 @@ void main() {
         expect(find.byTooltip(s.editProfile), findsOneWidget);
         await tester.tap(find.byTooltip(s.editProfile));
         await tester.pumpAndSettle();
-        final contactEditor = find.widgetWithText(ChoiceChip, s.contacts);
+        final contactEditor = find.widgetWithText(Tab, s.contacts);
         await tester.ensureVisible(contactEditor);
         await tester.tap(contactEditor);
         await tester.pumpAndSettle();
