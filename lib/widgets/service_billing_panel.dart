@@ -183,10 +183,19 @@ class _BillingState extends State<ServiceBillingPanel>
               .format(date);
   }
 
+  bool _canCheckout(Map? data) {
+    if (!widget.allowBrowserCheckout || data == null) return false;
+    if (data['sandboxCheckout'] == true) return true;
+    // Status can be read without a browser Origin. Only an allowlisted
+    // Sandbox provider may request setup; start still checks the actual Origin.
+    return !ServiceBillingRepository.internalNativeSandbox &&
+        data['sandboxManagement'] == true &&
+        data['sandbox'] == true;
+  }
+
   Future<void> _select(Map plan, {bool change = false}) async {
     if (_busy) return;
-    final checkout =
-        widget.allowBrowserCheckout && _state?['sandboxCheckout'] == true;
+    final checkout = _canCheckout(_state);
     final s = mobileStrings(context);
     final when = _state?['changeDate'] as String?;
     final trial = _state?['sandboxTrialAvailable'] == true;
@@ -374,8 +383,7 @@ class _BillingState extends State<ServiceBillingPanel>
   Widget build(BuildContext context) {
     final s = mobileStrings(context);
     final data = _state;
-    final browser =
-        widget.allowBrowserCheckout && data?['sandboxCheckout'] == true;
+    final browser = _canCheckout(data);
     final management = data?['sandboxManagement'] == true;
     final active = data?['currentPlan'] as Map?;
     final next = data?['nextPlan'] as Map?;

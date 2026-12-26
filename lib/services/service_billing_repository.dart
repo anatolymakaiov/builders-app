@@ -5,8 +5,8 @@ import 'service_taxonomy_repository.dart';
 
 class ServiceBillingRepository {
   static const internalNativeSandbox =
-      kDebugMode &&
       !kIsWeb &&
+      const String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct' &&
       bool.fromEnvironment('STROYKA_INTERNAL_SERVICES_SANDBOX');
 
   ServiceBillingRepository({TaxonomyCall? call})

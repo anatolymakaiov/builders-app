@@ -152,73 +152,76 @@ void main() {
     },
   );
 
-  testWidgets('hosted checkout opens before a failing billing status refresh', (
-    tester,
-  ) async {
-    final calls = <String>[];
-    var started = false;
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
-      call,
-    ) async {
-      expect(call.method, 'launch');
-      expect(
-        (call.arguments as Map)['url'],
-        'https://pay-sandbox.gocardless.com/billing/test',
+  testWidgets(
+    'authorized Web status without checkout Origin still calls hosted setup before refresh',
+    (tester) async {
+      final calls = <String>[];
+      var started = false;
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
+        call,
+      ) async {
+        expect(call.method, 'launch');
+        expect(
+          (call.arguments as Map)['url'],
+          'https://pay-sandbox.gocardless.com/billing/test',
+        );
+        calls.add('launch');
+        return true;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          launcher,
+          null,
+        ),
       );
-      calls.add('launch');
-      return true;
-    });
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        launcher,
-        null,
-      ),
-    );
-    final repo = ServiceBillingRepository(
-      call: (name, data) async {
-        calls.add(name);
-        if (name == 'startServiceProviderSandboxBilling') {
-          expect(data['accepted'], true);
-          expect(data['planId'], 'service_basic');
-          started = true;
+      final repo = ServiceBillingRepository(
+        call: (name, data) async {
+          calls.add(name);
+          if (name == 'startServiceProviderSandboxBilling') {
+            expect(data['accepted'], true);
+            expect(data['planId'], 'service_basic');
+            started = true;
+            return {
+              'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing/test',
+            };
+          }
+          if (started) throw StateError('status unavailable');
           return {
-            'checkoutUrl': 'https://pay-sandbox.gocardless.com/billing/test',
+            'status': 'inactive',
+            'sandboxCheckout': false,
+            'sandboxManagement': true,
+            'sandbox': true,
+            'sandboxTrialAvailable': true,
+            'canStart': true,
+            'plans': [basic, professional, featured],
           };
-        }
-        if (started) throw StateError('status unavailable');
-        return {
-          'status': 'inactive',
-          'sandboxCheckout': true,
-          'sandboxTrialAvailable': true,
-          'canStart': true,
-          'plans': [basic, professional, featured],
-        };
-      },
-    );
-    await tester.pumpWidget(app(repo, web: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start free trial').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Confirm your subscription'), findsOneWidget);
-    await tester.ensureVisible(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(OutlinedButton, 'Continue to GoCardless'),
-    );
-    await tester.pumpAndSettle();
-    expect(calls, [
-      'getServiceProviderBilling',
-      'startServiceProviderSandboxBilling',
-      'launch',
-      'getServiceProviderBilling',
-    ]);
-    expect(find.text('Open secure test setup'), findsOneWidget);
-    expect(find.text('Start free trial'), findsNothing);
-    expect(find.text('Trial active'), findsNothing);
-  });
+        },
+      );
+      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start free trial').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm your subscription'), findsOneWidget);
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, 'Continue to GoCardless'),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, [
+        'getServiceProviderBilling',
+        'startServiceProviderSandboxBilling',
+        'launch',
+        'getServiceProviderBilling',
+      ]);
+      expect(find.text('Open secure test setup'), findsOneWidget);
+      expect(find.text('Start free trial'), findsNothing);
+      expect(find.text('Trial active'), findsNothing);
+    },
+  );
   testWidgets('native debug Sandbox starts checkout and refreshes on return', (
     tester,
   ) async {
