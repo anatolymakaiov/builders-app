@@ -184,15 +184,48 @@ class _BillingState extends State<ServiceBillingPanel>
   }
 
   Future<void> _select(Map plan, {bool change = false}) async {
-    if (_busy ||
-        !widget.allowBrowserCheckout ||
-        _state?['sandboxCheckout'] != true) {
-      return;
-    }
+    if (_busy) return;
+    final checkout =
+        widget.allowBrowserCheckout && _state?['sandboxCheckout'] == true;
     final s = mobileStrings(context);
     final when = _state?['changeDate'] as String?;
     final trial = _state?['sandboxTrialAvailable'] == true;
-    if (change && when == null) return;
+    if (change && (when == null || !checkout)) return;
+    if (!checkout) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.servicesConfirmSubscription),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Text(billingPlanName(s, plan['id'])),
+              Text('${_price(plan)} / ${s.servicesBillingMonth}'),
+              for (final feature in _features(s, plan)) Text(feature),
+              if (trial) ...[
+                Text(s.servicesTrialDuration),
+                Text(
+                  '${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge'])}',
+                ),
+              ],
+              Text(s.servicesMonthlyRenewal),
+              Text(s.serviceBillingCancelNote),
+              Text(s.servicesStoreCheckoutUnavailable),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.close),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final accepted = await _consent(
       change ? billingPlanName(s, plan['id']) : s.servicesConfirmSubscription,
       '${_price(plan)} / ${s.servicesBillingMonth}',
@@ -221,8 +254,10 @@ class _BillingState extends State<ServiceBillingPanel>
       link = await _repo.start(plan);
       if (!mounted) return;
       setState(() => _checkout = link);
-      // A successful checkout URL must not depend on another network request.
-      await _open(link);
+      // A same-tab Web redirect unloads this page. Reconcile on return,
+      // without racing navigation with another Firebase request.
+      final opened = await _open(link);
+      if (kIsWeb && opened) return;
       if (!mounted) return;
       final status = await _repo.status();
       if (!mounted) return;
@@ -304,7 +339,7 @@ class _BillingState extends State<ServiceBillingPanel>
     if (accepted && mounted) await _load(operation: _repo.cancel);
   }
 
-  Future<void> _open(Uri url) async {
+  Future<bool> _open(Uri url) async {
     final s = mobileStrings(context);
     try {
       if (await launchUrl(
@@ -312,7 +347,7 @@ class _BillingState extends State<ServiceBillingPanel>
         mode: LaunchMode.externalApplication,
         webOnlyWindowName: '_self',
       )) {
-        return;
+        return true;
       }
     } catch (_) {
       // Do not treat a browser navigation as a billing status change.
@@ -321,6 +356,7 @@ class _BillingState extends State<ServiceBillingPanel>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(s.serviceBillingError)));
     }
+    return false;
   }
 
   @override
@@ -421,12 +457,10 @@ class _BillingState extends State<ServiceBillingPanel>
                 ),
             ],
           ),
-          if (!browser && data['entitled'] != true)
-            Text(
-              widget.allowBrowserCheckout
-                  ? s.servicesCheckoutUnavailable
-                  : s.servicesStoreCheckoutUnavailable,
-            ),
+          if (!browser &&
+              widget.allowBrowserCheckout &&
+              data['entitled'] != true)
+            Text(s.servicesCheckoutUnavailable),
           if (data['subscriptionStartedAt'] != null)
             Text(
               '${s.servicesSubscriptionStarted}: ${_date(data['subscriptionStartedAt'])}',
@@ -515,6 +549,14 @@ class _BillingState extends State<ServiceBillingPanel>
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: 6,
                               children: [
+                                if (!widget.allowBrowserCheckout &&
+                                    data['canStart'] == true)
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _select(plan),
+                                    child: Text(s.servicesSelectPlan),
+                                  ),
                                 if (browser &&
                                     data['canStart'] == true &&
                                     _checkout == null)
