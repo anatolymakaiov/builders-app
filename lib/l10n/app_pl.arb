@@ -37,6 +37,7 @@
   "servicesPlanSaved": "Plan zapisany. Subskrypcja nie została aktywowana.",
   "servicesOwnerPrivate": "Prywatne — widoczne tylko dla Ciebie",
   "servicesPublicationIncomplete": "Profil niekompletny",
+  "servicesPublicationReady": "Wersja robocza · Możesz wysłać do weryfikacji",
   "servicesPublicationInactive": "Profil nieaktywny",
   "servicesPublicationPaymentPending": "Oczekiwanie na subskrypcję lub płatność",
   "servicesPublicationReview": "Oczekuje na moderację",

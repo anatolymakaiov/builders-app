@@ -135,6 +135,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Profil niekompletny';
 
   @override
+  String get servicesPublicationReady =>
+      'Wersja robocza · Możesz wysłać do weryfikacji';
+
+  @override
   String get servicesPublicationInactive => 'Profil nieaktywny';
 
   @override

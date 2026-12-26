@@ -37,6 +37,7 @@
   "servicesPlanSaved": "Тариф сохранён. Подписка ещё не активирована.",
   "servicesOwnerPrivate": "Приватно — видно только вам",
   "servicesPublicationIncomplete": "Профиль не заполнен",
+  "servicesPublicationReady": "Черновик · Можно отправить на проверку",
   "servicesPublicationInactive": "Профиль не активен",
   "servicesPublicationPaymentPending": "Ожидается активация подписки или оплата",
   "servicesPublicationReview": "На модерации",

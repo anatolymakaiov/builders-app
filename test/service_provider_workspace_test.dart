@@ -182,7 +182,9 @@ void main() {
     await tester.ensureVisible(billing);
     await tester.tap(billing);
     await tester.pumpAndSettle();
-    expect(find.text(s.servicesStoreCheckoutUnavailable), findsOneWidget);
+    expect(find.text(s.subscriptionStatus), findsOneWidget);
+    expect(find.text(s.servicesContinueGoCardless), findsNothing);
+    expect(find.textContaining(s.servicesPublicationReady), findsNothing);
     expect(calls, isNot(contains('saveServiceProviderWorkspace')));
     expect(tester.takeException(), isNull);
   });
@@ -413,6 +415,11 @@ void main() {
               'displayName': 'Manchester Construction Training',
               'providerType': 'training_organisation',
               'publicationState': 'draft',
+              'publication': {
+                'status': 'inactive',
+                'entitled': true,
+                'canRequestReview': true,
+              },
             };
           },
         );
@@ -445,6 +452,8 @@ void main() {
         );
         await tester.tap(find.text(s.profile).last);
         await tester.pumpAndSettle();
+        expect(find.textContaining(s.servicesPublicationReady), findsOneWidget);
+        expect(find.text(s.servicesRequestReview), findsOneWidget);
         expect(find.text(s.servicesEditContacts), findsNothing);
         expect(find.byTooltip(s.editProfile), findsOneWidget);
         await tester.tap(find.byTooltip(s.editProfile));

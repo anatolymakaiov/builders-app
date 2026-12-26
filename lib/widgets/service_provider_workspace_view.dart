@@ -1237,6 +1237,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   'payment_pending' => s.servicesPublicationPaymentPending,
                   'expired' => s.servicesPublicationExpired,
                   'changes_requested' => s.servicesPublicationChanges,
+                  'inactive' when workspace.visibility == 'draft' &&
+                      publication['canRequestReview'] == true =>
+                    s.servicesPublicationReady,
                   _ => s.servicesPublicationInactive,
                 }}',
                 style: const TextStyle(fontWeight: FontWeight.w600),

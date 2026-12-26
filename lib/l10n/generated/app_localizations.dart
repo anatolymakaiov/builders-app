@@ -330,6 +330,12 @@ abstract class AppLocalizations {
   /// **'Profile incomplete'**
   String get servicesPublicationIncomplete;
 
+  /// No description provided for @servicesPublicationReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft · Ready to submit for review'**
+  String get servicesPublicationReady;
+
   /// No description provided for @servicesPublicationInactive.
   ///
   /// In en, this message translates to:

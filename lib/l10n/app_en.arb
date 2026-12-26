@@ -37,6 +37,7 @@
   "servicesPlanSaved": "Plan preference saved. No subscription has been activated.",
   "servicesOwnerPrivate": "Private — visible only to you",
   "servicesPublicationIncomplete": "Profile incomplete",
+  "servicesPublicationReady": "Draft · Ready to submit for review",
   "servicesPublicationInactive": "Profile inactive",
   "servicesPublicationPaymentPending": "Subscription/payment pending",
   "servicesPublicationReview": "Awaiting review",

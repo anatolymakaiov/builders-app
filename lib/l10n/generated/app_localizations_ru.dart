@@ -134,6 +134,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Профиль не заполнен';
 
   @override
+  String get servicesPublicationReady =>
+      'Черновик · Можно отправить на проверку';
+
+  @override
   String get servicesPublicationInactive => 'Профиль не активен';
 
   @override

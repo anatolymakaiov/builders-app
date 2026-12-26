@@ -132,6 +132,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Профіль не заповнений';
 
   @override
+  String get servicesPublicationReady =>
+      'Чернетка · Можна надіслати на перевірку';
+
+  @override
   String get servicesPublicationInactive => 'Профіль неактивний';
 
   @override

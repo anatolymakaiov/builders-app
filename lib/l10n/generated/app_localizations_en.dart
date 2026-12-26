@@ -132,6 +132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Profile incomplete';
 
   @override
+  String get servicesPublicationReady => 'Draft · Ready to submit for review';
+
+  @override
   String get servicesPublicationInactive => 'Profile inactive';
 
   @override
