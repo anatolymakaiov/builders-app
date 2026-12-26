@@ -1269,8 +1269,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                       ),
                       if (grant?['kind'] == 'trial' && grant?['endsAt'] is num)
                         Text(
-                          '${s.servicesTrialEnds}: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch((grant!['endsAt'] as num).toInt()))}',
+                          '${s.servicesTrialEnds}: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch((grant!['endsAt'] as num).toInt(), isUtc: true))}',
                         ),
+                      if (snap.data?['renewalDate'] case String date)
+                        if (DateTime.tryParse(date) case final next?)
+                          Text('${s.serviceBillingRenewal}: ${MaterialLocalizations.of(context).formatMediumDate(next)}'),
                     ],
                   );
                 },

@@ -137,13 +137,25 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     };
   }
 
+  // Legacy, non-DD trials used the same timestamp. Subscription mappings
+  // survive cancellation, even when checkout clears the subscription ID.
+  async function debitTrialAvailable(db, uid, bill) {
+    if (bill?.debitTrialUsedAt || bill?.subscriptionId || bill?.grant?.sandbox ||
+        bill?.coverage || bill?.history?.length) return false;
+    if (!bill?.trialUsedAt) return true;
+    const prior = await db.collection(KEY).where("uid", "==", uid)
+      .orderBy("__name__").startAt("SB").endBefore("SC").limit(1).get();
+    return prior.empty;
+  }
+
   async function status(request) {
     const {flags, catalogue, bill, grant, checkout, allowed, uid} = await scope(request);
     const result = current(bill.data(), grant.data(), allowed);
     if (checkoutOrigin() && (!productionTest || sandboxTester(flags, uid))) result.canStartTrial = false;
     return {...result, plans: plans(catalogue.data()).map(publicTerm),
       sandboxCheckout: checkout && allowed,
-      sandboxTrialAvailable: (checkout || (productionTest && allowed)) && !bill.get("trialUsedAt"),
+      sandboxTrialAvailable: (checkout || (productionTest && allowed)) &&
+        await debitTrialAvailable(flags.ref.firestore, uid, bill.data()),
       sandboxManagement: allowed};
   }
 
@@ -280,7 +292,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         if (plan.version !== version) blocked("Price changed. Refresh before confirming.");
         state = {attempt: randomUUID().replaceAll("-", ""), contract: plan,
           history: before.history ?? [], status: "pending", subscriptionId: null,
-          mandateId: null, customerId: null, billingRequestId: null, stopped: false,
+          mandateId: null, mandateStatus: null, customerId: null, billingRequestId: null, stopped: false,
           cancelRequested: false, checkoutUrl: null, checkoutValidUntil: null, coverage: before.coverage ?? null,
           upcoming: null, effectiveAt: null, trialSetup: null, subscriptionStartedAt: null};
         if (ms(state.coverage?.endAt) > now()) {
@@ -410,14 +422,17 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
           await write({mandateId: id, stopped: true, status: "cancelled", checkoutUrl: null}, [id], true);
           return;
         }
-        if (!state.mandateId) await write({mandateId: id, customerId: mandate.links?.customer ?? null}, [id]);
+        if (!state.mandateId || state.mandateStatus !== mandate.status) {
+          await write({mandateId: id, customerId: mandate.links?.customer ?? null,
+            mandateStatus: mandate.status, checkoutUrl: null}, [id]);
+        }
         if (mandate.status !== "active") {
           await write({status: "pending"}, [], true);
           return;
         }
         // Persist the agreed trial schedule before creating the external resource
         // so retries use exactly the same date and idempotency key.
-        if (!state.trialUsedAt && !state.trialSetup) {
+        if (!state.trialSetup && await debitTrialAvailable(db, uid, state)) {
           const time = now();
           const end = Date.parse(calendarMonth(dateKey(time))) + (time % DAY);
           const first = dateKey(Math.ceil(end / DAY) * DAY);
@@ -429,7 +444,8 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         const trial = state.trialSetup;
         const subscriptionId = await createSubscription(uid, state, remote, trial?.firstCharge);
         await write({subscriptionId, subscriptionStartedAt: stamp(now()), checkoutUrl: null, ...(trial ? {
-          trialUsedAt: trial.startsAt, grant: {kind: "trial", sandbox: true,
+          trialUsedAt: state.trialUsedAt ?? trial.startsAt, debitTrialUsedAt: trial.startsAt,
+          grant: {kind: "trial", sandbox: true,
             contract: state.contract, startsAt: trial.startsAt, endsAt: trial.endsAt},
           trialSetup: null,
         } : {})}, [subscriptionId]);
@@ -470,7 +486,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       const coverage = snapshot.coverage?.end ? {...snapshot.coverage,
         endAt: stamp(snapshot.coverage.end), startAt: stamp(snapshot.coverage.start)} : snapshot.coverage;
       if (coverage) { delete coverage.start; delete coverage.end; }
-      await write({status: snapshot.status, coverage,
+      await write({status: snapshot.status, mandateStatus: mandate.status, coverage,
         ...(state.grant?.sandbox && (snapshot.stopped || state.cancelRequested ||
           snapshot.status === "suspended" || snapshot.status === "past_due") ? {grant: null} : {}),
         stopped: snapshot.stopped, upcoming: snapshot.upcoming, unsettled: snapshot.unsettled,

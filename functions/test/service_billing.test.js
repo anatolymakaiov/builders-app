@@ -206,7 +206,18 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal(await event("EV001", "billing_requests", {billing_request: br}), 204);
     assert.equal((await status()).status, "pending");
     fulfil(br, "MD101");
+    await rec.update({trialUsedAt: stamp(clock - 5 * 86400000)});
+    remote.objects.get("MD101").status = "submitted";
     await event("EV002", "billing_requests", {billing_request: br}, "fulfilled");
+    assert.equal((await rec.get()).get("mandateStatus"), "submitted");
+    assert.equal((await status()).sandboxTrialAvailable, true);
+    assert.equal((await status()).entitled, false);
+    remote.objects.get("MD101").status = "active";
+    await billing.refresh(req("owner"));
+    assert.equal((await rec.get()).get("mandateStatus"), "active");
+    assert.equal((await status()).sandboxTrialAvailable, false);
+    assert.equal((await status()).accessGrant.startsAt, clock);
+    await event("EV002A", "mandates", {mandate: "MD101"}, "active");
     const organic = (await rec.get()).get("subscriptionId");
     assert.ok(organic.startsWith("SB"));
     assert.equal(remote.objects.get(organic).start_date, "2027-02-02");
@@ -286,6 +297,9 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     fulfil(next, "MD111");
     await event("EV009", "billing_requests", {billing_request: next}, "fulfilled");
     const reactivated = (await rec.get()).get("subscriptionId");
+    assert.equal((await status()).sandboxTrialAvailable, false);
+    assert.equal((await status()).status, "pending");
+    assert.equal((await status()).entitled, false);
     payment("PM104", reactivated, "2027-05-02", "confirmed");
     await event("EV010", "payments", {subscription: reactivated}, "confirmed");
     assert.equal((await grant()).statistics, true);
