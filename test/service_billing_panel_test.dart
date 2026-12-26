@@ -54,6 +54,29 @@ Widget app(
 );
 
 void main() {
+  testWidgets('Web shows all plans even when a grant prevents new checkout', (
+    tester,
+  ) async {
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        expect(name, 'getServiceProviderBilling');
+        return {
+          'status': 'active',
+          'entitled': true,
+          'canStart': false,
+          'sandboxCheckout': true,
+          'plans': [basic, professional, featured],
+        };
+      },
+    );
+    await tester.pumpWidget(app(repo, web: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Select plan'), findsNWidgets(3));
+    await tester.tap(find.text('Select plan').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Continue to GoCardless'), findsNothing);
+  });
   testWidgets(
     'all three store plans open terms without creating a preference or mandate',
     (tester) async {

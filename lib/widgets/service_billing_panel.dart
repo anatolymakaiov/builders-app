@@ -191,7 +191,10 @@ class _BillingState extends State<ServiceBillingPanel>
     final when = _state?['changeDate'] as String?;
     final trial = _state?['sandboxTrialAvailable'] == true;
     if (change && (when == null || !checkout)) return;
-    if (!checkout) {
+    final resume =
+        _state?['canResume'] == true &&
+        (_state?['currentPlan'] as Map?)?['id'] == plan['id'];
+    if (!checkout || (!change && !resume && _state?['canStart'] != true)) {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -205,7 +208,7 @@ class _BillingState extends State<ServiceBillingPanel>
               Text(billingPlanName(s, plan['id'])),
               Text('${_price(plan)} / ${s.servicesBillingMonth}'),
               for (final feature in _features(s, plan)) Text(feature),
-              if (trial) ...[
+              if (trial && _state?['canStart'] == true) ...[
                 Text(s.servicesTrialDuration),
                 Text(
                   '${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge'])}',
@@ -213,7 +216,15 @@ class _BillingState extends State<ServiceBillingPanel>
               ],
               Text(s.servicesMonthlyRenewal),
               Text(s.serviceBillingCancelNote),
-              Text(s.servicesStoreCheckoutUnavailable),
+              Text(
+                !widget.allowBrowserCheckout
+                    ? s.servicesStoreCheckoutUnavailable
+                    : _state?['entitled'] == true
+                    ? serviceBillingStatusLabel(s, _state?['status'])
+                    : _state?['canResume'] == true
+                    ? s.pending
+                    : s.servicesCheckoutUnavailable,
+              ),
             ],
           ),
           actions: [
@@ -549,8 +560,13 @@ class _BillingState extends State<ServiceBillingPanel>
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: 6,
                               children: [
-                                if (!widget.allowBrowserCheckout &&
-                                    data['canStart'] == true)
+                                if (!(browser &&
+                                    (data['canStart'] == true &&
+                                            _checkout == null ||
+                                        data['canResume'] == true &&
+                                            active?['id'] == plan['id'] ||
+                                        data['canChange'] == true &&
+                                            active?['id'] != plan['id'])))
                                   OutlinedButton(
                                     onPressed: _busy
                                         ? null
