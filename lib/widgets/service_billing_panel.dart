@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -71,6 +73,8 @@ class _BillingState extends State<ServiceBillingPanel>
   Uri? _checkout;
   bool _busy = false, _error = false;
   bool _refreshOnResume = false;
+  Timer? _retry;
+  int _attempts = 0;
 
   @override
   void initState() {
@@ -81,6 +85,7 @@ class _BillingState extends State<ServiceBillingPanel>
 
   @override
   void dispose() {
+    _retry?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -92,20 +97,17 @@ class _BillingState extends State<ServiceBillingPanel>
         _refreshOnResume = true;
         return;
       }
-      _load(
-        operation:
-            _state?['sandboxManagement'] == true &&
-                _state?['status'] == 'pending'
-            ? _repo.refresh
-            : _repo.status,
-      );
+      _load();
     }
   }
 
   Future<void> _load({
     Future<Map<String, dynamic>> Function()? operation,
+    bool retry = false,
   }) async {
     if (_busy) return;
+    _retry?.cancel();
+    if (!retry) _attempts = 0;
     setState(() {
       _busy = true;
       _error = false;
@@ -115,14 +117,14 @@ class _BillingState extends State<ServiceBillingPanel>
       if (operation == null &&
           data['sandboxManagement'] == true &&
           data['status'] == 'pending') {
+        // A webhook may still hold the billing lease when the browser returns.
+        // Keep the server's pending state visible even if reconciliation fails.
+        _publish(data);
+        if (!mounted) return;
         data = await _repo.refresh();
       }
       if (mounted) {
-        setState(() {
-          _state = data;
-          if (data['canResume'] != true) _checkout = null;
-        });
-        widget.onStatusChanged?.call(data);
+        _publish(data);
       }
     } catch (error) {
       if (!mounted) return;
@@ -140,7 +142,24 @@ class _BillingState extends State<ServiceBillingPanel>
       );
     } finally {
       _finishOperation();
+      if (mounted &&
+          !_busy &&
+          _state?['sandboxManagement'] == true &&
+          _state?['status'] == 'pending' &&
+          _attempts < 3) {
+        _retry = Timer(Duration(seconds: 3 << _attempts++), () {
+          if (mounted) _load(retry: true);
+        });
+      }
     }
+  }
+
+  void _publish(Map<String, dynamic> data) {
+    setState(() {
+      _state = data;
+      if (data['canResume'] != true) _checkout = null;
+    });
+    widget.onStatusChanged?.call(data);
   }
 
   void _finishOperation() {
@@ -191,6 +210,7 @@ class _BillingState extends State<ServiceBillingPanel>
       return;
     }
     if (_busy) return;
+    _retry?.cancel();
     setState(() {
       _busy = true;
       _error = false;

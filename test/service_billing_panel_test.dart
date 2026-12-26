@@ -54,6 +54,44 @@ Widget app(
 );
 
 void main() {
+  testWidgets(
+    'return keeps pending during a lease conflict until server confirmation',
+    (tester) async {
+      var refreshes = 0;
+      final repo = ServiceBillingRepository(
+        call: (name, data) async {
+          if (name == 'refreshServiceProviderSandboxBilling') {
+            if (++refreshes == 1) throw StateError('busy');
+            return {
+              'status': 'trial',
+              'entitled': true,
+              'currentPlan': basic,
+              'sandboxManagement': true,
+              'plans': [basic],
+            };
+          }
+          return {
+            'status': 'pending',
+            'sandboxManagement': true,
+            'sandboxCheckout': true,
+            'plans': [basic],
+            'currentPlan': basic,
+          };
+        },
+      );
+      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Trial active'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(refreshes, 2);
+      expect(find.text('Trial active'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 20));
+      expect(refreshes, 2);
+    },
+  );
+
   testWidgets('hosted checkout opens before a failing billing status refresh', (
     tester,
   ) async {
