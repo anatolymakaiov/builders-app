@@ -33,8 +33,21 @@ class ServiceBillingRepository {
   );
   Future<Map<String, dynamic>> cancelTrial() =>
       _call('cancelServiceProviderTrial', {});
-  Future<Map<String, dynamic>> refresh() =>
-      _call('refreshServiceProviderSandboxBilling', _testContext);
+  Future<Map<String, dynamic>>? _pendingRefresh;
+
+  Future<Map<String, dynamic>> refresh() => _pendingRefresh ??= _refreshOnce()
+      .whenComplete(() => _pendingRefresh = null);
+
+  Future<Map<String, dynamic>> _refreshOnce() async {
+    try {
+      return await _call('refreshServiceProviderSandboxBilling', _testContext);
+    } on FirebaseFunctionsException catch (error) {
+      // A concurrent webhook or another tab holds the provider billing lease.
+      if (error.code != 'aborted') rethrow;
+      return status();
+    }
+  }
+
   Future<Map<String, dynamic>> cancel() =>
       _call('cancelServiceProviderSandboxBilling', {});
 

@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,24 @@ Widget app(
 );
 
 void main() {
+  test('parallel status checks share one refresh and read status on lease conflict', () async {
+    var refreshes = 0;
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        if (name == 'refreshServiceProviderSandboxBilling') {
+          refreshes++;
+          throw FirebaseFunctionsException(code: 'aborted', message: 'busy');
+        }
+        expect(name, 'getServiceProviderBilling');
+        return {'status': 'pending', 'mandateStatus': 'pending_submission'};
+      },
+    );
+    final results = await Future.wait([repo.refresh(), repo.refresh()]);
+    expect(refreshes, 1);
+    expect(results.last['mandateStatus'], 'pending_submission');
+    await repo.refresh();
+    expect(refreshes, 2);
+  });
   testWidgets(
     'fulfilled Direct Debit is neither cancellation nor another setup',
     (tester) async {

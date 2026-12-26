@@ -147,6 +147,8 @@ class _BillingState extends State<ServiceBillingPanel>
           !_busy &&
           _state?['sandboxManagement'] == true &&
           _state?['status'] == 'pending' &&
+          !(_state?['directDebit'] == true &&
+              _state?['subscriptionStartedAt'] == null) &&
           _attempts < 3) {
         _retry = Timer(Duration(seconds: 3 << _attempts++), () {
           if (mounted) _load(retry: true);
