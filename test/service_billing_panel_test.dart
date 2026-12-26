@@ -54,6 +54,30 @@ Widget app(
 );
 
 void main() {
+  testWidgets(
+    'fulfilled Direct Debit is neither cancellation nor another setup',
+    (tester) async {
+      final repo = ServiceBillingRepository(
+        call: (_, __) async => {
+          'status': 'pending',
+          'sandboxManagement': true,
+          'sandboxCheckout': true,
+          'directDebit': true,
+          'autoRenew': false,
+          'canResume': true,
+          'currentPlan': professional,
+          'plans': [basic, professional, featured],
+        },
+      );
+      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Waiting for Direct Debit'), findsOneWidget);
+      expect(find.textContaining('Cancelled'), findsNothing);
+      expect(find.textContaining('internal testing'), findsNothing);
+      expect(find.text('Resume setup'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets('Web shows all plans even when a grant prevents new checkout', (
     tester,
   ) async {
@@ -141,7 +165,7 @@ void main() {
       );
       await tester.pumpWidget(app(repo, web: true));
       await tester.pumpAndSettle();
-      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Pending'), findsOneWidget);
       expect(find.text('Trial active'), findsNothing);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
@@ -217,7 +241,7 @@ void main() {
         'launch',
         'getServiceProviderBilling',
       ]);
-      expect(find.text('Open secure test setup'), findsOneWidget);
+      expect(find.text('Open GoCardless'), findsOneWidget);
       expect(find.text('Start free trial'), findsNothing);
       expect(find.text('Trial active'), findsNothing);
     },
@@ -300,7 +324,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(launched, ['https://pay-sandbox.gocardless.com/billing/test']);
-    expect(find.text('Pending'), findsOneWidget);
+    expect(find.textContaining('Pending'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
@@ -344,7 +368,7 @@ void main() {
       expect(find.text('Customer reviews'), findsNWidgets(3));
       expect(find.byIcon(Icons.check), findsNWidgets(11));
       expect(calls, ['getServiceProviderBilling']);
-      expect(find.text('Open secure test setup'), findsNothing);
+      expect(find.text('Open GoCardless'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -489,8 +513,8 @@ void main() {
       'version': 1,
       'accepted': true,
     });
-    expect(find.text('Pending'), findsOneWidget);
-    expect(find.text('Open secure test setup'), findsOneWidget);
+    expect(find.textContaining('Pending'), findsOneWidget);
+    expect(find.text('Open GoCardless'), findsOneWidget);
   });
   testWidgets(
     'native shows read-only pricing and cancellation, never checkout or change',
@@ -515,7 +539,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final action in [
         'Continue to GoCardless',
-        'Open secure test setup',
+        'Open GoCardless',
         'Change next plan',
         'Check payment status',
       ]) {

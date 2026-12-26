@@ -303,7 +303,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesSandboxTrialConsent.
   ///
   /// In en, this message translates to:
-  /// **'One free calendar month starts after Direct Debit setup. The selected monthly test payment is scheduled after the trial unless you cancel.'**
+  /// **'One free calendar month starts after Direct Debit setup. The selected monthly payment is scheduled after the trial unless you cancel.'**
   String get servicesSandboxTrialConsent;
 
   /// No description provided for @servicesNativeBillingInfo.
@@ -1242,6 +1242,18 @@ abstract class AppLocalizations {
   /// **'GoCardless Sandbox · internal testing · no real charges'**
   String get serviceBillingSandbox;
 
+  /// No description provided for @servicesAwaitingMandate.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Direct Debit confirmation. No need to enter your details again.'**
+  String get servicesAwaitingMandate;
+
+  /// No description provided for @servicesAwaitingPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the first payment to be confirmed.'**
+  String get servicesAwaitingPayment;
+
   /// No description provided for @serviceBillingIntro.
   ///
   /// In en, this message translates to:
@@ -1329,19 +1341,19 @@ abstract class AppLocalizations {
   /// No description provided for @serviceBillingStart.
   ///
   /// In en, this message translates to:
-  /// **'Set up test Direct Debit'**
+  /// **'Set up Direct Debit'**
   String get serviceBillingStart;
 
   /// No description provided for @serviceBillingResume.
   ///
   /// In en, this message translates to:
-  /// **'Resume test setup'**
+  /// **'Resume setup'**
   String get serviceBillingResume;
 
   /// No description provided for @serviceBillingOpen.
   ///
   /// In en, this message translates to:
-  /// **'Open secure test setup'**
+  /// **'Open GoCardless'**
   String get serviceBillingOpen;
 
   /// No description provided for @serviceBillingChange.
@@ -1353,7 +1365,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceBillingTerms.
   ///
   /// In en, this message translates to:
-  /// **'I agree to this recurring monthly test subscription. Only Sandbox bank details may be used.'**
+  /// **'I agree to automatic monthly renewal. Use only test bank details.'**
   String get serviceBillingTerms;
 
   /// No description provided for @serviceBillingChangeNote.

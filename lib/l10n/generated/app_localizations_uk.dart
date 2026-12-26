@@ -116,7 +116,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesSandboxTrialConsent =>
-      'Безкоштовний календарний місяць починається після налаштування Direct Debit. Якщо не скасувати підписку, після пробного періоду буде заплановано вибраний щомісячний тестовий платіж.';
+      'Безкоштовний календарний місяць починається після налаштування Direct Debit. Якщо не скасувати підписку, після пробного періоду буде заплановано вибраний щомісячний платіж.';
 
   @override
   String get servicesNativeBillingInfo =>
@@ -601,6 +601,14 @@ class AppLocalizationsUk extends AppLocalizations {
       'GoCardless Sandbox · внутрішнє тестування · без реальних списань';
 
   @override
+  String get servicesAwaitingMandate =>
+      'Очікуємо підтвердження Direct Debit. Повторно вводити дані не потрібно.';
+
+  @override
+  String get servicesAwaitingPayment =>
+      'Очікуємо підтвердження першого платежу.';
+
+  @override
   String get serviceBillingIntro =>
       'Для завершення профілю оплата не потрібна.';
 
@@ -645,20 +653,20 @@ class AppLocalizationsUk extends AppLocalizations {
       'Пріоритет у відповідній видачі з позначкою «Реклама»';
 
   @override
-  String get serviceBillingStart => 'Налаштувати тестовий Direct Debit';
+  String get serviceBillingStart => 'Налаштувати Direct Debit';
 
   @override
-  String get serviceBillingResume => 'Продовжити тестове налаштування';
+  String get serviceBillingResume => 'Продовжити оформлення';
 
   @override
-  String get serviceBillingOpen => 'Відкрити захищену тестову форму';
+  String get serviceBillingOpen => 'Відкрити GoCardless';
 
   @override
   String get serviceBillingChange => 'Змінити тариф на наступний період';
 
   @override
   String get serviceBillingTerms =>
-      'Погоджуюся на щомісячну тестову підписку. Використовуйте лише тестові банківські дані.';
+      'Погоджуюся на щомісячне поновлення. Використовуйте лише тестові банківські дані.';
 
   @override
   String get serviceBillingChangeNote =>

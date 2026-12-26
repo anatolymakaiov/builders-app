@@ -118,7 +118,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesSandboxTrialConsent =>
-      'Bezpłatny miesiąc kalendarzowy zaczyna się po konfiguracji polecenia zapłaty. Po okresie próbnym zaplanowana zostanie wybrana miesięczna płatność testowa, chyba że anulujesz subskrypcję.';
+      'Bezpłatny miesiąc kalendarzowy zaczyna się po konfiguracji polecenia zapłaty. Po okresie próbnym zaplanowana zostanie wybrana miesięczna płatność , chyba że anulujesz subskrypcję.';
 
   @override
   String get servicesNativeBillingInfo =>
@@ -605,6 +605,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'GoCardless Sandbox · testy wewnętrzne · bez rzeczywistych obciążeń';
 
   @override
+  String get servicesAwaitingMandate =>
+      'Czekamy na potwierdzenie polecenia zapłaty. Nie musisz ponownie wpisywać danych.';
+
+  @override
+  String get servicesAwaitingPayment =>
+      'Czekamy na potwierdzenie pierwszej płatności.';
+
+  @override
   String get serviceBillingIntro => 'Ukończenie profilu nie wymaga płatności.';
 
   @override
@@ -648,20 +656,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Sponsorowana pozycja w trafnych wynikach';
 
   @override
-  String get serviceBillingStart => 'Skonfiguruj testowe polecenie zapłaty';
+  String get serviceBillingStart => 'Skonfiguruj polecenie zapłaty';
 
   @override
-  String get serviceBillingResume => 'Wznów konfigurację testową';
+  String get serviceBillingResume => 'Wznów konfigurację';
 
   @override
-  String get serviceBillingOpen => 'Otwórz bezpieczną konfigurację testową';
+  String get serviceBillingOpen => 'Otwórz GoCardless';
 
   @override
   String get serviceBillingChange => 'Zmień plan na kolejny okres';
 
   @override
   String get serviceBillingTerms =>
-      'Zgadzam się na testową subskrypcję miesięczną. Używaj wyłącznie testowych danych bankowych.';
+      'Zgadzam się na automatyczne miesięczne odnowienie. Używaj wyłącznie testowych danych bankowych.';
 
   @override
   String get serviceBillingChangeNote =>

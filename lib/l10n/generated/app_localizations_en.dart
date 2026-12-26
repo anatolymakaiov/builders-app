@@ -115,7 +115,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesSandboxTrialConsent =>
-      'One free calendar month starts after Direct Debit setup. The selected monthly test payment is scheduled after the trial unless you cancel.';
+      'One free calendar month starts after Direct Debit setup. The selected monthly payment is scheduled after the trial unless you cancel.';
 
   @override
   String get servicesNativeBillingInfo =>
@@ -599,6 +599,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'GoCardless Sandbox · internal testing · no real charges';
 
   @override
+  String get servicesAwaitingMandate =>
+      'Waiting for Direct Debit confirmation. No need to enter your details again.';
+
+  @override
+  String get servicesAwaitingPayment =>
+      'Waiting for the first payment to be confirmed.';
+
+  @override
   String get serviceBillingIntro =>
       'No payment is required to finish your profile.';
 
@@ -642,20 +650,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceBillingSponsored => 'Relevant Sponsored placement';
 
   @override
-  String get serviceBillingStart => 'Set up test Direct Debit';
+  String get serviceBillingStart => 'Set up Direct Debit';
 
   @override
-  String get serviceBillingResume => 'Resume test setup';
+  String get serviceBillingResume => 'Resume setup';
 
   @override
-  String get serviceBillingOpen => 'Open secure test setup';
+  String get serviceBillingOpen => 'Open GoCardless';
 
   @override
   String get serviceBillingChange => 'Change next plan';
 
   @override
   String get serviceBillingTerms =>
-      'I agree to this recurring monthly test subscription. Only Sandbox bank details may be used.';
+      'I agree to automatic monthly renewal. Use only test bank details.';
 
   @override
   String get serviceBillingChangeNote =>

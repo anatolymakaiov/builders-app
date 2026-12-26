@@ -106,10 +106,11 @@ class _BillingState extends State<ServiceBillingPanel>
     bool retry = false,
   }) async {
     if (_busy) return;
+    final background = retry && _state != null;
     _retry?.cancel();
     if (!retry) _attempts = 0;
     setState(() {
-      _busy = true;
+      _busy = !background;
       _error = false;
     });
     try {
@@ -119,15 +120,15 @@ class _BillingState extends State<ServiceBillingPanel>
           data['status'] == 'pending') {
         // A webhook may still hold the billing lease when the browser returns.
         // Keep the server's pending state visible even if reconciliation fails.
-        _publish(data);
+        if (!background) _publish(data);
         if (!mounted) return;
         data = await _repo.refresh();
       }
       if (mounted) {
-        _publish(data);
+        if (!background || !_busy) _publish(data);
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || background) return;
       final s = mobileStrings(context);
       setState(() => _error = true);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -141,7 +142,7 @@ class _BillingState extends State<ServiceBillingPanel>
         ),
       );
     } finally {
-      _finishOperation();
+      if (!background) _finishOperation();
       if (mounted &&
           !_busy &&
           _state?['sandboxManagement'] == true &&
@@ -395,7 +396,6 @@ class _BillingState extends State<ServiceBillingPanel>
       spacing: 12,
       children: [
         Text(s.billing, style: Theme.of(context).textTheme.titleLarge),
-        if (browser || management) Text(s.serviceBillingSandbox),
         if (_busy) const LinearProgressIndicator(),
         if (_error)
           Align(
@@ -410,11 +410,12 @@ class _BillingState extends State<ServiceBillingPanel>
             s.subscriptionStatus,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text(
-            data['status'] == 'inactive' || data['status'] == null
-                ? s.servicesNoActiveSubscription
-                : status,
-          ),
+          if (active == null || data['status'] != 'pending')
+            Text(
+              data['status'] == 'inactive' || data['status'] == null
+                  ? s.servicesNoActiveSubscription
+                  : status,
+            ),
           if (active != null &&
               grantPlan == null &&
               (data['entitled'] == true || data['status'] == 'pending'))
@@ -489,7 +490,15 @@ class _BillingState extends State<ServiceBillingPanel>
               '${s.servicesNextPaymentAmount}: ${_price({'amountPence': data['nextPaymentAmountPence']})}',
             ),
           if (data['directDebit'] == true) Text(s.servicesDirectDebit),
-          if (data['directDebit'] == true)
+          if (data['directDebit'] == true && data['status'] == 'pending')
+            Text(
+              data['subscriptionStartedAt'] == null
+                  ? s.servicesAwaitingMandate
+                  : s.servicesAwaitingPayment,
+            ),
+          if (data['directDebit'] == true &&
+              (data['status'] != 'pending' ||
+                  data['subscriptionStartedAt'] != null))
             Text(
               '${s.servicesAutoRenew}: ${data['autoRenew'] == true ? s.active : s.serviceBillingCancelled}',
             ),
@@ -572,6 +581,7 @@ class _BillingState extends State<ServiceBillingPanel>
                                     (data['canStart'] == true &&
                                             _checkout == null ||
                                         data['canResume'] == true &&
+                                            data['directDebit'] != true &&
                                             active?['id'] == plan['id'] ||
                                         data['canChange'] == true &&
                                             active?['id'] != plan['id'])))
@@ -596,6 +606,7 @@ class _BillingState extends State<ServiceBillingPanel>
                                   ),
                                 if (browser &&
                                     data['canResume'] == true &&
+                                    data['directDebit'] != true &&
                                     active?['id'] == plan['id'])
                                   OutlinedButton(
                                     onPressed: _busy
