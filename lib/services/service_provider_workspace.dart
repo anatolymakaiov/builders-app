@@ -147,10 +147,10 @@ class ServiceProviderWorkspaceRepository {
            ((name, data) async {
              if (ownerUid != null &&
                  (FirebaseAuth.instance.currentUser?.uid != ownerUid)) {
-                throw FirebaseFunctionsException(
-                  code: 'unauthenticated',
-                  message: 'The active account changed.',
-                );
+               throw FirebaseFunctionsException(
+                 code: 'unauthenticated',
+                 message: 'The active account changed.',
+               );
              }
              final result = await (functions ?? FirebaseFunctions.instance)
                  .httpsCallable(name)
@@ -231,17 +231,19 @@ class ServiceProviderWorkspaceRepository {
   }
 
   Future<List<XFile>> selectPhotos() => ImagePicker().pickMultiImage(
-    maxWidth: 2000,
-    maxHeight: 2000,
-    imageQuality: 90,
+    maxWidth: 1440,
+    maxHeight: 1440,
+    imageQuality: 80,
+    requestFullMetadata: false,
   );
 
   Future<Uint8List?> selectHeaderPhoto() async {
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 90,
+      maxWidth: 1440,
+      maxHeight: 1440,
+      imageQuality: 80,
+      requestFullMetadata: false,
     );
     return file == null ? null : await preparePhoto(file);
   }
@@ -257,10 +259,16 @@ class ServiceProviderWorkspaceRepository {
       uploadPreparedPhoto(await preparePhoto(file), kind);
 
   Future<void> uploadPreparedPhoto(Uint8List bytes, String kind) async {
-    await _call('addServiceProviderMedia', {
+    await savePhoto(bytes, kind);
+  }
+
+  Future<String> savePhoto(Uint8List bytes, String kind) async {
+    final result = await _call('addServiceProviderMedia', {
+      if (['logo', 'cover', 'gallery'].contains(kind)) 'publicPhoto': true,
       'kind': kind,
       'jpegBase64': base64Encode(bytes),
     });
+    return result['id'] as String;
   }
 
   Future<void> removeImage(String id) async =>
@@ -276,12 +284,12 @@ Uint8List encodeProviderImage(Uint8List bytes) {
   final decoded = decoder!.decodeFrame(0);
   if (decoded == null) throw const FormatException();
   final oriented = image.bakeOrientation(decoded);
-  final scaled = oriented.width <= 1800 && oriented.height <= 1800
+  final scaled = oriented.width <= 1440 && oriented.height <= 1440
       ? oriented
       : image.copyResize(
           oriented,
-          width: oriented.width >= oriented.height ? 1800 : null,
-          height: oriented.height > oriented.width ? 1800 : null,
+          width: oriented.width >= oriented.height ? 1440 : null,
+          height: oriented.height > oriented.width ? 1440 : null,
         );
   final output = image.Image(
     width: scaled.width,
@@ -290,7 +298,7 @@ Uint8List encodeProviderImage(Uint8List bytes) {
   );
   image.fill(output, color: image.ColorRgb8(255, 255, 255));
   image.compositeImage(output, scaled);
-  final jpeg = image.encodeJpg(output, quality: 82);
+  final jpeg = image.encodeJpg(output, quality: 78);
   if (jpeg.length > 3 * 1024 * 1024) throw const FormatException();
   return jpeg;
 }

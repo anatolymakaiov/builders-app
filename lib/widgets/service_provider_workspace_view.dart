@@ -146,6 +146,10 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   int _profileTab = 0;
   bool _editingProfile = false;
   int _tab = 0;
+  final _visited = <int>{};
+  int _mediaRevision = 0;
+  int _preparing = 0;
+  bool _savingPhotos = false;
   int _performanceRevision = 0;
   bool _busy = false,
       _mediaBusy = false,
@@ -329,8 +333,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
 
   Future<void> _loadMedia() async {
     try {
+      final revision = ++_mediaRevision;
       final media = await _repo.media();
-      if (!mounted) return;
+      if (!mounted || revision != _mediaRevision) return;
       _photos.removeWhere((id, _) => !media.any((item) => item.id == id));
       setState(() {
         _media = media;
@@ -342,24 +347,34 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   }
 
   Future<void> _pickPhotos(String kind) async {
-    if (_mediaBusy) return;
+    if (_mediaBusy || _savingPhotos) return;
     setState(() => _mediaBusy = true);
     try {
       final files = await _repo.selectPhotos();
-      for (final file in files) {
-        try {
-          final bytes = await _repo.preparePhoto(file);
+      if (!mounted || !_editingProfile) return;
+      setState(() {
+        _mediaBusy = false;
+        _preparing++;
+      });
+      try {
+        for (final file in files) {
           if (!mounted || !_editingProfile) return;
-          setState(() {
-            final key = _repo.photoKey(bytes);
-            _pendingPhotos.putIfAbsent(
-              '$kind:$key',
-              () => _PendingPhoto(bytes, kind),
-            );
-          });
-        } catch (_) {
-          if (mounted) _note(mobileStrings(context).servicesPhotoFailed);
+          try {
+            final bytes = await _repo.preparePhoto(file);
+            if (!mounted || !_editingProfile) return;
+            setState(() {
+              final key = _repo.photoKey(bytes);
+              _pendingPhotos.putIfAbsent(
+                '$kind:$key',
+                () => _PendingPhoto(bytes, kind),
+              );
+            });
+          } catch (_) {
+            if (mounted) _note(mobileStrings(context).servicesPhotoFailed);
+          }
         }
+      } finally {
+        if (mounted) setState(() => _preparing--);
       }
     } catch (_) {
       if (mounted) _note(mobileStrings(context).servicesPhotoFailed);
@@ -369,11 +384,15 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   }
 
   Future<void> _pickHeaderPhoto(String kind) async {
-    if (_mediaBusy) return;
+    if (_mediaBusy ||
+        _savingPhotos ||
+        _pendingPhotos[kind]?.uploading == true) {
+      return;
+    }
     setState(() => _mediaBusy = true);
     try {
       final bytes = await _repo.selectHeaderPhoto();
-      if (!mounted || bytes == null) return;
+      if (!mounted || !_editingProfile || bytes == null) return;
       setState(() {
         _pendingPhotos.removeWhere((_, photo) => photo.kind == kind);
         _pendingPhotos[kind] = _PendingPhoto(bytes, kind);
@@ -389,26 +408,16 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     if (_mediaBusy) return;
     setState(() => _mediaBusy = true);
     try {
-      for (final entry in _pendingPhotos.entries.toList()) {
-        if (!mounted || !_editingProfile) return;
-        final photo = entry.value;
-        setState(() {
-          photo.uploading = true;
-          photo.failed = false;
-        });
-        try {
-          await _repo.uploadPreparedPhoto(photo.bytes, photo.kind);
-          if (photo.kind == 'logo') MultiAccountState.invalidate();
-          if (!mounted) return;
-          setState(() => _pendingPhotos.remove(entry.key));
-        } catch (_) {
-          if (!mounted) return;
-          setState(() {
-            photo.uploading = false;
-            photo.failed = true;
-          });
+      final queue = _pendingPhotos.keys.toList();
+      Future<void> drain() async {
+        while (queue.isNotEmpty) {
+          final key = queue.removeAt(0);
+          if (!mounted || !_editingProfile) return;
+          await _retryPhoto(key);
         }
       }
+
+      await Future.wait([drain(), drain()]);
       for (final id in _removePhotos.toList()) {
         if (!mounted) return;
         try {
@@ -761,7 +770,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   Future<void> _refreshPublication({Map<String, dynamic>? billing}) async {
     try {
       final updated = await _repo.get();
-      if (!mounted || _editingProfile || _busy) return;
+      if (!mounted || _editingProfile || _busy || _savingPhotos) return;
       setState(() {
         _workspace = updated;
         if (billing != null) _billingStatus = Future.value(billing);
@@ -781,10 +790,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _ratingSummary ??= ServiceReviewRepository().owned().onError(
           (_, __) => {},
         );
-        _billingStatus = _billingRepo.status().onError((_, __) => {});
+        _billingStatus ??= _billingRepo.status().onError((_, __) => {});
       }
     });
-    if (widget.repository == null) unawaited(_refreshPublication());
+    if (widget.repository == null) {
+      unawaited(_refreshPublication());
+    }
     _loadMedia();
     _top();
   }
@@ -845,6 +856,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   );
 
   Future<void> _cancelProfileEdit(AppLocalizations s) async {
+    if (_savingPhotos ||
+        _preparing > 0 ||
+        _pendingPhotos.values.any((photo) => photo.uploading)) {
+      return;
+    }
     if (_busy || _mediaBusy) return;
     final changed =
         _pendingPhotos.isNotEmpty ||
@@ -910,7 +926,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     );
     return _column([
       if (media.isEmpty && pending.isEmpty) Text(s.noWorkPhotos),
-      if (editing) Text(s.servicesPrivatePhotos),
+      if (editing && kind == 'gallery') Text(s.servicesPrivatePhotos),
+      if (_preparing > 0 && editing && kind == 'gallery')
+        const LinearProgressIndicator(),
       if (_mediaError)
         _actions([_action(s.retry, _mediaBusy ? null : _loadMedia)]),
       Wrap(
@@ -954,7 +972,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   if (entry.value.uploading) const LinearProgressIndicator(),
                   if (entry.value.failed && editing)
                     TextButton(
-                      onPressed: _mediaBusy
+                      onPressed: entry.value.uploading
                           ? null
                           : () => _retryPhoto(entry.key),
                       child: Text(s.retry),
@@ -962,7 +980,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                   if (editing)
                     IconButton(
                       tooltip: s.removePhoto,
-                      onPressed: _mediaBusy
+                      onPressed: entry.value.uploading || _mediaBusy
                           ? null
                           : () => setState(
                               () => _pendingPhotos.remove(entry.key),
@@ -983,32 +1001,54 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
 
   Future<void> _retryPhoto(String key) async {
     final photo = _pendingPhotos[key];
-    if (photo == null || _mediaBusy) return;
+    if (photo == null || photo.uploading) return;
     setState(() {
-      _mediaBusy = true;
       photo.uploading = true;
       photo.failed = false;
     });
     try {
-      await _repo.uploadPreparedPhoto(photo.bytes, photo.kind);
+      final id = await _repo.savePhoto(photo.bytes, photo.kind);
+      if (!mounted || _pendingPhotos[key] != photo) return;
       if (photo.kind == 'logo') MultiAccountState.invalidate();
-      if (!mounted) return;
-      setState(() => _pendingPhotos.remove(key));
-      await _loadMedia();
+      setState(() {
+        _mediaRevision++;
+        _photos[id] = Future.value(photo.bytes);
+        _media = [
+          for (final old in _media)
+            if (old.id != id &&
+                (photo.kind == 'gallery' ||
+                    photo.kind == 'document' ||
+                    old.kind != photo.kind))
+              old,
+          ProviderMediaItem(id, photo.kind),
+        ];
+        _pendingPhotos.remove(key);
+      });
     } catch (_) {
       if (mounted) setState(() => photo.failed = true);
     } finally {
-      if (mounted) {
-        setState(() {
-          _mediaBusy = false;
-          photo.uploading = false;
-        });
-      }
+      if (mounted) setState(() => photo.uploading = false);
     }
   }
 
   Future<void> _commitProfileEdit(AppLocalizations s) async {
-    if (_busy || _conflict || _mediaBusy) return;
+    if (_busy ||
+        _conflict ||
+        _mediaBusy ||
+        _savingPhotos ||
+        _preparing > 0 ||
+        _pendingPhotos.values.any((p) => p.uploading)) {
+      return;
+    }
+    setState(() => _savingPhotos = true);
+    try {
+      await _commitChanges(s);
+    } finally {
+      if (mounted) setState(() => _savingPhotos = false);
+    }
+  }
+
+  Future<void> _commitChanges(AppLocalizations s) async {
     final workspace = _workspace!;
     final fields = {
       for (final entry in _text.entries)
@@ -1158,7 +1198,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         ),
         _action(
           s.servicesSaveChanges,
-          _busy || _conflict || _mediaBusy ? null : () => _commitProfileEdit(s),
+          _busy || _conflict || _mediaBusy || _savingPhotos || _preparing > 0
+              ? null
+              : () => _commitProfileEdit(s),
           icon: Icons.save_outlined,
         ),
       ]),
@@ -1293,13 +1335,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
       Icons.person_outline,
     ];
     void select(int index) {
-      if (_busy || _tab == index) return;
+      if (_busy || _tab == index || _savingPhotos) return;
       if (_editingProfile) {
         _cancelProfileEdit(s).then((_) {
           if (mounted && !_editingProfile) select(index);
         });
         return;
       }
+      _visited.add(index);
       if (index == 3) {
         _openProfile();
         return;
@@ -1356,7 +1399,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             icon: const Icon(Icons.logout),
           ),
         ];
-        final content = _loadError
+        Widget pageContent(int page) => _loadError
             ? _column([
                 Text(s.servicesCouldNotSave),
                 _actions([_action(s.retry, _busy ? null : _load)]),
@@ -1381,13 +1424,15 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             ? const Center(child: CircularProgressIndicator())
             : !complete
             ? _onboarding(s, workspace.step)
-            : switch (_tab) {
+            : switch (page) {
                 1 => const ServiceProviderReviewsPanel(),
                 2 => _column([
                   ServiceBillingPanel(
+                    active: _tab == 2,
                     desktopLayout: desktop,
                     repository: _billingRepo,
                     onStatusChanged: (billing) {
+                      _billingStatus = Future.value(billing);
                       _refreshPublication(billing: billing);
                       if (mounted) setState(() => _performanceRevision++);
                     },
@@ -1400,6 +1445,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                 3 => _profile(s, workspace),
                 _ => const SizedBox.shrink(),
               };
+        if (complete) _visited.add(_tab);
         final theme = Theme.of(context);
         final actionStyle = OutlinedButton.styleFrom(
           backgroundColor: AppColors.surfaceAlt,
@@ -1437,7 +1483,23 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                         selected: WebSection.chats,
                         onSelected: (_) {},
                         role: 'service_provider',
-                        avatar: const SizedBox.shrink(),
+                        avatar: complete
+                            ? FutureBuilder<Uint8List?>(
+                                future: _image('logo'),
+                                builder: (_, snap) => snap.data == null
+                                    ? const SizedBox.shrink()
+                                    : ClipOval(
+                                        child: Image.memory(
+                                          snap.data!,
+                                          width: 34,
+                                          height: 34,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const SizedBox.shrink(),
+                                        ),
+                                      ),
+                              )
+                            : const SizedBox.shrink(),
                         onPostJob: () {},
                         onNotifications: () {},
                         onAccountDestination: (_) => switchAccount(),
@@ -1473,6 +1535,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                                       ? 150
                                       : 90,
                                   child: AccountIdentityButton(
+                                    avatar: _image('logo'),
                                     name: workspace!.text('displayName'),
                                     onPressed: switchAccount,
                                   ),
@@ -1487,6 +1550,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                       automaticallyImplyLeading: false,
                       title: complete
                           ? AccountIdentityButton(
+                              avatar: _image('logo'),
                               name: workspace!.text('displayName'),
                               onPressed: switchAccount,
                             )
@@ -1523,8 +1587,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                         ],
                       ),
                     Expanded(
-                      child: complete && _tab == 0 && widget.repository == null
-                          ? Center(
+                      child: IndexedStack(
+                        key: ValueKey(widget.uid),
+                        index: complete ? _tab : 3,
+                        children: [
+                          if (complete &&
+                              _visited.contains(0) &&
+                              widget.repository == null)
+                            Center(
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                   maxWidth: desktop
@@ -1547,43 +1617,58 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                                 ),
                               ),
                             )
-                          : Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: desktop
-                                      ? WebBreakpoints.desktopMaxWidth
-                                      : 780,
-                                ),
-                                child: ListView(
-                                  controller: _scroll,
-                                  padding: EdgeInsets.all(
-                                    desktop
-                                        ? WebBreakpoints.gutter(
-                                            constraints.maxWidth,
-                                          )
-                                        : 16,
+                          else
+                            const SizedBox.shrink(),
+                          for (final page in [1, 2, 3])
+                            if (!complete
+                                ? page != 3
+                                : page != _tab &&
+                                      (!_visited.contains(page) || page == 3))
+                              const SizedBox.shrink()
+                            else
+                              Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: desktop
+                                        ? WebBreakpoints.desktopMaxWidth
+                                        : 780,
                                   ),
-                                  keyboardDismissBehavior:
-                                      ScrollViewKeyboardDismissBehavior.onDrag,
-                                  children: [
-                                    if (desktop || (complete && _tab == 3))
-                                      Material(
-                                        type: MaterialType.transparency,
-                                        child: content,
-                                      )
-                                    else
-                                      StroykaSurface(
-                                        padding: const EdgeInsets.all(14),
-                                        child: Material(
+                                  child: ListView(
+                                    key: PageStorageKey((widget.uid, page)),
+                                    controller: page == _tab || !complete
+                                        ? _scroll
+                                        : null,
+                                    padding: EdgeInsets.all(
+                                      desktop
+                                          ? WebBreakpoints.gutter(
+                                              constraints.maxWidth,
+                                            )
+                                          : 16,
+                                    ),
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    children: [
+                                      if (desktop || (complete && page == 3))
+                                        Material(
                                           type: MaterialType.transparency,
-                                          child: content,
+                                          child: pageContent(page),
+                                        )
+                                      else
+                                        StroykaSurface(
+                                          padding: const EdgeInsets.all(14),
+                                          child: Material(
+                                            type: MaterialType.transparency,
+                                            child: pageContent(page),
+                                          ),
                                         ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

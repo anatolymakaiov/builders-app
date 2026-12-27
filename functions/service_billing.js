@@ -90,6 +90,16 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     return {db, uid, flags, catalogue, bill, grant, web, allowed, checkout};
   }
 
+  // An active mandate can have a scheduled subscription but no paid coverage yet.
+  function changeBoundary(bill, time) {
+    if (!bill?.subscriptionId || bill.suspended || bill.cancelRequested || bill.stopped) return null;
+    if (bill.status === "active" && ms(bill.coverage?.endAt) > time) return dateKey(ms(bill.coverage.endAt));
+    const trial = bill.grant;
+    if (trial?.kind !== "trial" || !trial.sandbox || bill.coverage || bill.status !== "pending" ||
+        bill.mandateStatus !== "active" || !(ms(trial.startsAt) <= time && ms(trial.endsAt) > time)) return null;
+    return bill.upcoming || dateKey(Math.ceil(ms(trial.endsAt) / DAY) * DAY);
+  }
+
   function current(bill, grant, sandbox = false) {
     const time = now();
     const paid = bill?.coverage;
@@ -99,7 +109,8 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const entitled = !!listing(grant, time) && (grant.source !== "gocardless_sandbox" || sandbox) && !bill?.suspended;
     const visibleUntil = entitled ? ms(grant.listingExpiresAt) : NaN;
     const expired = !entitled && [grant?.listingExpiresAt, paid?.endAt, complimentary?.endsAt].some((end) => ms(end) <= time);
-    const selected = paid?.contract ?? bill?.contract;
+    const selected = paid?.contract ?? (grantActive && complimentary.sandbox ? complimentary.contract : bill?.contract);
+    const boundary = changeBoundary(bill, time);
     return {status: bill?.suspended ? "suspended" : futureGrant ? "pending" :
       entitled ? (complimentary?.kind === "trial" && grantActive ? "trial" : bill?.status === "cancelled" ? "cancelled" : "active") :
       ["pending", "past_due"].includes(bill?.status) ? bill.status : expired ? "expired" :
@@ -109,9 +120,9 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       ...(grantActive || futureGrant ? {accessGrant: {kind: complimentary.kind,
         plan: publicTerm(complimentary.contract), startsAt: ms(complimentary.startsAt),
         endsAt: ms(complimentary.endsAt)}} : {}),
-      nextPlan: bill?.coverage?.contract &&
-        (bill?.coverage.contract.id !== bill?.contract?.id ||
-          bill?.coverage.contract.version !== bill?.contract?.version) ? publicTerm(bill.contract) : null,
+      nextPlan: selected && bill?.contract &&
+        (selected.id !== bill?.contract?.id ||
+          selected.version !== bill?.contract?.version) ? publicTerm(bill.contract) : null,
       renewalDate: bill?.upcoming ?? null,
       subscriptionStartedAt: bill?.subscriptionId && Number.isFinite(ms(bill?.subscriptionStartedAt ?? bill?.trialUsedAt ?? paid?.startAt))
         ? ms(bill.subscriptionStartedAt ?? bill.trialUsedAt ?? paid?.startAt) : null,
@@ -120,15 +131,14 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       autoRenew: !!bill?.subscriptionId && !bill?.stopped && !bill?.cancelRequested && sandbox,
       estimatedFirstTrialCharge: dateKey(Math.ceil((Date.parse(calendarMonth(dateKey(time))) + (time % DAY)) / DAY) * DAY),
       effectiveDate: bill?.change?.effectiveAt ?? bill?.effectiveAt ?? null,
-      changeDate: ms(paid?.endAt) > time ? dateKey(ms(paid.endAt)) : null,
+      changeDate: boundary,
       accessUntil: Number.isFinite(visibleUntil) ? visibleUntil : null,
       history: bill?.history ?? [], sandbox: true,
       canStartTrial: !sandbox && !bill?.trialUsedAt && !bill?.suspended && !bill?.change && !grantActive && !futureGrant &&
         (!bill?.attempt || bill.stopped === true) && !(ms(paid?.endAt) > time),
       canCancel: !bill?.stopped &&
         !!(bill?.billingRequestId || bill?.subscriptionId || bill?.attempt),
-      canChange: bill?.status === "active" && !bill?.cancelRequested &&
-        !bill?.stopped && !!bill?.subscriptionId && ms(paid?.endAt) > time && !bill?.change,
+      canChange: !!boundary && !bill.change && selected.id === bill.contract.id,
       canStart: !bill?.suspended && !bill?.change &&
         (!bill?.attempt || bill.stopped === true) && !grantActive && !futureGrant &&
         !(ms(paid?.endAt) > time),
@@ -519,9 +529,8 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
             state.change.effectiveAt !== date) blocked("A change is already pending.");
         return;
       }
-      if (state.suspended || state.stopped || state.cancelRequested || state.status !== "active" ||
-          !state.subscriptionId || !(ms(state.coverage?.endAt) > now()) ||
-          dateKey(ms(state.coverage.endAt)) !== date || state.contract.id === plan.id) {
+      if (changeBoundary(state, now()) !== date || state.contract.id === plan.id ||
+          (state.grant?.sandbox && ms(state.grant.endsAt) > now() && state.grant.contract.id !== state.contract.id)) {
         blocked("Choose a different plan for the next paid period.");
       }
       const remote = api();
@@ -539,7 +548,10 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         blocked("The next charge is already scheduled or too close to change. No change was made.");
       }
       const current = billState({bill: state, subscription: sub, mandate, payments, now: now()});
-      if (!current.coverage || current.coverage.paymentId !== state.coverage?.paymentId ||
+      if (state.grant?.sandbox && !state.coverage) {
+        if (current.coverage || current.status !== "pending" || (current.upcoming || sub.start_date) !== date ||
+            changeBoundary(state, now()) !== date) blocked("Trial schedule changed. Refresh before confirming.");
+      } else if (!current.coverage || current.coverage.paymentId !== state.coverage?.paymentId ||
           dateKey(current.coverage.end) !== date) {
         blocked("Payment status has changed. Refresh before confirming.");
       }

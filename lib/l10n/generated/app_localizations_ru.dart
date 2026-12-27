@@ -1261,7 +1261,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesPrivatePhotos =>
-      'В публичном профиле видны только одобренные фотографии.';
+      'Сохранённые фото видны в опубликованном профиле, если тариф включает галерею. Не добавляйте сюда личные документы.';
 
   @override
   String get serviceCatalogue => 'Каталог услуг';

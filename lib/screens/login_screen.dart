@@ -100,15 +100,26 @@ class _LoginScreenState extends State<LoginScreen> {
   Timer? draftSaveTimer;
   Future<void> draftWrites = Future<void>.value();
   bool restoringDraft = false;
-  bool servicesAvailable = false;
+  bool servicesAvailable = true;
+  int _availabilityRequest = 0;
   bool providerTermsAccepted = false;
 
   Future<void> readServicesAvailability() async {
+    final request = ++_availabilityRequest;
     try {
       final enabled = await ServiceProviderWorkspaceRepository().available();
-      if (mounted && enabled) setState(() => servicesAvailable = true);
+      if (mounted && request == _availabilityRequest) {
+        setState(() {
+          servicesAvailable = enabled;
+          if (!enabled && role == serviceProviderRole) {
+            role = 'worker';
+            registrationStep = 0;
+            providerTermsAccepted = false;
+          }
+        });
+      }
     } catch (_) {
-      // Older backends and an unavailable flag leave registration unchanged.
+      // Keep the role visible on transient failure. begin() enforces enrolment.
     }
   }
 
@@ -174,7 +185,9 @@ class _LoginScreenState extends State<LoginScreen> {
       'registrationStep': registrationStep,
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    draftWrites = draftWrites.catchError((Object _) {}).then(
+    draftWrites = draftWrites
+        .catchError((Object _) {})
+        .then(
           (_) => FirebaseFirestore.instance
               .collection('pending_registrations')
               .doc(user.uid)
@@ -228,12 +241,14 @@ class _LoginScreenState extends State<LoginScreen> {
       tradeIds: registrationTradeIds,
       companyName: registrationCompanyController.text.trim(),
       address: registrationAddressControllers().value(),
-      emailVerified: providerEmailVerified &&
+      emailVerified:
+          providerEmailVerified &&
           authPreferences.normalizeEmail(emailController.text) ==
               authPreferences.normalizeEmail(
                 FirebaseAuth.instance.currentUser?.email ?? '',
               ),
-      phoneVerified: phoneController.text.trim().isNotEmpty &&
+      phoneVerified:
+          phoneController.text.trim().isNotEmpty &&
           RegistrationValidationService.normalizePhone(phoneController.text) ==
               RegistrationValidationService.normalizePhone(
                 FirebaseAuth.instance.currentUser?.phoneNumber ?? '',
@@ -288,7 +303,8 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     final step = RegistrationWizardStep.values[registrationStep];
-    final error = registrationProvider != null &&
+    final error =
+        registrationProvider != null &&
             step == RegistrationWizardStep.credentials
         ? null
         : validateRegistrationStep(step);
@@ -354,7 +370,8 @@ class _LoginScreenState extends State<LoginScreen> {
         await ServiceProviderRegistrationIntent.clear();
       }
       if (mounted) {
-        final duplicate = error is FirebaseAuthException &&
+        final duplicate =
+            error is FirebaseAuthException &&
             error.code == 'email-already-in-use';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -436,21 +453,30 @@ class _LoginScreenState extends State<LoginScreen> {
       final legacy = snapshot.exists
           ? null
           : await FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.uid)
-              .get();
+                .collection('users')
+                .doc(user.uid)
+                .get();
       final data = snapshot.data() ?? legacy?.data() ?? <String, dynamic>{};
       final provider = SocialProvider.values.where(
         (candidate) => candidate.name == data['authMethod'],
       );
       final storedName = (data['registrationName'] ?? '').toString().trim();
-      final name =
-          storedName.isEmpty ? (user.displayName ?? '').trim() : storedName;
+      final name = storedName.isEmpty
+          ? (user.displayName ?? '').trim()
+          : storedName;
       final parts = name.split(RegExp(r'\s+'));
-      if (!mounted) return;
+      if (!mounted ||
+          FirebaseAuth.instance.currentUser?.uid != user.uid ||
+          !widget.resumeRegistration) {
+        return;
+      }
       restoringDraft = true;
       setState(() {
-        role = data['role'] == 'employer' ? 'employer' : 'worker';
+        role = data['role'] == serviceProviderRole && servicesAvailable
+            ? serviceProviderRole
+            : data['role'] == 'employer'
+            ? 'employer'
+            : 'worker';
         registrationProvider = provider.isEmpty
             ? SocialAuthService.providerFromIds(
                 user.providerData.map((identity) => identity.providerId),
@@ -459,9 +485,10 @@ class _LoginScreenState extends State<LoginScreen> {
         providerEmailVerified = user.emailVerified;
         registrationNameController.text =
             (data['registrationFirstName'] ?? parts.first).toString();
-        registrationLastNameController.text = (data['registrationLastName'] ??
-                (parts.length > 1 ? parts.skip(1).join(' ') : ''))
-            .toString();
+        registrationLastNameController.text =
+            (data['registrationLastName'] ??
+                    (parts.length > 1 ? parts.skip(1).join(' ') : ''))
+                .toString();
         registrationTradeController.text =
             (data['registrationPosition'] ?? data['trade'] ?? '').toString();
         registrationTradeIds = JobTaxonomyService.workerTradeIds(data);
@@ -470,26 +497,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 .toString();
         registrationAddressLine1Controller.text =
             (data['addressLine1'] ?? data['location'] ?? '').toString();
-        registrationAddressLine2Controller.text =
-            (data['addressLine2'] ?? '').toString();
-        registrationAddressLine3Controller.text =
-            (data['addressLine3'] ?? '').toString();
+        registrationAddressLine2Controller.text = (data['addressLine2'] ?? '')
+            .toString();
+        registrationAddressLine3Controller.text = (data['addressLine3'] ?? '')
+            .toString();
         registrationTownCityController.text =
             (data['townCity'] ?? data['city'] ?? '').toString();
         registrationCountyController.text = (data['county'] ?? '').toString();
-        registrationPostcodeController.text =
-            (data['postcode'] ?? '').toString();
+        registrationPostcodeController.text = (data['postcode'] ?? '')
+            .toString();
         registrationCountryController.text =
             (data['country'] ?? 'United Kingdom').toString();
         final storedEmail = (data['email'] ?? '').toString().trim();
-        emailController.text =
-            storedEmail.isEmpty ? user.email ?? '' : storedEmail;
+        emailController.text = storedEmail.isEmpty
+            ? user.email ?? ''
+            : storedEmail;
         final storedPhone = (data['phone'] ?? '').toString().trim();
-        phoneController.text =
-            storedPhone.isEmpty ? user.phoneNumber ?? '' : storedPhone;
+        phoneController.text = storedPhone.isEmpty
+            ? user.phoneNumber ?? ''
+            : storedPhone;
         final storedPhoto = (data['photo'] ?? '').toString().trim();
-        registrationPhotoUrl =
-            storedPhoto.isEmpty ? user.photoURL ?? '' : storedPhoto;
+        registrationPhotoUrl = storedPhoto.isEmpty
+            ? user.photoURL ?? ''
+            : storedPhoto;
         registrationStep = RegistrationLifecycle.resumeStep(data, role);
       });
       restoringDraft = false;
@@ -580,8 +610,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> showBiometricUnavailableDialog({
-    String message =
-        "Biometric login is not set up for this account. Please sign in with Login first.",
+    String message = "Biometric login is not set up for this account. Please sign in with Login first.",
   }) async {
     if (!mounted) return;
     await showDialog<void>(
@@ -684,7 +713,8 @@ class _LoginScreenState extends State<LoginScreen> {
             .doc(refreshedUser.uid)
             .get();
         final userData = userDoc.data();
-        final staleDeletedSession = !userDoc.exists ||
+        final staleDeletedSession =
+            !userDoc.exists ||
             userData?["deleted"] == true ||
             userData?["accountDeleted"] == true ||
             userData?["active"] == false;
@@ -784,6 +814,9 @@ class _LoginScreenState extends State<LoginScreen> {
       loading = false;
       registrationStep = 0;
       registrationMethodSelected = false;
+      role = 'worker';
+      providerTermsAccepted = false;
+      registrationDraftLoading = false;
       registrationProvider = null;
       providerEmailVerified = false;
       registrationPhotoUrl = '';
@@ -819,17 +852,17 @@ class _LoginScreenState extends State<LoginScreen> {
         .collection("pending_registrations")
         .doc(user.uid)
         .set({
-      ...document,
-      "uid": user.uid,
-      "active": false,
-      "draft": true,
-      "pendingRegistration": true,
-      'registrationFormComplete': formComplete,
-      "deleted": false,
-      "accountDeleted": false,
-      "anonymised": false,
-      "updatedAt": FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+          ...document,
+          "uid": user.uid,
+          "active": false,
+          "draft": true,
+          "pendingRegistration": true,
+          'registrationFormComplete': formComplete,
+          "deleted": false,
+          "accountDeleted": false,
+          "anonymised": false,
+          "updatedAt": FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
     debugPrint("Initial pending registration document created");
   }
 
@@ -959,8 +992,8 @@ class _LoginScreenState extends State<LoginScreen> {
             if (currentUser != null &&
                 authPreferences.normalizeEmail(currentUser.email ?? "") ==
                     email) {
-              final currentPhoneAvailability =
-                  await registrationValidation.checkPhoneAvailability(phone);
+              final currentPhoneAvailability = await registrationValidation
+                  .checkPhoneAvailability(phone);
               if (!currentPhoneAvailability.available) {
                 RegistrationValidationService.clearPending(email);
                 if (!mounted) return;
@@ -968,8 +1001,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      currentPhoneAvailability.blockingMessage ??
-                          "An active account with this phone number already exists.",
+                      currentPhoneAvailability.blockingMessage ?? "An active account with this phone number already exists.",
                     ),
                   ),
                 );
@@ -987,14 +1019,15 @@ class _LoginScreenState extends State<LoginScreen> {
               return;
             }
             try {
-              final activeProfile =
-                  await registrationValidation.hasActiveAccountForEmail(email);
+              final activeProfile = await registrationValidation
+                  .hasActiveAccountForEmail(email);
               if (!mounted) return;
               if (!activeProfile) {
                 debugPrint(
                   "Firebase Auth orphan detected for email: $email. No active Firestore profile found.",
                 );
-                message = 'This email already has a sign-in identity. '
+                message =
+                    'This email already has a sign-in identity. '
                     'Use Enter to sign in and resume registration.';
               }
             } on FirebaseException catch (lookupError) {
@@ -1002,7 +1035,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 "Could not check active Firestore profile for duplicate email: ${lookupError.code}",
               );
               if (lookupError.code == "permission-denied") {
-                message = 'This email already has a sign-in identity. '
+                message =
+                    'This email already has a sign-in identity. '
                     'Use Enter to sign in and resume registration.';
               }
             }
@@ -1012,8 +1046,8 @@ class _LoginScreenState extends State<LoginScreen> {
           return;
         }
 
-        final postAuthPhoneAvailability =
-            await registrationValidation.checkPhoneAvailability(phone);
+        final postAuthPhoneAvailability = await registrationValidation
+            .checkPhoneAvailability(phone);
         if (!postAuthPhoneAvailability.available) {
           await rollbackCreatedRegistration(
             user: result.user,
@@ -1086,8 +1120,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 MaterialPageRoute(
                   builder: (_) => authPage(
                     ProfileScreen(
-                      signedOutBuilder:
-                          kIsWeb ? null : widget.postRegistrationHomeBuilder,
+                      signedOutBuilder: kIsWeb
+                          ? null
+                          : widget.postRegistrationHomeBuilder,
                       onProfileSaved: () async {
                         debugPrint("Next onboarding route: dashboard");
                         await postRegistrationRefresh.refreshAfterRegistration(
@@ -1103,7 +1138,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         }
                         navigator.pushAndRemoveUntil(
                           MaterialPageRoute(
-                            builder: widget.postRegistrationHomeBuilder ??
+                            builder:
+                                widget.postRegistrationHomeBuilder ??
                                 (_) => const HomeScreen(),
                           ),
                           (route) => false,
@@ -1159,7 +1195,15 @@ class _LoginScreenState extends State<LoginScreen> {
       if (result.cancelled) return;
       final user = result.credential?.user;
       if (user == null) throw StateError('Sign-in did not return an account.');
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid || !mounted) {
+        return;
+      }
+      MultiAccountState.invalidate();
       if (isLogin) {
+        await ServiceProviderRegistrationIntent.clear();
+        if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+          return;
+        }
         widget.onSessionUnlocked?.call();
         return;
       }
@@ -1168,6 +1212,9 @@ class _LoginScreenState extends State<LoginScreen> {
           .collection('users')
           .doc(user.uid)
           .get();
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        return;
+      }
       if (existing.exists) {
         widget.onSessionUnlocked?.call();
         if (mounted && Navigator.canPop(context)) Navigator.pop(context);
@@ -1175,8 +1222,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (user.emailVerified && (user.email ?? '').trim().isNotEmpty) {
         try {
-          final availability =
-              await registrationValidation.checkEmailAvailability(user.email!);
+          final availability = await registrationValidation
+              .checkEmailAvailability(user.email!);
           if (!availability.available) {
             final linkCredential = result.credential?.credential;
             final verifiedEmail = user.email;
@@ -1253,35 +1300,35 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget socialActions() => MobileSocialAuthButtons(
-        enabled: !loading,
-        onEmail: loginEmailFocusNode.requestFocus,
-        onSelected: signInSocial,
-      );
+    enabled: !loading,
+    onEmail: loginEmailFocusNode.requestFocus,
+    onSelected: signInSocial,
+  );
 
   Widget buildRegistrationMethodChoices() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            mobileStrings(context).createYourAccount,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          if (kIsWeb)
-            OutlinedButton(
-              onPressed: loading
-                  ? null
-                  : () => setState(() => registrationMethodSelected = true),
-              child: Text(mobileStrings(context).registerWithEmail),
-            )
-          else
-            MobileSocialAuthButtons(
-              enabled: !loading,
-              registration: true,
-              onEmail: () => setState(() => registrationMethodSelected = true),
-              onSelected: signInSocial,
-            ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        mobileStrings(context).createYourAccount,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 16),
+      if (kIsWeb)
+        OutlinedButton(
+          onPressed: loading
+              ? null
+              : () => setState(() => registrationMethodSelected = true),
+          child: Text(mobileStrings(context).registerWithEmail),
+        )
+      else
+        MobileSocialAuthButtons(
+          enabled: !loading,
+          registration: true,
+          onEmail: () => setState(() => registrationMethodSelected = true),
+          onSelected: signInSocial,
+        ),
+    ],
+  );
 
   Widget buildRegistrationWizardFields() {
     if (role == serviceProviderRole && registrationStep == 1) {
@@ -1314,7 +1361,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onChanged: loading
                 ? null
                 : (value) =>
-                    setState(() => providerTermsAccepted = value == true),
+                      setState(() => providerTermsAccepted = value == true),
           ),
         ],
       );
@@ -1340,98 +1387,100 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 16),
         switch (step) {
           RegistrationWizardStep.accountType => DropdownButtonFormField<String>(
-              initialValue: role,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: mobileStrings(context).accountType,
+            initialValue: role,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: mobileStrings(context).accountType,
+            ),
+            items: [
+              DropdownMenuItem(
+                value: 'worker',
+                child: Text(mobileStrings(context).worker),
               ),
-              items: [
+              DropdownMenuItem(
+                value: 'employer',
+                child: Text(mobileStrings(context).employer),
+              ),
+              if (servicesAvailable)
                 DropdownMenuItem(
-                  value: 'worker',
-                  child: Text(mobileStrings(context).worker),
+                  value: serviceProviderRole,
+                  child: Text(mobileStrings(context).serviceProviderRole),
                 ),
-                DropdownMenuItem(
-                  value: 'employer',
-                  child: Text(mobileStrings(context).employer),
-                ),
-                if (servicesAvailable)
-                  DropdownMenuItem(
-                    value: serviceProviderRole,
-                    child: Text(mobileStrings(context).serviceProviderRole),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  if (value == serviceProviderRole) draftSaveTimer?.cancel();
-                  setState(() {
-                    role = value;
-                    providerTermsAccepted = false;
-                  });
-                }
-              },
-            ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                if (value == serviceProviderRole) draftSaveTimer?.cancel();
+                setState(() {
+                  role = value;
+                  providerTermsAccepted = false;
+                });
+              }
+            },
+          ),
           RegistrationWizardStep.identity => Column(
-              children: [
-                StroykaInputField(
-                  controller: registrationNameController,
-                  hintText: mobileStrings(context).firstName,
-                  prefixIcon: Icons.person_outline,
-                ),
-                const SizedBox(height: 12),
-                StroykaInputField(
-                  controller: registrationLastNameController,
-                  hintText: mobileStrings(context).lastName,
-                ),
-              ],
-            ),
-          RegistrationWizardStep.professionOrCompany => role == 'employer'
-              ? StroykaInputField(
-                  controller: registrationCompanyController,
-                  hintText: mobileStrings(context).companyName,
-                  prefixIcon: Icons.business_outlined,
-                )
-              : TradeSelector(
-                  tradeIds: registrationTradeIds,
-                  legacyTrade: registrationTradeController.text,
-                  onChanged: (ids) {
-                    setState(() {
-                      registrationTradeIds = ids;
-                      registrationTradeController.text = ids.isEmpty
-                          ? ''
-                          : JobTaxonomyService.roleFor(ids.first)!.canonical;
-                    });
-                    onRegistrationFieldChanged();
-                  },
-                ),
+            children: [
+              StroykaInputField(
+                controller: registrationNameController,
+                hintText: mobileStrings(context).firstName,
+                prefixIcon: Icons.person_outline,
+              ),
+              const SizedBox(height: 12),
+              StroykaInputField(
+                controller: registrationLastNameController,
+                hintText: mobileStrings(context).lastName,
+              ),
+            ],
+          ),
+          RegistrationWizardStep.professionOrCompany =>
+            role == 'employer'
+                ? StroykaInputField(
+                    controller: registrationCompanyController,
+                    hintText: mobileStrings(context).companyName,
+                    prefixIcon: Icons.business_outlined,
+                  )
+                : TradeSelector(
+                    tradeIds: registrationTradeIds,
+                    legacyTrade: registrationTradeController.text,
+                    onChanged: (ids) {
+                      setState(() {
+                        registrationTradeIds = ids;
+                        registrationTradeController.text = ids.isEmpty
+                            ? ''
+                            : JobTaxonomyService.roleFor(ids.first)!.canonical;
+                      });
+                      onRegistrationFieldChanged();
+                    },
+                  ),
           RegistrationWizardStep.address => UkPostalAddressForm(
-              controllers: registrationAddressControllers(),
-              lookupService: registrationAddressLookup,
-              autoLookup: true,
-              showManualEntryShortcut: true,
-              postcodeLabel: mobileStrings(context).postcode,
-              addressLine1Label: mobileStrings(context).addressLine1,
-            ),
+            controllers: registrationAddressControllers(),
+            lookupService: registrationAddressLookup,
+            autoLookup: true,
+            showManualEntryShortcut: true,
+            postcodeLabel: mobileStrings(context).postcode,
+            addressLine1Label: mobileStrings(context).addressLine1,
+          ),
           RegistrationWizardStep.email => StroykaInputField(
-              controller: emailController,
-              hintText: mobileStrings(context).emailAddress,
-              prefixIcon: Icons.mail_outline,
-            ),
+            controller: emailController,
+            hintText: mobileStrings(context).emailAddress,
+            prefixIcon: Icons.mail_outline,
+          ),
           RegistrationWizardStep.phone => StroykaInputField(
-              controller: phoneController,
-              hintText: mobileStrings(context).phoneNumber,
-              prefixIcon: Icons.phone_outlined,
-            ),
-          RegistrationWizardStep.credentials => registrationProvider != null
-              ? Text(
-                  mobileStrings(context)
-                      .useProvider(registrationProvider!.name),
-                )
-              : StroykaInputField(
-                  controller: passwordController,
-                  hintText: mobileStrings(context).password,
-                  prefixIcon: Icons.lock_outline,
-                  isPassword: true,
-                ),
+            controller: phoneController,
+            hintText: mobileStrings(context).phoneNumber,
+            prefixIcon: Icons.phone_outlined,
+          ),
+          RegistrationWizardStep.credentials =>
+            registrationProvider != null
+                ? Text(
+                    mobileStrings(context)
+                        .useProvider(registrationProvider!.name),
+                  )
+                : StroykaInputField(
+                    controller: passwordController,
+                    hintText: mobileStrings(context).password,
+                    prefixIcon: Icons.lock_outline,
+                    isPassword: true,
+                  ),
         },
       ],
     );
@@ -1518,15 +1567,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: loading
                       ? null
                       : !isLogin &&
-                              registrationMethodSelected &&
-                              registrationStep > 0
-                          ? () => setState(() => registrationStep--)
-                          : !isLogin &&
-                                  registrationMethodSelected &&
-                                  registrationProvider == null
-                              ? () => setState(
-                                  () => registrationMethodSelected = false)
-                              : returnToAuthenticationMethods,
+                            registrationMethodSelected &&
+                            registrationStep > 0
+                      ? () => setState(() => registrationStep--)
+                      : !isLogin &&
+                            registrationMethodSelected &&
+                            registrationProvider == null
+                      ? () => setState(() => registrationMethodSelected = false)
+                      : returnToAuthenticationMethods,
                   icon: const Icon(Icons.arrow_back),
                   label: Text(mobileStrings(context).back),
                 ),
@@ -1578,8 +1626,8 @@ class _LoginScreenState extends State<LoginScreen> {
               registrationDraftLoading
                   ? const Center(child: CircularProgressIndicator())
                   : registrationMethodSelected
-                      ? buildRegistrationWizardFields()
-                      : buildRegistrationMethodChoices()
+                  ? buildRegistrationWizardFields()
+                  : buildRegistrationMethodChoices()
             else ...[
               StroykaInputField(
                 controller: emailController,
@@ -1607,12 +1655,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: loading
                     ? null
                     : showSessionGate
-                        ? (widget.sessionMode == AuthPreferenceMethod.biometric
-                            ? enterWithBiometric
-                            : enterWithSession)
-                        : isLogin
-                            ? submit
-                            : nextRegistrationStep,
+                    ? (widget.sessionMode == AuthPreferenceMethod.biometric
+                          ? enterWithBiometric
+                          : enterWithSession)
+                    : isLogin
+                    ? submit
+                    : nextRegistrationStep,
                 width: double.infinity,
                 child: loading
                     ? const SizedBox(
@@ -1626,18 +1674,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     : Text(
                         showSessionGate
                             ? (widget.sessionMode ==
-                                    AuthPreferenceMethod.biometric
-                                ? mobileStrings(context).useFaceId
-                                : mobileStrings(context).enter)
+                                      AuthPreferenceMethod.biometric
+                                  ? mobileStrings(context).useFaceId
+                                  : mobileStrings(context).enter)
                             : isLogin
-                                ? mobileStrings(context).signInVariant
-                                : role == serviceProviderRole &&
-                                        registrationStep == 1
-                                    ? mobileStrings(context).createAccount
-                                    : registrationStep <
-                                            RegistrationWizardSteps.count - 1
-                                        ? mobileStrings(context).next
-                                        : mobileStrings(context).createAccount,
+                            ? mobileStrings(context).signInVariant
+                            : role == serviceProviderRole &&
+                                  registrationStep == 1
+                            ? mobileStrings(context).createAccount
+                            : registrationStep <
+                                  RegistrationWizardSteps.count - 1
+                            ? mobileStrings(context).next
+                            : mobileStrings(context).createAccount,
                       ),
               ),
             ),
@@ -1660,8 +1708,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return Scaffold(
-      backgroundColor:
-          widget.authPageBuilder == null ? null : Colors.transparent,
+      backgroundColor: widget.authPageBuilder == null
+          ? null
+          : Colors.transparent,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -1688,14 +1737,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             widget.authPageBuilder == null ? 0.08 : 0,
                           ),
                           child: FractionallySizedBox(
-                            widthFactor:
-                                widget.authPageBuilder == null ? 0.88 : 1,
+                            widthFactor: widget.authPageBuilder == null
+                                ? 0.88
+                                : 1,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
                                 maxWidth:
                                     widget.authPageBuilder == null && !isLogin
-                                        ? 500
-                                        : double.infinity,
+                                    ? 500
+                                    : double.infinity,
                               ),
                               child: isStartChoice
                                   ? authContent()
@@ -1706,8 +1756,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         20,
                                         20,
                                       ),
-                                      texture:
-                                          "assets/branding/texture_light_cloud.jpg",
+                                      texture: "assets/branding/texture_light_cloud.jpg",
                                       child: authContent(),
                                     ),
                             ),
@@ -1742,22 +1791,21 @@ class BiometricFallbackDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(mobileStrings(context).biometricUnavailable),
-        content: Text(result.message),
-        actions: [
-          if (result.canRetry)
-            TextButton(
-              onPressed: onRetry,
-              child: Text(mobileStrings(context).tryAgain),
-            ),
-          TextButton(
-              onPressed: onBack, child: Text(mobileStrings(context).back)),
-          TextButton(
-            onPressed: onPassword,
-            child: Text(mobileStrings(context).signInEmailPassword),
-          ),
-        ],
-      );
+    title: Text(mobileStrings(context).biometricUnavailable),
+    content: Text(result.message),
+    actions: [
+      if (result.canRetry)
+        TextButton(
+          onPressed: onRetry,
+          child: Text(mobileStrings(context).tryAgain),
+        ),
+      TextButton(onPressed: onBack, child: Text(mobileStrings(context).back)),
+      TextButton(
+        onPressed: onPassword,
+        child: Text(mobileStrings(context).signInEmailPassword),
+      ),
+    ],
+  );
 }
 
 class PasswordLoginScreen extends StatefulWidget {

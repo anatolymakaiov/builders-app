@@ -75,7 +75,18 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
       contentType: "image/jpeg", cacheControl: "private, no-store",
     }});
     let old = {sources: [], renditions: []};
+    // Only explicitly designated profile images. Directory authorization
+    // remains mandatory even when a draft has prepared its renditions.
+    const publish = request.data.publicPhoto === true && ["logo", "cover", "gallery"].includes(kind);
+    const key = randomBytes(16).toString("hex");
+    const rendition = bucket.file(publicPath(uid, key));
     try {
+      if (publish) {
+        if (bytes.length > 2 * 1024 * 1024) throw error("invalid-argument", "Profile photo too large.");
+        await rendition.save(bytes, {resumable: false, metadata: {
+          contentType: "image/jpeg", cacheControl: "private, no-store",
+        }});
+      }
       old = await db.runTransaction(async (tx) => {
         const [identity, profile, flag, existing] = await Promise.all([
           tx.get(db.doc("users/" + uid)), tx.get(account),
@@ -95,7 +106,27 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
         }
         const replaced = ["gallery", "document"].includes(kind) ? [] : existing.docs;
         const sources = replaced.map((doc) => doc.id);
-        const renditions = await removeRenditions(tx, db.collection("service_provider_public_media").doc(uid), sources);
+        const manifest = db.collection("service_provider_public_media").doc(uid);
+        let renditions = [];
+        if (publish) {
+          const previous = (await tx.get(manifest)).data();
+          const value = previous || {publicationState: "published", logo: null, cover: null, gallery: [], sourceById: {}};
+          if (value.publicationState !== "published") throw error("failed-precondition", "Media publication restricted.");
+          if (kind === "gallery") {
+            if (value.gallery.length >= 24) throw error("resource-exhausted", "Gallery full.");
+            value.gallery.push(key);
+          } else {
+            if (value[kind]) {
+              renditions.push(value[kind]);
+              delete value.sourceById[value[kind]];
+            }
+            value[kind] = key;
+          }
+          value.sourceById[key] = id;
+          tx.set(manifest, value);
+        } else {
+          renditions = await removeRenditions(tx, manifest, sources);
+        }
         for (const doc of replaced) tx.delete(doc.ref);
         tx.create(items.doc(id), {kind, digest, createdAt: serverTime()});
         // Serialize uploads and edits even when the query result was empty.
@@ -103,10 +134,17 @@ function createProviderMedia(getDb, getBucket, error, serverTime) {
         return {sources, renditions};
       });
     } catch (failure) {
-      await object.delete({ignoreNotFound: true}).catch(() => {});
+      // Do not destroy a committed upload after a lost transaction response.
+      const live = await items.doc(id).get().catch(() => null);
+      if (live?.exists) return {id, kind};
+      if (live) {
+        await object.delete({ignoreNotFound: true}).catch(() => {});
+        if (publish) await rendition.delete({ignoreNotFound: true}).catch(() => {});
+      }
       throw failure;
     }
     if (old.duplicate) {
+      if (publish) await rendition.delete({ignoreNotFound: true});
       await object.delete({ignoreNotFound: true});
       return {id: old.duplicate, kind};
     }

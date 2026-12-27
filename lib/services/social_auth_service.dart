@@ -94,10 +94,14 @@ class SocialAuthService {
   }
 
   Future<SocialSignInResult> signIn(SocialProvider provider) async {
+    _pendingLink = null;
+    _pendingEmail = null;
     try {
       if (kIsWeb) {
         final oauthProvider = switch (provider) {
-          SocialProvider.google => GoogleAuthProvider(),
+          SocialProvider.google =>
+            GoogleAuthProvider()
+              ..setCustomParameters({'prompt': 'select_account'}),
           SocialProvider.apple => AppleAuthProvider(),
           SocialProvider.facebook => FacebookAuthProvider(),
         };
@@ -115,16 +119,26 @@ class SocialAuthService {
             _googleInitialization = null;
             rethrow;
           }
+          await google.signOut();
           final account = await google.authenticate();
           final idToken = account.authentication.idToken;
           if (idToken == null) {
             throw StateError('Google did not return an identity token.');
           }
-          return SocialSignInResult(
-            credential: await _auth.signInWithCredential(
-              GoogleAuthProvider.credential(idToken: idToken),
-            ),
+          final result = await _auth.signInWithCredential(
+            GoogleAuthProvider.credential(idToken: idToken),
           );
+          if (result.user == null ||
+              result.user?.uid != _auth.currentUser?.uid ||
+              result.user!.email?.trim().toLowerCase() !=
+                  account.email.trim().toLowerCase()) {
+            if (result.user != null &&
+                _auth.currentUser?.uid == result.user?.uid) {
+              await _auth.signOut();
+            }
+            throw StateError('Account changed during Google sign-in.');
+          }
+          return SocialSignInResult(credential: result);
         case SocialProvider.apple:
           if (!available(provider)) {
             throw UnsupportedError(

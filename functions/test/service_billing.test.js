@@ -222,6 +222,12 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.ok(organic.startsWith("SB"));
     assert.equal(remote.objects.get(organic).start_date, "2027-02-02");
     assert.equal((await status()).status, "trial");
+    assert.equal((await status()).canChange, true);
+    assert.equal((await status()).changeDate, "2027-02-02");
+    // Keep the subsequent confirmed-charge sequence on the original plan.
+    // A date mismatch must leave the active trial and mandate untouched.
+    await assert.rejects(billing.change(req("owner", {planId:"service_featured", version:1,
+      accepted:true, date:"2027-02-01"})), {code:"failed-precondition"});
     assert.equal((await grant()).source, "gocardless_sandbox");
     assert.ok(listing(await grant(), clock));
     await assert.rejects(billing.cancelTrial(req("owner")), {code: "failed-precondition"});

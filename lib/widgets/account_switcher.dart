@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../l10n/mobile_strings.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -43,11 +45,13 @@ class AccountIdentityButton extends StatelessWidget {
     required this.name,
     required this.onPressed,
     this.avatarUrl = '',
+    this.avatar,
     this.isEmployer = false,
   });
 
   final String name;
   final String avatarUrl;
+  final Future<Uint8List?>? avatar;
   final bool isEmployer;
   final VoidCallback onPressed;
 
@@ -72,6 +76,25 @@ class AccountIdentityButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (avatar != null)
+                    FutureBuilder<Uint8List?>(
+                      future: avatar,
+                      builder: (_, snap) => snap.data == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ClipOval(
+                                child: Image.memory(
+                                  snap.data!,
+                                  width: 28,
+                                  height: 28,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const SizedBox.shrink(),
+                                ),
+                              ),
+                            ),
+                    ),
                   Flexible(
                     child: Text(
                       name,

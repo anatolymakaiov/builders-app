@@ -1253,7 +1253,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesPrivatePhotos =>
-      'Only approved photos appear on your public profile.';
+      'Saved gallery photos appear on your published profile if your plan includes a gallery. Do not upload private documents here.';
 
   @override
   String get serviceCatalogue => 'Service catalogue';

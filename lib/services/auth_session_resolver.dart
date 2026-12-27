@@ -36,7 +36,7 @@ class AuthSessionResolution {
 
 class AuthSessionResolver {
   AuthSessionResolver({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
@@ -45,22 +45,24 @@ class AuthSessionResolver {
     Map<String, dynamic>? draft,
     bool Function(Map<String, dynamic>, String)? hasAcceptedLegal,
   }) {
-    final isServiceProvider = profile?['role'] == serviceProviderRole ||
+    final isServiceProvider =
+        profile?['role'] == serviceProviderRole ||
         (profile == null && draft?['role'] == serviceProviderRole);
     final data = isServiceProvider
         ? profile ?? draft!
         : profile != null &&
-                draft != null &&
-                !RegistrationLifecycle.isComplete(profile)
-            ? <String, dynamic>{...profile, ...draft}
-            : profile ?? draft ?? <String, dynamic>{};
+              draft != null &&
+              !RegistrationLifecycle.isComplete(profile)
+        ? <String, dynamic>{...profile, ...draft}
+        : profile ?? draft ?? <String, dynamic>{};
     final role = switch (data['role']?.toString()) {
       _ when isServiceProvider => serviceProviderRole,
       'admin' => 'admin',
       'employer' => 'employer',
       _ => 'worker',
     };
-    final acceptedLegal = hasAcceptedLegal ??
+    final acceptedLegal =
+        hasAcceptedLegal ??
         (Map<String, dynamic> value, String valueRole) =>
             LegalDocuments.hasAcceptedCurrentVersion(value, valueRole);
 
@@ -98,7 +100,8 @@ class AuthSessionResolver {
         profile: data,
       );
     }
-    final legalAccepted = acceptedLegal(data, role) ||
+    final legalAccepted =
+        acceptedLegal(data, role) ||
         (profile != null && acceptedLegal(profile, role)) ||
         (draft != null && acceptedLegal(draft, role));
     if (role != 'admin' && !legalAccepted) {
@@ -109,7 +112,8 @@ class AuthSessionResolver {
         hasDraft: draft != null,
       );
     }
-    final active = profile?['active'] != false ||
+    final active =
+        profile?['active'] != false ||
         ModerationHoldService.isProfileHeld(profile);
     final complete =
         profile != null && RegistrationLifecycle.isComplete(profile);
@@ -124,13 +128,19 @@ class AuthSessionResolver {
   }
 
   Future<AuthSessionResolution> resolve(User user) async {
-    final pendingProvider =
-        await ServiceProviderRegistrationIntent.matches(user.email);
+    final pendingProvider = await ServiceProviderRegistrationIntent.matches(
+      user.email,
+    );
     if (pendingProvider) {
       await ServiceProviderRegistrationIntent.waitForAttempt();
     }
-    final profileSnapshot =
-        await _firestore.collection('users').doc(user.uid).get();
+    final profileSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+      throw StateError('Account changed during authentication.');
+    }
     if (profileSnapshot.exists) {
       final profile = profileSnapshot.data()!;
       if (profile['role'] == serviceProviderRole) {
@@ -149,7 +159,8 @@ class AuthSessionResolver {
             ? AuthSessionResolution(
                 destination: AuthSessionDestination.serviceProviderWorkspace,
                 role: serviceProviderRole,
-                profile: profile)
+                profile: profile,
+              )
             : route;
       }
       if (RegistrationLifecycle.isComplete(profile)) {
@@ -164,9 +175,10 @@ class AuthSessionResolver {
 
     if (pendingProvider) {
       return const AuthSessionResolution(
-          destination: AuthSessionDestination.serviceProviderStart,
-          role: serviceProviderRole,
-          profile: {});
+        destination: AuthSessionDestination.serviceProviderStart,
+        role: serviceProviderRole,
+        profile: {},
+      );
     }
 
     // Approved production testers authenticate before entering Provider onboarding.
@@ -184,8 +196,9 @@ class AuthSessionResolver {
       // A Services outage must not block employment registration.
     }
 
-    final draftRef =
-        _firestore.collection('pending_registrations').doc(user.uid);
+    final draftRef = _firestore
+        .collection('pending_registrations')
+        .doc(user.uid);
     final draftSnapshot = await draftRef.get();
     if (draftSnapshot.exists) {
       return classify(draft: draftSnapshot.data());

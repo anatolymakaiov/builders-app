@@ -2493,7 +2493,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesPrivatePhotos.
   ///
   /// In en, this message translates to:
-  /// **'Only approved photos appear on your public profile.'**
+  /// **'Saved gallery photos appear on your published profile if your plan includes a gallery. Do not upload private documents here.'**
   String get servicesPrivatePhotos;
 
   /// No description provided for @serviceCatalogue.

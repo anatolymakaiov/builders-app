@@ -210,7 +210,7 @@ void main() {
           final bytes = data['jpegBase64'] as String;
           attempts.add(bytes);
           if (attempts.length == 2) throw StateError('Test upload failure');
-          return {};
+          return {'id': bytes};
         }
         expect(name, 'getServiceProviderWorkspace');
         return {'completed': true, 'providerType': 'sole_trader'};

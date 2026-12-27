@@ -398,7 +398,7 @@
   "servicesDraftSaved": "Zapisano wersję roboczą",
   "servicesDraftConflict": "Profil zmieniono w innym miejscu. Odśwież go przed zapisem.",
   "servicesContinueAccount": "Kontynuuj rejestrację usług",
-  "servicesPrivatePhotos": "W profilu publicznym widać tylko zatwierdzone zdjęcia.",
+  "servicesPrivatePhotos": "Zapisane zdjęcia są widoczne w opublikowanym profilu, jeśli plan obejmuje galerię. Nie dodawaj tutaj prywatnych dokumentów.",
   "serviceCatalogue": "Katalog usług",
   "serviceCatalogueProposal": "Zaproponuj usługę",
   "serviceCataloguePending": "Oczekuje na rozpatrzenie",

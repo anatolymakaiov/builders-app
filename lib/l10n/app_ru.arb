@@ -398,7 +398,7 @@
   "servicesDraftSaved": "Черновик сохранён",
   "servicesDraftConflict": "Профиль изменён в другом месте. Обновите данные перед сохранением.",
   "servicesContinueAccount": "Продолжить регистрацию услуг",
-  "servicesPrivatePhotos": "В публичном профиле видны только одобренные фотографии.",
+  "servicesPrivatePhotos": "Сохранённые фото видны в опубликованном профиле, если тариф включает галерею. Не добавляйте сюда личные документы.",
   "serviceCatalogue": "Каталог услуг",
   "serviceCatalogueProposal": "Предложить услугу",
   "serviceCataloguePending": "На рассмотрении",

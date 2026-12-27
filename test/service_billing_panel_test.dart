@@ -114,48 +114,32 @@ void main() {
     );
     await tester.pumpWidget(app(repo, web: true));
     await tester.pumpAndSettle();
-    expect(find.text('Select plan'), findsNWidgets(3));
-    await tester.tap(find.text('Select plan').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Select plan'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Continue to GoCardless'), findsNothing);
   });
-  testWidgets(
-    'all three store plans open terms without creating a preference or mandate',
-    (tester) async {
-      final repo = ServiceBillingRepository(
-        call: (name, data) async {
-          expect(name, 'getServiceProviderBilling');
-          return {
-            'status': 'cancelled',
-            'canStart': true,
-            'sandboxCheckout': false,
-            'sandboxTrialAvailable': false,
-            'plans': [basic, professional, featured],
-          };
-        },
-      );
-      await tester.pumpWidget(app(repo, web: false));
-      await tester.pumpAndSettle();
-      final choices = find.text('Select plan');
-      expect(choices, findsNWidgets(3));
-      for (final (index, price) in [19, 39, 79].indexed) {
-        await tester.ensureVisible(choices.at(index));
-        await tester.tap(choices.at(index));
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('£$price / month'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Continue to GoCardless'), findsNothing);
-        await tester.tap(find.byType(TextButton).last);
-        await tester.pumpAndSettle();
-      }
-    },
-  );
+
+  testWidgets('all store prices are visible without a dead end plan selector', (
+    tester,
+  ) async {
+    final repo = ServiceBillingRepository(
+      call: (name, data) async {
+        expect(name, 'getServiceProviderBilling');
+        return {
+          'status': 'cancelled',
+          'canStart': true,
+          'sandboxCheckout': false,
+          'plans': [basic, professional, featured],
+        };
+      },
+    );
+    await tester.pumpWidget(app(repo, web: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Select plan'), findsNothing);
+    for (final price in [19, 39, 79]) {
+      expect(find.text('£$price / month'), findsOneWidget);
+    }
+  });
 
   testWidgets(
     'return keeps pending during a lease conflict until server confirmation',
@@ -358,7 +342,7 @@ void main() {
       'refreshServiceProviderSandboxBilling',
     ]);
     expect(find.text('Pending'), findsNothing);
-    expect(contexts, [true,true,true,true,true]);
+    expect(contexts, [true, true, true, true, true]);
     expect(find.text('Trial active'), findsOneWidget);
   }, skip: !ServiceBillingRepository.internalNativeSandbox);
 
@@ -533,7 +517,8 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(submitted.single, {
-      if (ServiceBillingRepository.internalNativeSandbox) 'nativeSandboxTest': true,
+      if (ServiceBillingRepository.internalNativeSandbox)
+        'nativeSandboxTest': true,
       'planId': 'service_basic',
       'version': 1,
       'accepted': true,
@@ -637,7 +622,7 @@ void main() {
       final s = AppLocalizations.of(
         tester.element(find.byType(ServiceBillingPanel)),
       );
-      expect(find.text(s.servicesSelectPlan), findsNWidgets(3));
+      expect(find.text(s.servicesSelectPlan), findsNothing);
       expect(find.text(s.servicesStoreCheckoutUnavailable), findsNothing);
       expect(tester.takeException(), isNull);
     });

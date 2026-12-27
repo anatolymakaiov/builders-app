@@ -1261,7 +1261,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesPrivatePhotos =>
-      'W profilu publicznym widać tylko zatwierdzone zdjęcia.';
+      'Zapisane zdjęcia są widoczne w opublikowanym profilu, jeśli plan obejmuje galerię. Nie dodawaj tutaj prywatnych dokumentów.';
 
   @override
   String get serviceCatalogue => 'Katalog usług';

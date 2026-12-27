@@ -14,6 +14,7 @@ import '../services/service_directory_repository.dart';
 import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_theme.dart';
+import '../theme/stroyka_background.dart';
 import 'profile_circle_icon.dart';
 import 'service_provider_profile_content.dart';
 import 'service_conversation_views.dart';
@@ -1101,9 +1102,12 @@ class _DirectoryCard extends StatelessWidget {
     final s = mobileStrings(context);
     final locale = Localizations.localeOf(context).languageCode;
     final distance = row['distanceMiles'];
-    return Card(
+    return StroykaSurface(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.zero,
       child: InkWell(
         onTap: onOpen,
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -1129,7 +1133,7 @@ class _DirectoryCard extends StatelessWidget {
                   children: [
                     Text(
                       _text(row, 'displayName'),
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: AppTypography.cardTitle,
                     ),
                     if (row['sponsored'] == true)
                       Text(
@@ -1322,6 +1326,13 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                           fallbackIcon: Icons.business,
                           margin: EdgeInsets.zero,
                           leftBottomAction: IconButton.filledTonal(
+                            iconSize: 16,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.standard,
                             tooltip: s.message,
                             onPressed: () => _message(
                               row,
@@ -1331,6 +1342,13 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                             icon: const Icon(Icons.chat_bubble_outline),
                           ),
                           rightBottomAction: IconButton.filledTonal(
+                            iconSize: 16,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.standard,
                             tooltip: s.servicesDirectoryReport,
                             onPressed: _report,
                             icon: const Icon(Icons.flag_outlined),
@@ -1384,10 +1402,11 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                         );
                                       }
                                       final bytes = snapshot.data;
-                                      if (bytes == null)
+                                      if (bytes == null) {
                                         return const Center(
                                           child: CircularProgressIndicator(),
                                         );
+                                      }
                                       return InkWell(
                                         onTap: () => showDialog<void>(
                                           context: context,

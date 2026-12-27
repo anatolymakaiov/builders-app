@@ -398,7 +398,7 @@
   "servicesDraftSaved": "Draft saved",
   "servicesDraftConflict": "This profile changed elsewhere. Reload before saving again.",
   "servicesContinueAccount": "Continue Services registration",
-  "servicesPrivatePhotos": "Only approved photos appear on your public profile.",
+  "servicesPrivatePhotos": "Saved gallery photos appear on your published profile if your plan includes a gallery. Do not upload private documents here.",
   "serviceCatalogue": "Service catalogue",
   "serviceCatalogueProposal": "Suggest a service",
   "serviceCataloguePending": "Pending",

@@ -1259,7 +1259,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesPrivatePhotos =>
-      'У публічному профілі видно лише схвалені фотографії.';
+      'Збережені фото видно в опублікованому профілі, якщо тариф включає галерею. Не додавайте сюди особисті документи.';
 
   @override
   String get serviceCatalogue => 'Каталог послуг';

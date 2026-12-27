@@ -398,7 +398,7 @@
   "servicesDraftSaved": "Чернетку збережено",
   "servicesDraftConflict": "Профіль змінено в іншому місці. Оновіть дані перед збереженням.",
   "servicesContinueAccount": "Продовжити реєстрацію послуг",
-  "servicesPrivatePhotos": "У публічному профілі видно лише схвалені фотографії.",
+  "servicesPrivatePhotos": "Збережені фото видно в опублікованому профілі, якщо тариф включає галерею. Не додавайте сюди особисті документи.",
   "serviceCatalogue": "Каталог послуг",
   "serviceCatalogueProposal": "Запропонувати послугу",
   "serviceCataloguePending": "На розгляді",

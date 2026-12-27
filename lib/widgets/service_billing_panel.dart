@@ -55,10 +55,12 @@ class ServiceBillingPanel extends StatefulWidget {
     this.allowBrowserCheckout =
         kIsWeb || ServiceBillingRepository.internalNativeSandbox,
     this.onStatusChanged,
+    this.active = true,
     this.desktopLayout = false,
   });
   final ServiceBillingRepository? repository;
   final bool allowBrowserCheckout;
+  final bool active;
   final bool desktopLayout;
   final ValueChanged<Map<String, dynamic>>? onStatusChanged;
 
@@ -91,7 +93,18 @@ class _BillingState extends State<ServiceBillingPanel>
   }
 
   @override
+  void didUpdateWidget(ServiceBillingPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.active) {
+      _retry?.cancel();
+    } else if (!oldWidget.active && !_busy) {
+      _load(retry: true);
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!widget.active) return;
     if (state == AppLifecycleState.resumed) {
       if (_busy) {
         _refreshOnResume = true;
@@ -144,6 +157,7 @@ class _BillingState extends State<ServiceBillingPanel>
     } finally {
       if (!background) _finishOperation();
       if (mounted &&
+          widget.active &&
           !_busy &&
           _state?['sandboxManagement'] == true &&
           _state?['status'] == 'pending' &&
@@ -579,20 +593,6 @@ class _BillingState extends State<ServiceBillingPanel>
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: 6,
                               children: [
-                                if (!(browser &&
-                                    (data['canStart'] == true &&
-                                            _checkout == null ||
-                                        data['canResume'] == true &&
-                                            data['directDebit'] != true &&
-                                            active?['id'] == plan['id'] ||
-                                        data['canChange'] == true &&
-                                            active?['id'] != plan['id'])))
-                                  OutlinedButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _select(plan),
-                                    child: Text(s.servicesSelectPlan),
-                                  ),
                                 if (browser &&
                                     data['canStart'] == true &&
                                     _checkout == null)

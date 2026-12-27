@@ -125,7 +125,12 @@ test("Services integration: register, curate, publish, review, change entitlemen
     assert.equal((await search("immigration_advice")).items.length, 0);
     if (process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
       const bytes = jpeg.encode({width: 8, height: 8, data: Buffer.alloc(256, 255)}).data;
-      const {id} = await call(providerMedia.add, "owner", {kind: "logo", jpegBase64: bytes.toString("base64")});
+      const {id} = await call(providerMedia.add, "owner", {kind: "logo", publicPhoto: true, jpegBase64: bytes.toString("base64")});
+      const auto = (await call(directory.profile, "worker", {providerId:"owner"})).media.logo;
+      assert.ok(auto && auto !== id);
+      assert.ok((await call(directory.image, "worker", {providerId:"owner", id:auto})).jpegBase64);
+      const file = await call(providerMedia.add, "owner", {kind:"document", publicPhoto:true, jpegBase64:bytes.toString("base64")});
+      await assert.rejects(call(directory.image, "worker", {providerId:"owner", id:file.id}), {code:"not-found"});
       await assert.rejects(call(moderatorMedia, "worker", {action: "preview", providerId: "owner", id}),
         {code: "permission-denied"});
       assert.ok((await call(moderatorMedia, "admin", {action: "preview", providerId: "owner", id})).jpegBase64);
