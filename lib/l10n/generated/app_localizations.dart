@@ -261,7 +261,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesActivationHint.
   ///
   /// In en, this message translates to:
-  /// **'An active subscription and profile approval are required for publication.'**
+  /// **'Complete your profile and choose an active plan to appear automatically in the directory.'**
   String get servicesActivationHint;
 
   /// No description provided for @servicesSearchOnly.
@@ -330,12 +330,6 @@ abstract class AppLocalizations {
   /// **'Profile incomplete'**
   String get servicesPublicationIncomplete;
 
-  /// No description provided for @servicesPublicationReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Draft · Ready to submit for review'**
-  String get servicesPublicationReady;
-
   /// No description provided for @servicesPublicationInactive.
   ///
   /// In en, this message translates to:
@@ -348,11 +342,11 @@ abstract class AppLocalizations {
   /// **'Subscription/payment pending'**
   String get servicesPublicationPaymentPending;
 
-  /// No description provided for @servicesPublicationReview.
+  /// No description provided for @servicesPublicationHidden.
   ///
   /// In en, this message translates to:
-  /// **'Awaiting review'**
-  String get servicesPublicationReview;
+  /// **'Hidden by you'**
+  String get servicesPublicationHidden;
 
   /// No description provided for @servicesPublicationChanges.
   ///
@@ -381,7 +375,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesPublicationNeedsPlan.
   ///
   /// In en, this message translates to:
-  /// **'An active listing entitlement is required before submission for review.'**
+  /// **'An active plan is required to appear in the directory.'**
   String get servicesPublicationNeedsPlan;
 
   /// No description provided for @servicesGoBilling.
@@ -2328,11 +2322,11 @@ abstract class AppLocalizations {
   /// **'Profile visibility'**
   String get servicesVisibility;
 
-  /// No description provided for @servicesRequestReview.
+  /// No description provided for @servicesShowListing.
   ///
   /// In en, this message translates to:
-  /// **'Request publication review'**
-  String get servicesRequestReview;
+  /// **'Show profile'**
+  String get servicesShowListing;
 
   /// No description provided for @servicesHide.
   ///

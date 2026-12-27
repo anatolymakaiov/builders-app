@@ -559,28 +559,29 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
   await recomputeWorkerAvailability(db, uid);
 });
 
+async function syncProviderListing(id) {
+  await providerWorkspace.reconcile(id);
+  await Promise.all([syncProviderProjection(getFirestore(), id), serviceDirectory.sync(id)]);
+}
+
 exports.syncPublicServiceProviderProfile = onDocumentWritten(
   serviceResources({document: `${serviceProviderAccounts}/{providerId}`}),
-  (event) => Promise.all([syncProviderProjection(getFirestore(), event.params.providerId),
-    serviceDirectory.sync(event.params.providerId)]),
+  (event) => syncProviderListing(event.params.providerId),
 );
 
 exports.syncServiceProviderIdentity = onDocumentWritten(serviceResources({document: "users/{userId}"}), (event) => {
   if (!isServiceProvider(event.data?.before.data()) &&
       !isServiceProvider(event.data?.after.data())) return;
-  const before = event.data?.before.data();
-  const after = event.data?.after.data();
-  const directoryRelevant = isServiceProvider(before) !== isServiceProvider(after) ||
-    isActiveUserDocument(before) !== isActiveUserDocument(after);
-  return Promise.all([syncProviderProjection(getFirestore(), event.params.userId),
-    ...(directoryRelevant ? [serviceDirectory.sync(event.params.userId)] : [])]);
+  if (eligibleProvider(event.data?.before.data()) === eligibleProvider(event.data?.after.data()) &&
+      isServiceProvider(event.data?.before.data()) === isServiceProvider(event.data?.after.data())) return;
+  return syncProviderListing(event.params.userId);
 });
 
 exports.syncServiceDirectoryEntitlement = onDocumentWritten(
   serviceResources({document: "service_provider_entitlements/{providerId}",
     retry: isStagingProject(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
       getApp().options.projectId || "")}),
-  (event) => serviceDirectory.sync(event.params.providerId),
+  (event) => syncProviderListing(event.params.providerId),
 );
 
 exports.resolveTeamWorker = onCall(async (request) => {

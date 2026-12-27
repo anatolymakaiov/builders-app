@@ -151,7 +151,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
       _mediaBusy = false,
       _mediaError = false,
       _loadError = false;
-  bool _verify = false, _conflict = false;
+  bool _conflict = false;
   bool _termsAccepted = false;
   late bool _needsCreation = widget.resumeCreation;
   List<String> _missing = [];
@@ -259,13 +259,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     final s = mobileStrings(context);
     setState(() {
       _busy = true;
-      _verify = false;
       _missing = [];
     });
     try {
-      if (action == 'request_review' && widget.repository == null) {
-        await _repo.refreshIdentity();
-      }
       final updated = await _repo.save(
         _workspace!.revision,
         fields: fields,
@@ -293,14 +289,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           : <String>[];
       setState(() {
         _missing = missing;
-        _verify = missing.contains('verifiedEmail');
         _conflict = error.code == 'aborted';
       });
       _note(
         missing.contains('activeEntitlement')
             ? s.servicesPublicationNeedsPlan
-            : _verify
-            ? s.servicesVerify
             : _conflict
             ? s.servicesDraftConflict
             : missing.isNotEmpty
@@ -322,20 +315,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
 
   Future<void> _move(int from, int to) async {
     if (await _save(fields: _fieldsFor(from), step: to) && mounted) _top();
-  }
-
-  Future<void> _sendVerification() async {
-    final s = mobileStrings(context);
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await FirebaseAuth.instance.currentUser!.sendEmailVerification();
-      if (mounted) _note(s.servicesVerificationSent);
-    } catch (_) {
-      if (mounted) _note(s.servicesCouldNotSave);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _openCompanyRegister(AppLocalizations s) async {
@@ -677,17 +656,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   Widget _notices(AppLocalizations s) {
     final labels = _labels(s);
     return _column([
-      if (_verify) ...[
-        Text(s.servicesVerify),
-        _actions([
-          _action(
-            s.servicesSendVerification,
-            _busy ? null : _sendVerification,
-            icon: Icons.mail_outline,
-          ),
-        ]),
-      ],
-      if (_missing.isNotEmpty && !_verify) ...[
+      if (_missing.isNotEmpty) ...[
         if (_missing.contains('activeEntitlement')) ...[
           Text(s.servicesPublicationNeedsPlan),
           _actions([_action(s.servicesGoBilling, _busy ? null : _openBilling)]),
@@ -799,7 +768,6 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _restoreFields(updated);
         _basket = ProviderServiceBasket(updated.selections);
         _missing = [];
-        _verify = false;
       });
     } catch (_) {
       if (mounted) _note(mobileStrings(context).servicesCouldNotSave);
@@ -1231,15 +1199,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
               Text(
                 '${s.servicesProfileStatus}: ${switch (state) {
                   'published' => s.servicesPublicationActive,
-                  'pending' => s.servicesPublicationReview,
+                  'hidden' => s.servicesPublicationHidden,
                   'suspended' => s.servicesPublicationSuspended,
                   'incomplete' => s.servicesPublicationIncomplete,
                   'payment_pending' => s.servicesPublicationPaymentPending,
                   'expired' => s.servicesPublicationExpired,
                   'changes_requested' => s.servicesPublicationChanges,
-                  'inactive' when workspace.visibility == 'draft' &&
-                      publication['canRequestReview'] == true =>
-                    s.servicesPublicationReady,
                   _ => s.servicesPublicationInactive,
                 }}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -1276,20 +1241,22 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                         ),
                       if (snap.data?['renewalDate'] case String date)
                         if (DateTime.tryParse(date) case final next?)
-                          Text('${s.serviceBillingRenewal}: ${MaterialLocalizations.of(context).formatMediumDate(next)}'),
+                          Text(
+                            '${s.serviceBillingRenewal}: ${MaterialLocalizations.of(context).formatMediumDate(next)}',
+                          ),
                     ],
                   );
                 },
               ),
-              if (publication['canRequestReview'] == true ||
-                  ['published', 'pending'].contains(workspace.visibility))
+              if (publication['canShow'] == true ||
+                  workspace.visibility == 'published')
                 _actions([
-                  if (publication['canRequestReview'] == true)
+                  if (publication['canShow'] == true)
                     _action(
-                      s.servicesRequestReview,
-                      _busy ? null : () => _save(action: 'request_review'),
+                      s.servicesShowListing,
+                      _busy ? null : () => _save(action: 'show'),
                     ),
-                  if (['published', 'pending'].contains(workspace.visibility))
+                  if (workspace.visibility == 'published')
                     _action(
                       s.servicesHide,
                       _busy ? null : () => _save(action: 'hide'),

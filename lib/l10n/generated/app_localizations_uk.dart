@@ -93,7 +93,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesActivationHint =>
-      'Для публікації потрібні активна підписка та схвалення профілю.';
+      'Заповніть профіль і активуйте тариф для автоматичної публікації в каталозі.';
 
   @override
   String get servicesSearchOnly => 'Пошук послуг';
@@ -132,10 +132,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Профіль не заповнений';
 
   @override
-  String get servicesPublicationReady =>
-      'Чернетка · Можна надіслати на перевірку';
-
-  @override
   String get servicesPublicationInactive => 'Профіль неактивний';
 
   @override
@@ -143,7 +139,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'Очікується активація підписки або оплата';
 
   @override
-  String get servicesPublicationReview => 'На модерації';
+  String get servicesPublicationHidden => 'Ви приховали профіль';
 
   @override
   String get servicesPublicationChanges => 'Потрібні зміни';
@@ -159,7 +155,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get servicesPublicationNeedsPlan =>
-      'Для подання на модерацію потрібне активне право на публікацію.';
+      'Для публікації в каталозі потрібен активний тариф.';
 
   @override
   String get servicesGoBilling => 'Перейти до підписки';
@@ -1173,7 +1169,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get servicesVisibility => 'Видимість профілю';
 
   @override
-  String get servicesRequestReview => 'Подати на перевірку перед публікацією';
+  String get servicesShowListing => 'Показати профіль';
 
   @override
   String get servicesHide => 'Приховати профіль';

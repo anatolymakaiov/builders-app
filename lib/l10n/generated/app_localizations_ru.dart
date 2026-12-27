@@ -94,7 +94,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesActivationHint =>
-      'Для публикации необходимы активная подписка и одобрение профиля.';
+      'Заполните профиль и активируйте тариф для автоматической публикации в каталоге.';
 
   @override
   String get servicesSearchOnly => 'Поиск услуг';
@@ -134,10 +134,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Профиль не заполнен';
 
   @override
-  String get servicesPublicationReady =>
-      'Черновик · Можно отправить на проверку';
-
-  @override
   String get servicesPublicationInactive => 'Профиль не активен';
 
   @override
@@ -145,7 +141,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ожидается активация подписки или оплата';
 
   @override
-  String get servicesPublicationReview => 'На модерации';
+  String get servicesPublicationHidden => 'Вы скрыли профиль';
 
   @override
   String get servicesPublicationChanges => 'Требуются изменения';
@@ -161,7 +157,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get servicesPublicationNeedsPlan =>
-      'Для подачи на модерацию необходимо активное право на публикацию.';
+      'Для публикации в каталоге нужен действующий тариф.';
 
   @override
   String get servicesGoBilling => 'Перейти к подписке';
@@ -1175,7 +1171,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get servicesVisibility => 'Видимость профиля';
 
   @override
-  String get servicesRequestReview => 'Отправить на проверку перед публикацией';
+  String get servicesShowListing => 'Показать профиль';
 
   @override
   String get servicesHide => 'Скрыть профиль';

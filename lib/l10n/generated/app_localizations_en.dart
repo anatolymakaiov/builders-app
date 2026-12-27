@@ -92,7 +92,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesActivationHint =>
-      'An active subscription and profile approval are required for publication.';
+      'Complete your profile and choose an active plan to appear automatically in the directory.';
 
   @override
   String get servicesSearchOnly => 'Search services';
@@ -132,9 +132,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Profile incomplete';
 
   @override
-  String get servicesPublicationReady => 'Draft · Ready to submit for review';
-
-  @override
   String get servicesPublicationInactive => 'Profile inactive';
 
   @override
@@ -142,7 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Subscription/payment pending';
 
   @override
-  String get servicesPublicationReview => 'Awaiting review';
+  String get servicesPublicationHidden => 'Hidden by you';
 
   @override
   String get servicesPublicationChanges => 'Changes requested';
@@ -158,7 +155,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesPublicationNeedsPlan =>
-      'An active listing entitlement is required before submission for review.';
+      'An active plan is required to appear in the directory.';
 
   @override
   String get servicesGoBilling => 'Go to Billing';
@@ -1166,7 +1163,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servicesVisibility => 'Profile visibility';
 
   @override
-  String get servicesRequestReview => 'Request publication review';
+  String get servicesShowListing => 'Show profile';
 
   @override
   String get servicesHide => 'Hide profile';

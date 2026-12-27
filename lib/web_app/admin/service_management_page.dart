@@ -210,8 +210,6 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
       ...fields,
       'action': action,
       'id': row['id'],
-      if (['publish', 'requestChanges'].contains(action))
-        'revision': row['revision'],
       if (end != null && end.toIso8601String().startsWith('${dateText}T'))
         'endsAt': end.millisecondsSinceEpoch,
     });
@@ -319,18 +317,6 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
           '${s.serviceAdminAuthorize}: ${entry.key} · ${_date(entry.value)}',
       ],
       [
-        if (row['status'] == 'pending' && !held && row['eligible'] == true)
-          _button(
-            Icons.publish,
-            s.serviceReviewPublish,
-            () => _action(row, 'publish', s.serviceReviewPublish),
-          ),
-        if (row['status'] == 'pending' && !held)
-          _button(
-            Icons.edit_note,
-            s.servicesRequestChanges,
-            () => _action(row, 'requestChanges', s.servicesRequestChanges),
-          ),
         _button(
           held ? Icons.restore : Icons.visibility_off_outlined,
           held ? s.serviceAdminRestoreListing : s.serviceAdminSuspendListing,
@@ -624,7 +610,6 @@ class _ServiceManagementState extends State<ServiceManagementPage> {
     final filters = switch (_tab) {
       _Tab.providers => [
         '',
-        'pending',
         'changes_requested',
         'published',
         'draft',

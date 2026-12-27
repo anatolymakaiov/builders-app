@@ -90,7 +90,8 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
     assert.deepEqual(await workspace.availability(), {enabled: false});
     await assert.rejects(workspace.begin(request(owner)), {code: "permission-denied"});
     await flag.set({testerAccessEnabled: true, universalAccessEnabled: true,
-      providerOnboardingEnabled: true, catalogueEnabled: true, catalogueProposalsEnabled: true});
+      publicDirectoryEnabled: true, providerOnboardingEnabled: true,
+      catalogueEnabled: true, catalogueProposalsEnabled: true});
     assert.deepEqual(await workspace.availability(), {enabled: true});
     await db.doc("users/old-workspace-employer").set({role: "employer", profileComplete: true});
     await db.doc("pending_registrations/old-workspace-worker").set({role: "worker", registrationFormComplete: true});
@@ -165,11 +166,36 @@ test("provider registration, cumulative drafts, safe contacts and media ownershi
       {code: "failed-precondition", details: {missing: ["activeEntitlement"]}});
     await db.doc("service_provider_entitlements/" + owner).set({status: "active", listing: true,
       productFamily: "services", source: "testing", listingExpiresAt: Timestamp.fromMillis(Date.now() + 86400000)});
-    await assert.rejects(workspace.save(request(owner, {revision: 3, action: "request_review"}, false)),
-      {code: "failed-precondition", details: {missing: ["verifiedEmail"]}});
-    const review = await workspace.save(request(owner, {revision: 3, action: "request_review"}));
-    assert.equal(review.publicationState, "pending");
-    assert.equal((await workspace.save(request(owner, {revision: 4, action: "hide"}))).publicationState, "draft");
+    const ref = db.doc("service_provider_entitlements/" + owner);
+    const trial = await ref.get();
+    assert.equal(await workspace.reconcile(owner), true);
+    assert.equal(await workspace.reconcile(owner), false);
+    const published = await workspace.get(request(owner, {}, false));
+    assert.equal(published.publicationState, "published");
+    assert.equal(published.publication.directoryVisible, true);
+    assert.equal(published.publication.requiresVerifiedEmail, undefined);
+    const hidden = await workspace.save(request(owner, {revision: 3, action: "hide"}, false));
+    assert.equal(hidden.publicationState, "draft");
+    await ref.update({listing: false});
+    await workspace.reconcile(owner);
+    await ref.set(trial.data());
+    await workspace.reconcile(owner);
+    assert.equal((await workspace.get(request(owner))).publication.status, "hidden");
+    const shown = await workspace.save(request(owner, {revision: 4, action: "show"}, false));
+    assert.equal(shown.publicationState, "published");
+    const privateOnly = await workspace.save(request(owner, {revision: 5, fields: {publishTelephone: false}}));
+    assert.equal(privateOnly.publicationState, "draft");
+    assert.equal(privateOnly.publication.status, "incomplete");
+    const completeAgain = await workspace.save(request(owner, {revision: 6, fields: {publishTelephone: true}}));
+    assert.equal(completeAgain.publicationState, "published");
+    await ref.update({listingExpiresAt: Timestamp.fromMillis(Date.now() - 1)});
+    assert.equal((await workspace.get(request(owner))).publication.status, "expired");
+    await ref.set(trial.data());
+    await db.doc("service_provider_accounts/" + owner).update({listingSuspended: true});
+    await workspace.reconcile(owner);
+    assert.equal((await workspace.get(request(owner))).publication.status, "suspended");
+    await db.doc("service_provider_accounts/" + owner).update({listingSuspended: false});
+    await workspace.reconcile(owner);
 
     const logo = await media.add(request(owner, {kind: "logo", jpegBase64}, false));
     assert.equal((await media.list(request(owner))).items[0].id, logo.id);

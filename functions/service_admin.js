@@ -4,7 +4,6 @@ const {PRIVATE, eligibleProvider, publicProviderProjection} = require("./service
 const {sandboxVisible} = require("./service_billing_environment");
 const {COLLECTION, ID, normalize, plain} = require("./service_taxonomy");
 const {listing, validProvider} = require("./service_directory");
-const {completion} = require("./service_provider_workspace");
 const {PATH, plans, ms} = require("./service_billing_plans");
 
 const RIGHTS = "service_provider_entitlements";
@@ -12,7 +11,7 @@ const BILL = "service_provider_billing";
 const REPORTS = "service_provider_reports";
 const FLAGS = "feature_flags/stroyka_services";
 const PAGE = 20;
-const providerStates = ["draft", "pending", "changes_requested", "published", "suspended"];
+const providerStates = ["draft", "changes_requested", "published", "suspended"];
 const plansIds = ["basic", "professional", "featured"];
 const at = (value) => Number.isFinite(ms(value)) ? ms(value) : null;
 const validHash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -186,7 +185,7 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
   async function act(request) {
     const uid = request.auth?.uid;
     if (!uid) throw error("unauthenticated", "Sign in required.");
-    const {action, id, reason, serviceId, endsAt, revision} = request.data || {};
+    const {action, id, reason, serviceId, endsAt} = request.data || {};
     if (!plain(reason, 300)) invalid();
     const db = getDb();
     const report = ["resolveReport", "dismissReport"].includes(action);
@@ -208,22 +207,6 @@ function createServiceAdmin({db: getDb, error, active, stamp, now = Date.now}) {
         const profile = record.data();
         let patch;
         switch (action) {
-        case "publish": case "requestChanges":
-          if (profile.publicationState !== "pending" || profile.onboardingComplete !== true ||
-              !Number.isSafeInteger(revision) || revision !== profile.revision) {
-            throw error("failed-precondition", "Reload and review the current submitted profile.");
-          }
-          if (action === "requestChanges") {
-            patch = {publicationState: "changes_requested", moderatorNote: reason};
-          } else {
-            const [rights, flags] = await tx.getAll(db.collection(RIGHTS).doc(id), db.doc(FLAGS));
-            if (completion(profile).length || profile.listingSuspended === true || !listing(rights.data(), now()) ||
-              !sandboxVisible(rights.data(), flags, id, id)) {
-              throw error("failed-precondition", "Completed profile and active Services entitlement required.");
-            }
-            patch = {publicationState: "published", moderatorNote: ""};
-          }
-          break;
         case "suspendListing": case "restoreListing":
           patch = {listingSuspended: action === "suspendListing"};
           break;

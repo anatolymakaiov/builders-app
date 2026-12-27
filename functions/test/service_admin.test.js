@@ -91,20 +91,17 @@ test("Services integration: register, curate, publish, review, change entitlemen
     assert.equal(state.publication.directoryVisible, false);
     await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_professional",
       startsAt: now(), endsAt: now() + day, reason: "Local end-to-end verification"});
-    state = await call(workspace.save, "owner", {revision: state.revision, action: "request_review"});
-    assert.equal(state.publication.status, "pending");
+    await workspace.reconcile("owner");
+    state = await call(workspace.get, "owner");
+    assert.equal(state.publication.status, "published");
     const readProviders = (query) => call(admin.read, "admin", {view: "providers", query});
     const [row] = (await readProviders("EXAMPLE")).items;
     assert.equal(row.selected.length, 6);
     assert.equal(row.profile.address, undefined);
     const action = (action, id = "owner", extra) => call(admin.act, "admin", {action, id, reason: "Reviewed case", ...extra});
-    await assert.rejects(action("publish", "owner", {revision: state.revision - 1}), {code: "failed-precondition"});
-    await action("requestChanges", "owner", {revision: state.revision});
-    state = await call(workspace.get, "owner");
-    assert.equal(state.publicationState, "changes_requested");
-    assert.equal(state.publication.note, "Reviewed case");
-    state = await call(workspace.save, "owner", {revision: state.revision, action: "request_review"});
-    await action("publish", "owner", {revision: state.revision});
+    await assert.rejects(action("requestChanges", "owner", {revision: state.revision}), {code: "invalid-argument"});
+    await assert.rejects(action("publish", "owner", {revision: state.revision}), {code: "invalid-argument"});
+    await call(workspace.save, "owner", {revision: state.revision, fields: {bio: "Tax, training and advisory services online"}});
     await directory.sync("owner");
     assert.equal((await call(workspace.get, "owner")).publication.status, "published");
     const overview = (await call(admin.read, "admin", {view: "overview"})).totals;

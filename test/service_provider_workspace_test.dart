@@ -176,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining(s.servicesPublicationExpired), findsOneWidget);
     expect(find.textContaining(s.servicesPublicationActive), findsNothing);
-    expect(find.text(s.servicesRequestReview), findsNothing);
+    expect(find.text(s.servicesShowListing), findsNothing);
     expect(find.text(s.servicesGoBilling), findsNothing);
     final billing = find.text(s.billing).last;
     await tester.ensureVisible(billing);
@@ -184,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(s.subscriptionStatus), findsOneWidget);
     expect(find.text(s.servicesContinueGoCardless), findsNothing);
-    expect(find.textContaining(s.servicesPublicationReady), findsNothing);
+    expect(find.textContaining(s.servicesPublicationActive), findsNothing);
     expect(calls, isNot(contains('saveServiceProviderWorkspace')));
     expect(tester.takeException(), isNull);
   });
@@ -414,11 +414,11 @@ void main() {
               'completed': true,
               'displayName': 'Manchester Construction Training',
               'providerType': 'training_organisation',
-              'publicationState': 'draft',
+              'publicationState': 'published',
               'publication': {
-                'status': 'inactive',
+                'status': 'published',
                 'entitled': true,
-                'canRequestReview': true,
+                'directoryVisible': true,
               },
             };
           },
@@ -452,8 +452,12 @@ void main() {
         );
         await tester.tap(find.text(s.profile).last);
         await tester.pumpAndSettle();
-        expect(find.textContaining(s.servicesPublicationReady), findsOneWidget);
-        expect(find.text(s.servicesRequestReview), findsOneWidget);
+        expect(
+          find.textContaining(s.servicesPublicationActive),
+          findsOneWidget,
+        );
+        expect(find.text(s.servicesHide), findsOneWidget);
+        expect(find.text(s.servicesShowListing), findsNothing);
         expect(find.text(s.servicesEditContacts), findsNothing);
         expect(find.byTooltip(s.editProfile), findsOneWidget);
         await tester.tap(find.byTooltip(s.editProfile));

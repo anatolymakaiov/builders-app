@@ -95,7 +95,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesActivationHint =>
-      'Publikacja wymaga aktywnej subskrypcji i zatwierdzenia profilu.';
+      'Uzupełnij profil i aktywuj plan, aby automatycznie opublikować profil w katalogu.';
 
   @override
   String get servicesSearchOnly => 'Szukaj usług';
@@ -135,10 +135,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesPublicationIncomplete => 'Profil niekompletny';
 
   @override
-  String get servicesPublicationReady =>
-      'Wersja robocza · Możesz wysłać do weryfikacji';
-
-  @override
   String get servicesPublicationInactive => 'Profil nieaktywny';
 
   @override
@@ -146,7 +142,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Oczekiwanie na subskrypcję lub płatność';
 
   @override
-  String get servicesPublicationReview => 'Oczekuje na moderację';
+  String get servicesPublicationHidden => 'Profil ukryty przez Ciebie';
 
   @override
   String get servicesPublicationChanges => 'Wymagane zmiany';
@@ -162,7 +158,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get servicesPublicationNeedsPlan =>
-      'Przed zgłoszeniem do moderacji wymagane jest aktywne uprawnienie do publikacji.';
+      'Publikacja w katalogu wymaga aktywnego planu.';
 
   @override
   String get servicesGoBilling => 'Przejdź do rozliczeń';
@@ -1175,7 +1171,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get servicesVisibility => 'Widoczność profilu';
 
   @override
-  String get servicesRequestReview => 'Poproś o weryfikację publikacji';
+  String get servicesShowListing => 'Pokaż profil';
 
   @override
   String get servicesHide => 'Ukryj profil';
