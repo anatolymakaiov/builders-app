@@ -25,8 +25,9 @@ class ServiceBillingRepository {
     if (internalNativeSandbox) 'nativeSandboxTest': true,
   };
 
-  Future<Map<String, dynamic>> status() =>
-      _call('getServiceProviderBilling', _testContext);
+  Future<Map<String, dynamic>>? _reading;
+  Future<Map<String, dynamic>> status() => _reading ??=
+      _call('getServiceProviderBilling', _testContext).whenComplete(()=>_reading=null);
   Future<Map<String, dynamic>> startTrial(Map plan) => _call(
     'startServiceProviderTrial',
     {'planId': plan['id'], 'version': plan['version'], 'accepted': true},
