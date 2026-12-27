@@ -1758,6 +1758,12 @@ abstract class AppLocalizations {
   /// **'Open review'**
   String get serviceReviewContinueReview;
 
+  /// No description provided for @serviceReviewRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot review a provider linked to your account.'**
+  String get serviceReviewRelated;
+
   /// No description provided for @serviceReviewSecureEmail.
   ///
   /// In en, this message translates to:

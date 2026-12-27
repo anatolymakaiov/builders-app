@@ -264,13 +264,15 @@ void main() {
       expect(find.text('Start free trial'), findsNothing);
       expect(find.text('Trial active'), findsNothing);
     },
+    skip: ServiceBillingRepository.internalNativeSandbox,
   );
-  testWidgets('native debug Sandbox starts checkout and refreshes on return', (
+  testWidgets('direct Sandbox starts checkout and refreshes on return', (
     tester,
   ) async {
     final calls = <String>[];
     final launched = <String>[];
     var pending = false;
+    final contexts = <Object?>[];
     const launcher = MethodChannel('plugins.flutter.io/url_launcher');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
       call,
@@ -290,7 +292,7 @@ void main() {
     );
     final repo = ServiceBillingRepository(
       call: (name, data) async {
-        expect(data['nativeSandboxTest'], true);
+        contexts.add(data['nativeSandboxTest']);
         calls.add(name);
         if (name == 'startServiceProviderSandboxBilling') {
           expect(data['planId'], 'service_basic');
@@ -346,14 +348,17 @@ void main() {
     expect(find.textContaining('Pending'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(calls, [
       'getServiceProviderBilling',
       'startServiceProviderSandboxBilling',
+      'getServiceProviderBilling', // Status after launching the external browser.
       'getServiceProviderBilling',
       'refreshServiceProviderSandboxBilling',
     ]);
     expect(find.text('Pending'), findsNothing);
+    expect(contexts, [true,true,true,true,true]);
     expect(find.text('Trial active'), findsOneWidget);
   }, skip: !ServiceBillingRepository.internalNativeSandbox);
 
@@ -528,6 +533,7 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(submitted.single, {
+      if (ServiceBillingRepository.internalNativeSandbox) 'nativeSandboxTest': true,
       'planId': 'service_basic',
       'version': 1,
       'accepted': true,

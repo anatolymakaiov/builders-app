@@ -872,6 +872,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceReviewContinueReview => 'Open review';
 
   @override
+  String get serviceReviewRelated =>
+      'You cannot review a provider linked to your account.';
+
+  @override
   String get serviceReviewSecureEmail =>
       'Verify your sign-in email to submit a review.';
 

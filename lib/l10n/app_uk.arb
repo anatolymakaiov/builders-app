@@ -275,6 +275,7 @@
   "serviceReviewWebsites": "Натискання посилання на сайт",
   "serviceReviewStatsNote": "Натискання не означають здійснені дзвінки, доставлені листи чи продажі.",
   "serviceReviewContinueReview": "Відкрити відгук",
+  "serviceReviewRelated": "Не можна залишити відгук про надавача послуг, пов’язаного з вашим обліковим записом.",
   "serviceReviewSecureEmail": "Підтвердьте email для входу, щоб надіслати відгук.",
   "serviceReviewPublish": "Опублікувати",
   "serviceReviewReject": "Відхилити",

@@ -275,6 +275,7 @@
   "serviceReviewWebsites": "Нажатия ссылки на сайт",
   "serviceReviewStatsNote": "Нажатия не означают состоявшиеся звонки, доставленные письма или продажи.",
   "serviceReviewContinueReview": "Открыть отзыв",
+  "serviceReviewRelated": "Нельзя оставить отзыв о провайдере, связанном с вашим аккаунтом.",
   "serviceReviewSecureEmail": "Подтвердите email для входа, чтобы отправить отзыв.",
   "serviceReviewPublish": "Опубликовать",
   "serviceReviewReject": "Отклонить",

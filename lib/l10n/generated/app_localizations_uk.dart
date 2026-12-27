@@ -876,6 +876,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get serviceReviewContinueReview => 'Відкрити відгук';
 
   @override
+  String get serviceReviewRelated =>
+      'Не можна залишити відгук про надавача послуг, пов’язаного з вашим обліковим записом.';
+
+  @override
   String get serviceReviewSecureEmail =>
       'Підтвердьте email для входу, щоб надіслати відгук.';
 

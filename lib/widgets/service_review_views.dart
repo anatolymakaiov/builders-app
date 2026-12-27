@@ -111,6 +111,8 @@ class _PublicReviewsState extends State<ServicePublicReviews> {
         await _operation(context, () => _repo.submit(id, draft),
             s.serviceReviewSubmitted, widget.onChanged);
       }
+    } on RelatedProviderAccount {
+      if (mounted) _message(context, s.serviceReviewRelated);
     } catch (_) {
       if (mounted) _message(context, s.serviceReviewReviewError);
     } finally {

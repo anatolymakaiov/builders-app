@@ -877,6 +877,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serviceReviewContinueReview => 'Открыть отзыв';
 
   @override
+  String get serviceReviewRelated =>
+      'Нельзя оставить отзыв о провайдере, связанном с вашим аккаунтом.';
+
+  @override
   String get serviceReviewSecureEmail =>
       'Подтвердите email для входа, чтобы отправить отзыв.';
 

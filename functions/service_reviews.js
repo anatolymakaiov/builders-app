@@ -162,10 +162,10 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
     const db = getDb();
     const providerId = request.data?.providerId;
     if (!validProvider(providerId)) invalid();
-    const [viewer, flags, record] = await db.getAll(user(db, uid), flag(db),
-      review(db, hash(providerId + "|" + uid)));
+    const [viewer, flags, record, myLink, theirLink] = await db.getAll(user(db, uid), flag(db),
+      review(db, hash(providerId + "|" + uid)), link(db, uid), link(db, providerId));
     if (!customer(viewer) || !enabled(flags)) denied();
-    return {review: authorView(record)};
+    return {review: authorView(record), relatedAccount: uid === providerId || Boolean(sameGroup(myLink, theirLink))};
   }
 
   async function owned(request) {

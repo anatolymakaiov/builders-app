@@ -4,6 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'service_directory_repository.dart';
 import 'service_taxonomy_repository.dart';
 
+class RelatedProviderAccount implements Exception {
+  const RelatedProviderAccount();
+}
+
 class ServiceReviewRepository {
   ServiceReviewRepository({TaxonomyCall? call, Future<bool> Function()? verify})
       : _verify = verify ?? _refreshEmail,
@@ -22,20 +26,26 @@ class ServiceReviewRepository {
     final auth = FirebaseAuth.instance;
     final user = auth.currentUser;
     if (user == null) return false;
-    if (user.emailVerified) return true;
+    if (user.emailVerified) {
+      await user.getIdToken(true);
+      return auth.currentUser?.uid == user.uid;
+    }
     await user.reload();
     final current = auth.currentUser;
     if (current?.uid != user.uid || current?.emailVerified != true) {
       return false;
     }
     await current!.getIdToken(true);
-    return true;
+    return auth.currentUser?.uid == user.uid;
   }
 
   Future<bool> verifiedEmail() => _verify();
 
-  Future<Map<String, dynamic>?> own(String providerId) async =>
-      _review(await _call('getOwnServiceReview', {'providerId': providerId}));
+  Future<Map<String, dynamic>?> own(String providerId) async {
+    final result = await _call('getOwnServiceReview', {'providerId': providerId});
+    if (result['relatedAccount'] == true) throw const RelatedProviderAccount();
+    return _review(result);
+  }
 
   Future<Map<String, dynamic>?> notice(String id) async =>
       _review(await _call('getServiceReviewNotice', {'reviewId': id}));

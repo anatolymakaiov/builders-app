@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/mobile_strings.dart';
 import '../theme/app_profile_widgets.dart';
+import '../services/service_directory_repository.dart';
 import '../theme/stroyka_background.dart';
 import 'service_provider_documents.dart';
 
@@ -26,6 +27,7 @@ class ServiceProviderProfileContent extends StatefulWidget {
     required this.photos,
     required this.reviews,
     this.ownerStatus,
+    this.onAddress,
     this.privateDetails,
     this.infoEditor,
     this.initialTab = 0,
@@ -37,6 +39,7 @@ class ServiceProviderProfileContent extends StatefulWidget {
   final Widget contacts, photos, reviews;
   final Widget? ownerStatus, privateDetails;
   final Widget? infoEditor;
+  final VoidCallback? onAddress;
   final int initialTab;
   final ValueChanged<int>? onTabChanged;
 
@@ -58,11 +61,21 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
         '';
     final rating = data['rating'];
     final count = data['reviewCount'];
-    Text heading(String value) => Text(
-      value,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: const Color(0xFF153343),
+    Widget item(String value) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('•  '),
+        Expanded(child: Text(value)),
+      ],
+    );
+    Widget heading(String value) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        value,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: const Color(0xFF153343),
+        ),
       ),
     );
     final contacts = data['contacts'] as Map? ?? const {};
@@ -107,7 +120,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
               _ =>
                 widget.infoEditor ??
                     Column(
-                      spacing: 8,
+                      spacing: 4,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (data['bio'] case final String value
@@ -118,7 +131,11 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
                         if (town.isNotEmpty ||
                             contacts['businessAddress'] != null) ...[
                           heading(s.location),
-                          Text('${contacts['businessAddress'] ?? town}'),
+                          _contactText(
+                            context,
+                            contacts['businessAddress']?.toString() ?? town,
+                            widget.onAddress,
+                          ),
                         ],
                         if (data['spokenLanguages'] case final String value
                             when value.isNotEmpty) ...[
@@ -127,26 +144,12 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
                         ],
                         if (data['online'] == true || data['inPerson'] == true)
                           heading(s.servicesDelivery),
-                        if (data['online'] == true)
-                          Row(
-                            children: [
-                              const Icon(Icons.check, size: 18),
-                              const SizedBox(width: 6),
-                              Text(s.servicesOnline),
-                            ],
-                          ),
-                        if (data['inPerson'] == true)
-                          Row(
-                            children: [
-                              const Icon(Icons.check, size: 18),
-                              const SizedBox(width: 6),
-                              Text(s.servicesInPerson),
-                            ],
-                          ),
+                        if (data['online'] == true) item(s.servicesOnline),
+                        if (data['inPerson'] == true) item(s.servicesInPerson),
                         if (widget.services.isNotEmpty) ...[
                           const Divider(),
                           heading(s.servicesProvided),
-                          for (final service in widget.services) Text(service),
+                          for (final service in widget.services) item(service),
                         ],
                         if ((data['professionalInfo'] is String &&
                                 (data['professionalInfo'] as String)
@@ -218,7 +221,13 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
 /// The public view receives only the server's consent-filtered contacts.
 /// The owner can also see their saved private information, clearly marked.
 class ServiceProviderContacts extends StatelessWidget {
-  const ServiceProviderContacts({super.key, required this.data, this.owner});
+  const ServiceProviderContacts({
+    super.key,
+    required this.data,
+    this.owner,
+    this.onOpen,
+  });
+  final void Function(DirectoryContact, Uri)? onOpen;
 
   final Map<String, dynamic> data;
   final Map<String, dynamic>? owner;
@@ -229,10 +238,29 @@ class ServiceProviderContacts extends StatelessWidget {
     final contacts = data['contacts'] as Map? ?? const {};
     final location = data['location'] as Map? ?? const {};
     final private = owner;
-    final rows = <(String, String, bool)>[];
+    final links = directoryContacts(contacts);
+    final rows = <(String, String, bool, VoidCallback?)>[];
     void add(String label, Object? value, [bool hidden = false]) {
       if (value is String && value.trim().isNotEmpty) {
-        rows.add((label, value.trim(), hidden));
+        final key = {
+          s.servicesTelephone: DirectoryContact.call,
+          s.servicesBusinessEmail: DirectoryContact.email,
+          s.servicesWebsite: DirectoryContact.website,
+          s.servicesContactAddress: DirectoryContact.address,
+        }[label];
+        final uri = links[key];
+        rows.add((
+          label,
+          value.trim(),
+          hidden,
+          private == null &&
+                  !hidden &&
+                  onOpen != null &&
+                  key != null &&
+                  uri != null
+              ? () => onOpen!(key, uri)
+              : null,
+        ));
       }
     }
 
@@ -274,12 +302,12 @@ class ServiceProviderContacts extends StatelessWidget {
       spacing: 10,
       children: [
         if (rows.isEmpty) Text(s.noContacts),
-        for (final (label, value, hidden) in rows)
+        for (final (label, value, hidden, open) in rows)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label, style: Theme.of(context).textTheme.labelLarge),
-              SelectableText(value),
+              _contactText(context, value, open),
               if (hidden)
                 Text(
                   s.servicesOwnerPrivate,
@@ -291,3 +319,26 @@ class ServiceProviderContacts extends StatelessWidget {
     );
   }
 }
+
+Widget _contactText(BuildContext context, String value, VoidCallback? open) =>
+    open == null
+    ? SelectableText(value)
+    : Semantics(
+        link: true,
+        child: InkWell(
+          onTap: open,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,12 +90,26 @@ class _Repo extends ServiceDirectoryRepository {
   }
 
   @override
+  Future<Uint8List> image(String provider, String id) async {
+    expect(provider, 'provider');
+    return base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+  }
+
+  @override
   Future<Map<String, dynamic>> profile(String id) async => {
     ...card,
+    'media': {
+      'logo': 'avatar',
+      'cover': 'header',
+      'gallery': ['photo'],
+    },
     'contacts': {
       'telephone': '+44 121 123 4567',
       'businessEmail': 'contact@example.test',
       'website': 'https://example.test',
+      'businessAddress': '12 High St, London',
     },
     'bio': 'Provider description.',
     'reviews': [],
@@ -113,6 +129,37 @@ void size(WidgetTester tester, double width) {
 }
 
 void main() {
+  for (final width in [320.0, 390.0]) {
+    testWidgets('public header and approved gallery at $width', (tester) async {
+      size(tester, width);
+      await tester.pumpWidget(
+        app(
+          ServiceDirectoryProfilePage(
+            repository: _Repo(),
+            providerId: 'provider',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Message'), findsOneWidget);
+      expect(find.byTooltip('Report provider'), findsOneWidget);
+      expect(
+        tester
+            .widget<CircleAvatar>(find.byType(CircleAvatar).first)
+            .backgroundImage,
+        isA<MemoryImage>(),
+      );
+      expect(find.byType(Image), findsWidgets);
+      await tester.ensureVisible(find.text('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Image).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets(
     'mobile catalogue searches automatically and prefills Advanced Search',
     (tester) async {
@@ -294,16 +341,27 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Contacts'));
       await tester.pumpAndSettle();
-      for (final label in ['Call', 'Email', 'Visit website']) {
+      for (final label in [
+        '+44 121 123 4567',
+        'contact@example.test',
+        'https://example.test',
+        '12 High St, London',
+      ]) {
         await tester.ensureVisible(find.text(label));
         await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
-      expect(opened.map((uri) => uri.scheme), ['tel', 'mailto', 'https']);
+      expect(opened.map((uri) => uri.scheme), [
+        'tel',
+        'mailto',
+        'https',
+        'https',
+      ]);
+      expect(opened.last.queryParameters['query'], '12 High St, London');
       expect(actions, DirectoryContact.values);
-      await tester.ensureVisible(find.text('Report provider'));
-      await tester.tap(find.text('Report provider'));
+      await tester.ensureVisible(find.byTooltip('Report provider'));
+      await tester.tap(find.byTooltip('Report provider'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();

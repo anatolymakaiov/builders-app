@@ -878,6 +878,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serviceReviewContinueReview => 'Otwórz opinię';
 
   @override
+  String get serviceReviewRelated =>
+      'Nie możesz ocenić usługodawcy powiązanego z Twoim kontem.';
+
+  @override
   String get serviceReviewSecureEmail =>
       'Aby przesłać opinię, zweryfikuj adres e-mail logowania.';
 

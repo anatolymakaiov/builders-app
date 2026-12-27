@@ -275,6 +275,7 @@
   "serviceReviewWebsites": "Website link taps",
   "serviceReviewStatsNote": "Link taps do not indicate completed calls, delivered emails or sales.",
   "serviceReviewContinueReview": "Open review",
+  "serviceReviewRelated": "You cannot review a provider linked to your account.",
   "serviceReviewSecureEmail": "Verify your sign-in email to submit a review.",
   "serviceReviewPublish": "Publish",
   "serviceReviewReject": "Reject",

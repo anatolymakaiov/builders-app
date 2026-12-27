@@ -1231,7 +1231,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
   Future<void> _open(DirectoryContact action, Uri target) async {
     final s = mobileStrings(context);
     final repo = widget.reviews;
-    if (repo != null) {
+    if (repo != null && action != DirectoryContact.address) {
       unawaited(repo.contact(widget.providerId, action).onError((_, __) {}));
     }
     try {
@@ -1321,6 +1321,20 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                               : providerTypeLabel(s, row['providerType']),
                           fallbackIcon: Icons.business,
                           margin: EdgeInsets.zero,
+                          leftBottomAction: IconButton.filledTonal(
+                            tooltip: s.message,
+                            onPressed: () => _message(
+                              row,
+                              serviceId: scope?['id'] as String?,
+                              serviceName: scope?['name'] as String?,
+                            ),
+                            icon: const Icon(Icons.chat_bubble_outline),
+                          ),
+                          rightBottomAction: IconButton.filledTonal(
+                            tooltip: s.servicesDirectoryReport,
+                            onPressed: _report,
+                            icon: const Icon(Icons.flag_outlined),
+                          ),
                           privateAvatar: logo.hasData
                               ? MemoryImage(logo.data!)
                               : null,
@@ -1331,57 +1345,21 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _message(
-                          row,
-                          serviceId: scope?['id'] as String?,
-                          serviceName: scope?['name'] as String?,
-                        ),
-                        icon: const Icon(Icons.chat_bubble_outline),
-                        label: Text(s.message),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     ServiceProviderProfileContent(
                       data: row,
                       services: directoryList(row['services'])
                           .map(_service)
                           .toList(),
-                      contacts: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ServiceProviderContacts(data: row),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final action in contacts.entries)
-                                OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _open(action.key, action.value),
-                                  icon: Icon(switch (action.key) {
-                                    DirectoryContact.call =>
-                                      Icons.phone_outlined,
-                                    DirectoryContact.email =>
-                                      Icons.email_outlined,
-                                    DirectoryContact.website =>
-                                      Icons.open_in_new,
-                                  }),
-                                  label: Text(switch (action.key) {
-                                    DirectoryContact.call =>
-                                      s.servicesDirectoryCall,
-                                    DirectoryContact.email =>
-                                      s.servicesDirectoryEmail,
-                                    DirectoryContact.website =>
-                                      s.servicesDirectoryWebsite,
-                                  }),
-                                ),
-                            ],
-                          ),
-                        ],
+                      contacts: ServiceProviderContacts(
+                        data: row,
+                        onOpen: _open,
                       ),
+                      onAddress: contacts[DirectoryContact.address] == null
+                          ? null
+                          : () => _open(
+                              DirectoryContact.address,
+                              contacts[DirectoryContact.address]!,
+                            ),
                       photos: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1395,12 +1373,47 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                   dimension: 96,
                                   child: FutureBuilder<Uint8List>(
                                     future: _image(id),
-                                    builder: (_, snapshot) => snapshot.hasData
-                                        ? Image.memory(
-                                            snapshot.data!,
-                                            fit: BoxFit.cover,
-                                          )
-                                        : const Icon(Icons.image_outlined),
+                                    builder: (_, snapshot) {
+                                      if (snapshot.hasError) {
+                                        return IconButton(
+                                          tooltip: s.retry,
+                                          icon: const Icon(Icons.refresh),
+                                          onPressed: () => setState(
+                                            () => _images.remove(id),
+                                          ),
+                                        );
+                                      }
+                                      final bytes = snapshot.data;
+                                      if (bytes == null)
+                                        return const Center(
+                                          child: CircularProgressIndicator(),
+                                        );
+                                      return InkWell(
+                                        onTap: () => showDialog<void>(
+                                          context: context,
+                                          builder: (dialog) =>
+                                              Dialog.fullscreen(
+                                                child: Scaffold(
+                                                  appBar: AppBar(
+                                                    leading:
+                                                        const CloseButton(),
+                                                  ),
+                                                  body: Center(
+                                                    child: InteractiveViewer(
+                                                      child: Image.memory(
+                                                        bytes,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                        ),
+                                        child: Image.memory(
+                                          bytes,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                             ],
@@ -1423,14 +1436,6 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                             ),
                           );
                         },
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _report,
-                        icon: const Icon(Icons.flag_outlined),
-                        label: Text(s.servicesDirectoryReport),
                       ),
                     ),
                   ],

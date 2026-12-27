@@ -10,14 +10,15 @@ import 'service_taxonomy_repository.dart';
 
 class ServiceDirectoryRepository {
   ServiceDirectoryRepository({TaxonomyCall? call, GeocodingService? geocoding})
-      : _geocoding = geocoding ?? GeocodingService(),
-        _call = call ??
-            ((name, data) async {
-              final response = await FirebaseFunctions.instance
-                  .httpsCallable(name)
-                  .call<dynamic>(data);
-              return Map<String, dynamic>.from(response.data as Map);
-            });
+    : _geocoding = geocoding ?? GeocodingService(),
+      _call =
+          call ??
+          ((name, data) async {
+            final response = await FirebaseFunctions.instance
+                .httpsCallable(name)
+                .call<dynamic>(data);
+            return Map<String, dynamic>.from(response.data as Map);
+          });
 
   final TaxonomyCall _call;
   final GeocodingService _geocoding;
@@ -28,15 +29,19 @@ class ServiceDirectoryRepository {
   Future<List<DirectoryPlace>> places(String text) async {
     final data = await _call('findServiceDirectoryLocalities', {'name': text});
     return directoryList(data['items'])
-        .map((item) => DirectoryPlace(
-              [item['name'], item['area']]
-                  .whereType<String>()
-                  .where((part) => part.isNotEmpty)
-                  .toSet()
-                  .join(', '),
-              LatLng((item['lat'] as num).toDouble(),
-                  (item['lng'] as num).toDouble()),
-            ))
+        .map(
+          (item) => DirectoryPlace(
+            [item['name'], item['area']]
+                .whereType<String>()
+                .where((part) => part.isNotEmpty)
+                .toSet()
+                .join(', '),
+            LatLng(
+              (item['lat'] as num).toDouble(),
+              (item['lng'] as num).toDouble(),
+            ),
+          ),
+        )
         .toList();
   }
 
@@ -60,23 +65,30 @@ class ServiceDirectoryRepository {
       desiredAccuracy: LocationAccuracy.low,
       timeLimit: const Duration(seconds: 12),
     );
-    return LatLng(double.parse(result.latitude.toStringAsFixed(3)),
-        double.parse(result.longitude.toStringAsFixed(3)));
+    return LatLng(
+      double.parse(result.latitude.toStringAsFixed(3)),
+      double.parse(result.longitude.toStringAsFixed(3)),
+    );
   }
 
-  Future<Map<String, dynamic>> search(Map<String, dynamic> filters,
-          {String? cursor}) =>
-      _call('searchServiceDirectory',
-          {...filters, if (cursor != null) 'cursor': cursor});
+  Future<Map<String, dynamic>> search(
+    Map<String, dynamic> filters, {
+    String? cursor,
+  }) => _call('searchServiceDirectory', {
+    ...filters,
+    if (cursor != null) 'cursor': cursor,
+  });
 
   Future<Map<String, dynamic>> profile(String id) =>
       _call('getServiceDirectoryProfile', {'providerId': id});
 
-  Future<Uint8List> image(String provider, String id) async =>
-      base64Decode((await _call('getServiceDirectoryImage', {
-        'providerId': provider,
-        'id': id,
-      }))['jpegBase64'] as String);
+  Future<Uint8List> image(String provider, String id) async => base64Decode(
+    (await _call('getServiceDirectoryImage', {
+          'providerId': provider,
+          'id': id,
+        }))['jpegBase64']
+        as String,
+  );
 
   Future<void> report(String provider, String reason, String note) async =>
       _call('reportServiceDirectoryProvider', {
@@ -98,7 +110,7 @@ List<Map<String, dynamic>> directoryList(Object? value) =>
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
 
-enum DirectoryContact { call, email, website }
+enum DirectoryContact { call, email, website, address }
 
 Map<DirectoryContact, Uri> directoryContacts(Map? data) {
   final contacts = <DirectoryContact, Uri>{};
@@ -125,6 +137,14 @@ Map<DirectoryContact, Uri> directoryContacts(Map? data) {
       url.userInfo.isEmpty &&
       !url.authority.contains('@')) {
     contacts[DirectoryContact.website] = url;
+  }
+  final address = data?['businessAddress'];
+  if (address is String && address.trim().isNotEmpty) {
+    contacts[DirectoryContact.address] = Uri.https(
+      'www.google.com',
+      '/maps/search/',
+      {'api': '1', 'query': address.trim()},
+    );
   }
   return contacts;
 }

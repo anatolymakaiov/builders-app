@@ -141,6 +141,15 @@ test("Services integration: register, curate, publish, review, change entitlemen
     await call(stats.interaction, "worker", {providerId: "owner", action: "telephone"});
     await call(stats.interaction, "worker", {providerId: "owner", action: "telephone"});
     assert.equal((await call(stats.dashboard, "owner", {period: "7"})).counts.telephone, 1);
+    const own = () => call(reviews.mine, "worker", {providerId: "owner"});
+    const links = ["worker", "owner"].map(id => db.doc("account_link_members/" + id));
+    await Promise.all(links.map(ref => ref.set({groupId: "shared"})));
+    assert.equal((await own()).relatedAccount, true);
+    await assert.rejects(call(reviews.submit, "worker", {providerId: "owner", serviceId: added.id,
+      rating: 4, text: "Professional service and advice", confirmed: true, noIncentive: true}),
+      error => error.code === "permission-denied");
+    await Promise.all(links.map(ref => ref.delete()));
+    assert.equal((await own()).relatedAccount, false);
     const {reviewId} = await call(reviews.submit, "worker", {providerId: "owner", serviceId: added.id,
       confirmed: true, noIncentive: true, rating: 3, text: "Helpful support despite an appointment delay."});
     assert.ok(reviewId);

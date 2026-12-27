@@ -275,6 +275,7 @@
   "serviceReviewWebsites": "Kliknięcia linku witryny",
   "serviceReviewStatsNote": "Kliknięcia nie oznaczają połączeń, dostarczonych wiadomości ani sprzedaży.",
   "serviceReviewContinueReview": "Otwórz opinię",
+  "serviceReviewRelated": "Nie możesz ocenić usługodawcy powiązanego z Twoim kontem.",
   "serviceReviewSecureEmail": "Aby przesłać opinię, zweryfikuj adres e-mail logowania.",
   "serviceReviewPublish": "Opublikuj",
   "serviceReviewReject": "Odrzuć",
