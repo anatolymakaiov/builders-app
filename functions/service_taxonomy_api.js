@@ -43,6 +43,23 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
     }
   }
 
+  let snapshotCache, pending;
+  async function snapshot(request) {
+    const user = uid(request);
+    const db = getDb();
+    await requireRead(db, user, false);
+    if(snapshotCache?.db===db && snapshotCache.until>Date.now()) return snapshotCache.value;
+    if(!pending) pending=db.collection(COLLECTION).where("active","==",true).limit(601).get()
+      .then(rows=>{
+        if(rows.size>600) throw error("resource-exhausted","Use paginated browse.");
+        const docs=rows.docs.sort((a,b)=>a.get("rank")<b.get("rank")?-1:a.get("rank")>b.get("rank")?1:0);
+        const value={items:docs.map(d=>plainEntry(d.data()))};
+        snapshotCache={db,until:Date.now()+60000,value};
+        return value;
+      }).finally(()=>{pending=null;});
+    return pending;
+  }
+
   async function browse(request) {
     const user = uid(request);
     const data = request.data;
@@ -257,7 +274,7 @@ function createTaxonomyHandlers(getDb, error, timestamp, clock = () => new Date(
       status: row.get("status"), note: row.get("moderatorNote") ?? null,
       catalogEntryId: row.get("catalogEntryId") ?? null})), nextCursor: docs.length > 15 ? docs[14].id : null};
   }
-  return {browse, get, propose, review, put, ownerRequests};
+  return {browse, snapshot, get, propose, review, put, ownerRequests};
 }
 
 module.exports = {createTaxonomyHandlers};

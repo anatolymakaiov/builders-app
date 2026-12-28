@@ -34,6 +34,33 @@ const leaf = {
 };
 
 void main() {
+  test(
+    'preloaded tree is shared across pages but never between accounts',
+    () async {
+      String uid = 'first';
+      int reads = 0;
+      final repo = ServiceTaxonomyRepository(
+        accountId: () => uid,
+        call: (name, data) async {
+          reads++;
+          if (name != 'getServiceTaxonomySnapshot') return {'items': []};
+          return {
+            'items': [
+              category,
+              {...leaf, 'active': true},
+            ],
+          };
+        },
+      );
+      await Future.wait([repo.preload(), repo.preload()]);
+      expect((await repo.categories()).items.single.id, 'category');
+      expect((await repo.services('subcategory')).items.single.id, leaf['id']);
+      expect(reads, 1);
+      uid = 'second';
+      expect((await repo.categories()).items, isEmpty);
+      expect(reads, 2);
+    },
+  );
   test('category data is localized; leaf names and codes stay canonical', () {
     final heading = ServiceTaxonomyEntry.fromJson(category);
     expect(heading.label('pl-PL'), 'Szkolenia');

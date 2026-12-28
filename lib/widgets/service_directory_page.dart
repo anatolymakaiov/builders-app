@@ -54,7 +54,7 @@ class _EntryState extends State<ServiceDirectoryEntry> {
     if (widget.catalogue == null && widget.repository == null) {
       _available
           .then((allowed) async {
-            if (allowed && mounted) await _catalogue.categories();
+            if (allowed && mounted) await _catalogue.preload();
           })
           .catchError((Object _) {});
     }

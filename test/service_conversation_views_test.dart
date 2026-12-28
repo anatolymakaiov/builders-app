@@ -33,6 +33,7 @@ class _Repository extends ServiceConversationRepository {
 
   @override
   Future<String> send({
+    String? replyTo,
     String? id,
     String? providerId,
     String? serviceId,

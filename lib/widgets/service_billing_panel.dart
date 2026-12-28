@@ -82,7 +82,8 @@ class _BillingState extends State<ServiceBillingPanel>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    _state = _repo.recentStatus;
+    _load(retry: _state != null);
   }
 
   @override
@@ -142,7 +143,9 @@ class _BillingState extends State<ServiceBillingPanel>
       _error = false;
     });
     try {
-      var data = await (operation ?? _repo.status)();
+      var data = await (operation ?? _repo.status)().timeout(
+        Duration(seconds: operation == null ? 10 : 45),
+      );
       _lastBillingRead = DateTime.now();
       if (operation == null &&
           data['sandboxManagement'] == true &&
@@ -151,7 +154,7 @@ class _BillingState extends State<ServiceBillingPanel>
         // Keep the server's pending state visible even if reconciliation fails.
         if (!background) _publish(data);
         if (!mounted) return;
-        data = await _repo.refresh();
+        data = await _repo.refresh().timeout(const Duration(seconds: 15));
       }
       if (mounted) {
         if (!background || (!_busy && identical(initial, _state))) {
@@ -159,7 +162,7 @@ class _BillingState extends State<ServiceBillingPanel>
         }
       }
     } catch (error) {
-      if (!mounted || background) return;
+      if (!mounted || (background && _state != null)) return;
       final s = mobileStrings(context);
       setState(() => _error = true);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -190,6 +193,7 @@ class _BillingState extends State<ServiceBillingPanel>
   }
 
   void _publish(Map<String, dynamic> data) {
+    _repo.remember(data);
     setState(() {
       _state = data;
       if (data['canResume'] == false ||

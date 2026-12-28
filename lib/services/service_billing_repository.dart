@@ -35,11 +35,26 @@ class ServiceBillingRepository {
     if (internalNativeSandbox) 'nativeSandboxTest': true,
   };
 
+  Map<String, dynamic>? _lastStatus;
+  DateTime? _readAt;
+  Map<String, dynamic>? get recentStatus =>
+      _readAt != null && DateTime.now().difference(_readAt!).inSeconds < 30
+      ? _lastStatus
+      : null;
+  void remember(Map<String, dynamic> data) {
+    _lastStatus = data;
+    _readAt = DateTime.now();
+  }
+
   Future<Map<String, dynamic>>? _reading;
-  Future<Map<String, dynamic>> status() => _reading ??= _call(
-    'getServiceProviderBilling',
-    _testContext,
-  ).whenComplete(() => _reading = null);
+  Future<Map<String, dynamic>> status() =>
+      _reading ??= _call('getServiceProviderBilling', _testContext)
+          .timeout(const Duration(seconds: 10))
+          .then((data) {
+            remember(data);
+            return data;
+          })
+          .whenComplete(() => _reading = null);
   Future<Map<String, dynamic>> startTrial(Map plan) => _call(
     'startServiceProviderTrial',
     {'planId': plan['id'], 'version': plan['version'], 'accepted': true},

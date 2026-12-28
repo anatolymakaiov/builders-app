@@ -18,7 +18,7 @@ const digest = (value) => createHash("sha256").update(value).digest("hex");
 const conversationId = (provider, customer) => digest(JSON.stringify([provider, customer]));
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const str = (value, limit) => typeof value === "string" && value.length <= limit ? value.trim() : "";
-const operations = new Set(["client", "request", "archive", "restore", "read", "unread", "block", "report"]);
+const operations = new Set(["client", "request", "archive", "restore", "read", "unread", "block", "report", "hide", "deleteForMe", "deleteForEveryone", "edit"]);
 const searchTerms = (...values) => [...new Set(values.flatMap((value) => {
   const words = (value || "").toLowerCase().trim().split(/\s+/u).filter(Boolean).slice(0, 12);
   return words.flatMap((_, i) => {
@@ -94,6 +94,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     const db = getDb();
     const data = request.data || {};
     const direct = data.conversationId != null;
+    if (data.replyTo != null && (!direct || typeof data.replyTo !== "string" || !HASH.test(data.replyTo))) invalid();
     if (direct ? typeof data.conversationId !== "string" || !HASH.test(data.conversationId) || data.providerId != null || data.serviceId != null :
       !validProvider(data.providerId) || data.providerId === uid) invalid();
     if (typeof data.nonce !== "string" || !NONCE.test(data.nonce) ||
@@ -148,6 +149,10 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         const thread = threadDoc.data();
         if ((thread && !member(thread, uid)) || thread?.blockedBy?.length || (direct && !thread)) denied();
         if (messageDoc.exists) return false;
+        if (data.replyTo) {
+          const source = await tx.get(ref.collection("messages").doc(data.replyTo));
+          if (!source.exists || source.get("deletedForEveryone") || (source.get("hiddenFor") || []).includes(uid)) denied();
+        }
         if (!direct) {
           // Linking does not transfer chat membership. Messages are addressed
           // to distinct roles and UIDs, unlike public reviews.
@@ -179,7 +184,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         tx.set(ref, {type: "service", providerId: provider, customerId: customer, service, providerLogo,
           blockedBy: thread?.blockedBy || [], updatedAt: at, lastMessageId: messageId,
           ...(!thread ? {createdAt: at} : {})}, {merge: true});
-        tx.create(message, {senderId: uid, text, service, attachments: attachmentRefs, sentAt: at});
+        tx.create(message, {senderId: uid, text, service, ...(data.replyTo ? {replyTo:data.replyTo} : {}), attachments: attachmentRefs, sentAt: at});
         for (const [owner, peer, ownerRef, snapshot] of [[uid, receiver, ownInbox, ownDoc],
           [receiver, uid, otherInbox, otherDoc]]) {
           tx.set(ownerRef, {conversationId: id, peerId: peer, peerName: names[peer], type: "service",
@@ -188,7 +193,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
             providerLogo: peer === provider ? providerLogo : null, service,
             searchTerms: searchTerms(names[peer], service?.name),
             lastMessage: text.slice(0, 220), hasAttachment: files.length > 0, updatedAt: at,
-            archived: snapshot.get("archived") === true, classification: snapshot.get("classification") || "request",
+            hidden: false, archived: snapshot.get("archived") === true, classification: snapshot.get("classification") || "request",
             unread: owner === receiver ? (snapshot.get("unread") || 0) + 1 : 0,
             ...(owner === uid ? {lastReadAt: at} : {peerReadAt: thread?.updatedAt ?? null})}, {merge: true});
         }
@@ -229,7 +234,38 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
       if (["client", "request"].includes(operation) && thread.providerId !== uid) denied();
       const time = now();
       const at = timestamp(time);
-      if (operation === "read") {
+      if (["edit", "deleteForMe", "deleteForEveryone"].includes(operation)) {
+        const mid = request.data.messageId;
+        if (typeof mid !== "string" || !HASH.test(mid)) invalid();
+        const msg = ref.collection("messages").doc(mid);
+        const before = await tx.get(msg);
+        if (!before.exists) denied();
+        const mine = before.get("senderId") === uid;
+        const last = thread.lastMessageId === mid;
+        const other = inbox(db, uid === thread.providerId ? thread.customerId : thread.providerId, id);
+        const hidden = before.get("hiddenFor") || [];
+        if (operation === "deleteForMe") {
+          tx.update(msg, {hiddenFor: [...new Set([...hidden, uid])]});
+          if (last) tx.update(own, {lastMessage:"", hasAttachment:false, unread:0});
+        } else {
+          if (!mine || before.get("deletedForEveryone") || hidden.includes(uid)) denied();
+          const editing = operation === "edit";
+          const text = editing ? str(request.data.text,5000) : "";
+          if (editing && (!text || typeof request.data.text !== "string")) invalid();
+          const peerRow = await tx.get(other);
+          tx.update(msg, editing ? {text, editedAt:at} :
+            {deletedForEveryone:true, deletedBy:uid, deletedAt:at,text:"",attachments:[],replyTo:null});
+          if (last) {
+            const patch = {lastMessage:text.slice(0,220), ...(!editing ? {hasAttachment:false} : {})};
+            tx.update(own, patch);
+            if (peerRow.exists && !hidden.includes(uid===thread.providerId ? thread.customerId : thread.providerId)) tx.update(other,patch);
+          }
+        }
+        return {ok:true};
+      }
+      if (operation === "hide") {
+        tx.update(own,{hidden:true,unread:0});
+      } else if (operation === "read") {
         if (seenMessageId === thread.lastMessageId && row.get("unread") > 0) {
           const peer = uid === thread.providerId ? thread.customerId : thread.providerId;
           const notices = await tx.get(db.collection(`users/${uid}/notifications`)
@@ -245,6 +281,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
       } else if (operation === "archive" || operation === "restore") {
         tx.update(own, {archived: operation === "archive"});
       } else if (operation === "client" || operation === "request") {
+        if (row.get("archived") === true) tx.update(own, {archived:false});
         if (row.get("classification") !== operation) {
           const day = operation === "client" ? dayOf(time) : row.get("classifiedDay");
           if (day) stat(tx, db, uid, day, {clients: operation === "client" ? 1 : -1});
@@ -282,10 +319,19 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     if (uid === thread.providerId ? !eligibleProvider(people[0].data()) ||
         people[2].get("publicationState") === "suspended" : !isCustomer(people[1].data())) denied();
     const message = await ref.collection("messages").doc(messageId).get();
+    if (!message.exists || message.get("deletedForEveryone") || (message.get("hiddenFor") || []).includes(uid)) denied();
     const attachment = (message.get("attachments") || []).find((file) => file.id === attachmentId);
     if (!attachment || attachment.size > LIMIT) throw error("not-found", "Attachment unavailable.");
-    const [bytes] = await bucket().file(mediaPath(id, messageId, attachmentId)).download();
-    return {base64: bytes.toString("base64")};
+    if (request.data.validateOnly === true) return {allowed: true};
+    // Base64 expands large images beyond the callable response limit.
+    const start = request.data.offset ?? 0;
+    const chunk = 4 * 1024 * 1024;
+    if (!Number.isInteger(start) || start < 0 || start >= attachment.size || start % chunk) invalid();
+    const next = Math.min(attachment.size, start + chunk);
+    const file = bucket().file(mediaPath(id, messageId, attachmentId));
+    const [bytes] = await file.download(attachment.size > chunk ? {start, end: next - 1} : {});
+    if (bytes.length !== next - start) throw error("data-loss", "Attachment size mismatch.");
+    return {base64: bytes.toString("base64"), ...(next < attachment.size ? {next} : {})};
   }
 
   async function readAvatar(request) {

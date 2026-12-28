@@ -48,6 +48,10 @@ class ServiceConversationRepository {
         .snapshots(includeMetadataChanges: true);
   }
 
+  Stream<QuerySnapshot<Map<String, dynamic>>> allThreads() => _inbox
+      .orderBy('updatedAt', descending: true)
+      .snapshots(includeMetadataChanges: true);
+
   Query<Map<String, dynamic>> unread() =>
       _inbox.where('unread', isGreaterThan: 0);
 
@@ -131,6 +135,7 @@ class ServiceConversationRepository {
   }
 
   Future<String> send({
+    String? replyTo,
     String? id,
     String? providerId,
     String? serviceId,
@@ -143,6 +148,7 @@ class ServiceConversationRepository {
             if (providerId != null) 'providerId': providerId,
             if (serviceId != null) 'serviceId': serviceId,
             'text': text,
+            if (replyTo != null) 'replyTo': replyTo,
             'nonce': nonce,
             if (attachments.isNotEmpty)
               'attachments': [
@@ -155,14 +161,40 @@ class ServiceConversationRepository {
   Future<void> manage(
     String id,
     String operation, {
+    String? messageId,
+    String? text,
     String? seenMessageId,
     String? reason,
   }) async {
     await _call('manageServiceConversation', {
       'conversationId': id,
       'operation': operation,
+      if (messageId != null) 'messageId': messageId,
+      if (text != null) 'text': text,
       if (seenMessageId != null) 'seenMessageId': seenMessageId,
       if (reason != null) 'reason': reason,
+    });
+  }
+
+  // Cache bytes only. A failed or rejected authorization must never be cached.
+  static final _cache = <String, ({DateTime expires, Uint8List bytes})>{};
+  static final _requests = <String, Future<Uint8List>>{};
+  static String? _owner;
+  static int _size = 0;
+  static void clearAttachments() {
+    _requests.clear();
+    _cache.clear();
+    _owner = null;
+    _size = 0;
+  }
+
+  void forget(String id, String messageId) {
+    final prefix = '$uid:$id:$messageId:';
+    _requests.removeWhere((k, _) => k.startsWith(prefix));
+    _cache.removeWhere((k, v) {
+      if (!k.startsWith(prefix)) return false;
+      _size -= v.bytes.length;
+      return true;
     });
   }
 
@@ -170,14 +202,73 @@ class ServiceConversationRepository {
     String id,
     String messageId,
     String attachmentId,
-  ) async => base64Decode(
-    (await _call('readServiceConversationAttachment', {
-          'conversationId': id,
-          'messageId': messageId,
-          'attachmentId': attachmentId,
-        }))['base64']
-        as String,
-  );
+  ) async {
+    _checkAccount();
+    if (_owner != uid) {
+      clearAttachments();
+      _owner = uid;
+    }
+    final key = '$uid:$id:$messageId:$attachmentId';
+    final pending = _requests[key];
+    if (pending != null) return pending;
+    final cached = _cache.remove(key);
+    if (cached != null) _size -= cached.bytes.length;
+    final task = _fetchAttachment(
+      id,
+      messageId,
+      attachmentId,
+      cached != null && DateTime.now().isBefore(cached.expires)
+          ? cached.bytes
+          : null,
+    ).timeout(const Duration(seconds: 18));
+    _requests[key] = task;
+    try {
+      final bytes = await task;
+      _checkAccount();
+      if (_owner != uid || !identical(_requests[key], task)) {
+        throw StateError('Access changed');
+      }
+      _cache[key] = (
+        expires: DateTime.now().add(const Duration(minutes: 3)),
+        bytes: bytes,
+      );
+      _size += bytes.length;
+      while (_size > 16 * 1024 * 1024 || _cache.length > 24) {
+        _size -= _cache.remove(_cache.keys.first)!.bytes.length;
+      }
+      return bytes;
+    } finally {
+      if (identical(_requests[key], task)) _requests.remove(key);
+    }
+  }
+
+  Future<Uint8List> _fetchAttachment(
+    String id,
+    String messageId,
+    String attachmentId,
+    Uint8List? cached,
+  ) async {
+    final bytes = BytesBuilder(copy: false);
+    while (true) {
+      _checkAccount();
+      final part = await _call('readServiceConversationAttachment', {
+        'conversationId': id,
+        'messageId': messageId,
+        'attachmentId': attachmentId,
+        if (cached != null) 'validateOnly': true,
+        if (bytes.length > 0) 'offset': bytes.length,
+      });
+      if (cached != null && part['allowed'] == true) return cached;
+      bytes.add(base64Decode(part['base64'] as String));
+      if (bytes.length > maxBytes) throw const FormatException();
+      if (part['next'] == null) return bytes.takeBytes();
+      if (part['next'] != bytes.length ||
+          bytes.length == 0 ||
+          bytes.length >= maxBytes) {
+        throw const FormatException();
+      }
+    }
+  }
 
   Future<Uint8List?> avatar(String id) async {
     final result = await _call('readServiceConversationAvatar', {

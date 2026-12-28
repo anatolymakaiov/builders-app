@@ -127,6 +127,7 @@ const serviceTaxonomy = createTaxonomyHandlers(() => getFirestore(),
       category: "system", title, body: "STROYKA Services", targetType: "service_proposal", targetId: id});
   });
 exports.browseServiceTaxonomy = serviceCall(serviceTaxonomy.browse);
+exports.getServiceTaxonomySnapshot = serviceCall(serviceTaxonomy.snapshot);
 exports.getServiceTaxonomyEntry = serviceCall(serviceTaxonomy.get);
 exports.proposeServiceTaxonomyEntry = serviceCall(serviceTaxonomy.propose);
 exports.reviewServiceTaxonomyProposal = serviceCall(serviceTaxonomy.review);

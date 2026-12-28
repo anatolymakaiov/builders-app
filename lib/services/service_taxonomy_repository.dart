@@ -36,6 +36,37 @@ class ServiceTaxonomyRepository {
   final _cache = <String, ({DateTime until, ServiceTaxonomyPage page})>{};
   final _pending = <String, Future<ServiceTaxonomyPage>>{};
   String? _cachedAccount;
+  DateTime? _snapshotUntil;
+  Map<String, List<Map>>? _groups;
+  Future<void>? _warming;
+  Future<void> preload() async {
+    final uid = _accountId();
+    if (uid == null) return;
+    if (_cachedAccount != uid) {
+      _cache.clear();
+      _cachedAccount = uid;
+      _groups = null;
+      _warming = null;
+    }
+    if (_groups != null && _clock().isBefore(_snapshotUntil!)) return;
+    await (_warming ??= _readAll(uid).whenComplete(() => _warming = null));
+  }
+
+  Future<void> _readAll(String uid) async {
+    final data = await _call(
+      'getServiceTaxonomySnapshot',
+      {},
+    ).timeout(const Duration(seconds: 8));
+    if (uid != _accountId() || uid != _cachedAccount) return;
+    final groups = <String, List<Map>>{};
+    for (final item in (data['items'] as List).whereType<Map>()) {
+      if (item['active'] == true) {
+        (groups[item['parentId'] as String? ?? ''] ??= []).add(item);
+      }
+    }
+    _groups = groups;
+    _snapshotUntil = _clock().add(const Duration(minutes: 5));
+  }
 
   Future<ServiceTaxonomyPage> categories({
     int limit = 20,
@@ -93,10 +124,38 @@ class ServiceTaxonomyRepository {
     if (_cachedAccount != account) {
       _cache.clear();
       _cachedAccount = account;
+      _groups = null;
+      _warming = null;
     }
-    final cacheable =
-        query == null && cursor == null && account != null && !includeInactive;
-    final key = '$account:$parentId:$rootId:$limit';
+    final cacheable = query == null && account != null && !includeInactive;
+    if (account != null &&
+        !includeInactive &&
+        query == null &&
+        rootId == null &&
+        limit > 0 &&
+        limit <= 30 &&
+        (cursor == null || cursor.startsWith('local:'))) {
+      if (_warming != null && _groups == null) {
+        try {
+          await _warming;
+        } catch (_) {}
+        if (_accountId() != account) {
+          throw StateError('Catalogue account changed');
+        }
+      }
+      if (_groups != null &&
+          (_clock().isBefore(_snapshotUntil!) || cursor != null)) {
+        final list = _groups![parentId ?? ''] ?? const <Map>[];
+        final offset = cursor == null ? 0 : int.parse(cursor.substring(6));
+        return ServiceTaxonomyPage.fromJson({
+          'items': list.skip(offset).take(limit).toList(),
+          'nextCursor': offset + limit < list.length
+              ? 'local:${offset + limit}'
+              : null,
+        });
+      }
+    }
+    final key = '$account:$parentId:$rootId:$limit:$cursor';
     final cached = cacheable ? _cache.remove(key) : null;
     if (cached != null && _clock().isBefore(cached.until)) {
       _cache[key] = cached;
@@ -140,6 +199,21 @@ class ServiceTaxonomyRepository {
     bool includeInactive = false,
   }) async {
     final account = _accountId();
+    if (!includeInactive &&
+        account != null &&
+        _cachedAccount == account &&
+        _groups != null &&
+        _clock().isBefore(_snapshotUntil!)) {
+      for (final group in _groups!.values) {
+        for (final entry in group) {
+          if (entry['id'] == id) {
+            return ServiceTaxonomyEntry.fromJson(
+              Map<String, dynamic>.from(entry),
+            );
+          }
+        }
+      }
+    }
     final response = await _call('getServiceTaxonomyEntry', {
       'id': id,
       if (includeInactive) 'includeInactive': true,

@@ -212,8 +212,13 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _needsCreation = false;
         await ServiceProviderRegistrationIntent.clear();
       }
-      if (widget.repository == null) unawaited(_loadMedia());
-      final loaded = await _repo.get();
+      if (widget.repository == null) {
+        unawaited(_loadMedia());
+        if (widget.catalogue == null) {
+          unawaited(_catalogue.preload().catchError((Object _) {}));
+        }
+      }
+      final loaded = await _repo.get().timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (loaded.completed && widget.repository == null) {
         if (!kIsWeb) unawaited(NotificationService().saveToken(widget.uid));
@@ -339,9 +344,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   Future<void> _readMedia() async {
     try {
       final revision = ++_mediaRevision;
-      final media = await _repo.media();
+      final media = await _repo.media().timeout(const Duration(seconds: 10));
       if (!mounted || revision != _mediaRevision) return;
       _photos.removeWhere((id, _) => !media.any((item) => item.id == id));
+      for (final item in media.where(
+        (m) => m.kind == 'logo' || m.kind == 'cover',
+      )) {
+        unawaited(_bytes(item.id).then<void>((_) {}, onError: (Object _) {}));
+      }
       setState(() {
         _media = media;
         _mediaError = false;
@@ -443,8 +453,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     return item == null ? null : _bytes(item.id);
   }
 
-  Future<Uint8List?> _bytes(String id) =>
-      _photos.putIfAbsent(id, () => _repo.imageBytes(id));
+  Future<Uint8List?> _bytes(String id) => _photos.putIfAbsent(id, () async {
+    try {
+      return await _repo.imageBytes(id).timeout(const Duration(seconds: 12));
+    } catch (_) {
+      _photos.remove(id);
+      rethrow;
+    }
+  });
 
   Map<String, String> _types(AppLocalizations s) => {
     'individual_specialist': s.servicesIndividual,
@@ -1608,86 +1624,96 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                         ],
                       ),
                     Expanded(
-                      child: IndexedStack(
-                        key: ValueKey(widget.uid),
-                        index: complete ? _tab : 3,
-                        children: [
-                          if (complete &&
-                              _visited.contains(0) &&
-                              widget.repository == null)
-                            Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: desktop
-                                      ? WebBreakpoints.desktopMaxWidth
-                                      : double.infinity,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: desktop
-                                        ? WebBreakpoints.gutter(
-                                            constraints.maxWidth,
-                                          )
-                                        : 0,
-                                  ),
-                                  child: ServiceConversationInbox(
-                                    key: ValueKey(widget.uid),
-                                    uid: widget.uid,
-                                    provider: true,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          for (final page in [1, 2, 3])
-                            if (!complete
-                                ? page != 3
-                                : page != _tab && !_visited.contains(page))
-                              const SizedBox.shrink()
-                            else
-                              Align(
-                                alignment: Alignment.topCenter,
+                      child: GestureDetector(
+                        onHorizontalDragEnd: !complete || _editingProfile
+                            ? null
+                            : (event) {
+                                final v = event.primaryVelocity ?? 0;
+                                if (v.abs() < 250) return;
+                                final target = _tab + (v < 0 ? 1 : -1);
+                                if (target >= 0 && target < 4) select(target);
+                              },
+                        child: IndexedStack(
+                          key: ValueKey(widget.uid),
+                          index: complete ? _tab : 3,
+                          children: [
+                            if (complete &&
+                                _visited.contains(0) &&
+                                widget.repository == null)
+                              Center(
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(
                                     maxWidth: desktop
                                         ? WebBreakpoints.desktopMaxWidth
-                                        : 780,
+                                        : double.infinity,
                                   ),
-                                  child: ListView(
-                                    key: PageStorageKey((widget.uid, page)),
-                                    controller: page == _tab || !complete
-                                        ? _scroll
-                                        : null,
-                                    padding: EdgeInsets.all(
-                                      desktop
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: desktop
                                           ? WebBreakpoints.gutter(
                                               constraints.maxWidth,
                                             )
-                                          : 16,
+                                          : 0,
                                     ),
-                                    keyboardDismissBehavior:
-                                        ScrollViewKeyboardDismissBehavior
-                                            .onDrag,
-                                    children: [
-                                      if (desktop || (complete && page == 3))
-                                        Material(
-                                          type: MaterialType.transparency,
-                                          child: pageContent(page),
-                                        )
-                                      else
-                                        StroykaSurface(
-                                          padding: const EdgeInsets.all(14),
-                                          child: Material(
-                                            type: MaterialType.transparency,
-                                            child: pageContent(page),
-                                          ),
-                                        ),
-                                    ],
+                                    child: ServiceConversationInbox(
+                                      key: ValueKey(widget.uid),
+                                      uid: widget.uid,
+                                      provider: true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                        ],
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            for (final page in [1, 2, 3])
+                              if (!complete
+                                  ? page != 3
+                                  : page != _tab && !_visited.contains(page))
+                                const SizedBox.shrink()
+                              else
+                                Align(
+                                  alignment: Alignment.topCenter,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: desktop
+                                          ? WebBreakpoints.desktopMaxWidth
+                                          : 780,
+                                    ),
+                                    child: ListView(
+                                      key: PageStorageKey((widget.uid, page)),
+                                      controller: page == _tab || !complete
+                                          ? _scroll
+                                          : null,
+                                      padding: EdgeInsets.all(
+                                        desktop
+                                            ? WebBreakpoints.gutter(
+                                                constraints.maxWidth,
+                                              )
+                                            : 16,
+                                      ),
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      children: [
+                                        if (desktop || (complete && page == 3))
+                                          Material(
+                                            type: MaterialType.transparency,
+                                            child: pageContent(page),
+                                          )
+                                        else
+                                          StroykaSurface(
+                                            padding: const EdgeInsets.all(14),
+                                            child: Material(
+                                              type: MaterialType.transparency,
+                                              child: pageContent(page),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

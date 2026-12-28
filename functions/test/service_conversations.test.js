@@ -30,7 +30,7 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
   const objects = new Map();
   const bucket = () => ({file: (path) => ({
     save: async (bytes, options) => objects.set(path, {bytes, options}),
-    download: async () => [objects.get(path).bytes],
+    download: async ({start, end} = {}) => [objects.get(path).bytes.subarray(start, end == null ? undefined : end + 1)],
     delete: async () => objects.delete(path),
   })});
   let clock = Date.UTC(2026, 10, 5, 12);
@@ -108,18 +108,26 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
       {code: "permission-denied"});
     const bytes = Buffer.from("%PDF-test");
     const files = [{name: "details.pdf", base64: bytes.toString("base64")}];
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    files.push({name: "photo.png", base64: png.toString("base64")});
     await chat.send(call("provider", {conversationId: id, nonce: nonce(1), text: "Reply", attachments: files}));
     assert.equal((await getRow("provider")).classification, "request");
     assert.equal((await getRow("worker")).unread, 1);
     const reply = (await messages.where("senderId", "==", "provider").get()).docs[0];
     const attachment = reply.get("attachments")[0];
     assert.equal(attachment.url, undefined);
-    assert.equal(objects.size, 1);
+    assert.equal(objects.size, 2);
     assert.equal([...objects.values()][0].options.metadata.cacheControl, "private, no-store");
     const media = {conversationId: id, messageId: reply.id, attachmentId: attachment.id};
     assert.deepEqual(await chat.readAttachment(call("worker", media)), {base64: bytes.toString("base64")});
     await assert.rejects(chat.readAttachment(call("outsider", media)), {code: "permission-denied"});
     await assert.rejects(chat.readAttachment({data: media}), {code: "unauthenticated"});
+    const photo = {...media, attachmentId: reply.get("attachments")[1].id};
+    for (const user of ["worker", "provider", "worker"]) {
+      assert.deepEqual(await chat.readAttachment(call(user, {...photo, validateOnly: true})), {allowed: true});
+      assert.equal((await chat.readAttachment(call(user, photo))).base64, png.toString("base64"));
+    }
+    await assert.rejects(chat.readAttachment(call("outsider", {...photo, validateOnly: true})), {code: "permission-denied"});
     const path = [...objects.keys()][0];
     assert.equal((await notification("worker").get()).docs[0].get("body"), "STROYKA Services");
     if (process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
@@ -185,6 +193,18 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     assert.equal(await chat.deviceBelongsTo(db, token, "provider"), true);
     await chat.bindDevice(call("provider", {token, release: true}));
     assert.equal(await chat.deviceBelongsTo(db, token, "provider"), false);
+    await assert.rejects(mark("worker","deleteForEveryone",{messageId:reply.id}),{code:"permission-denied"});
+    await assert.rejects(mark("outsider","edit",{messageId:reply.id,text:"abuse"}),{code:"permission-denied"});
+    await mark("provider","edit",{messageId:reply.id,text:"Updated caption"});
+    assert.equal((await reply.ref.get()).get("text"),"Updated caption");
+    await mark("worker","deleteForMe",{messageId:reply.id});
+    await assert.rejects(chat.readAttachment(call("worker",media)),{code:"permission-denied"});
+    assert.ok((await chat.readAttachment(call("provider",media))).base64);
+    await mark("provider","deleteForEveryone",{messageId:reply.id});
+    await assert.rejects(chat.readAttachment(call("provider",media)),{code:"permission-denied"});
+    await mark("provider","hide");
+    assert.equal((await getRow("provider")).hidden,true);
+    assert.equal((await getRow("worker")).hidden,false);
     await db.doc("users/worker").update({status: "suspended"});
     await assertFails(worker.firestore().doc(threadPath).get());
     await assert.rejects(chat.readAttachment(call("worker", media)), {code: "permission-denied"});

@@ -127,6 +127,10 @@ test("emulator: bounded search, admin catalogue, request privacy, approvals and 
     assert.ok((await importSeed(db, testSeed, true)).every((step) => step.action === "unchanged"));
     await assert.rejects(call("browse", worker, {}), {code: "permission-denied"});
     await assert.rejects(call("browse", null, {}), {code: "unauthenticated"});
+    await assert.rejects(call("snapshot", null, {}), {code: "unauthenticated"});
+    const snapshot = await call("snapshot", admin, {});
+    assert.ok(snapshot.items.length > 1 && snapshot.items.every(entry => entry.active));
+    await assert.rejects(call("snapshot", worker, {}), {code: "permission-denied"});
     const first = await call("browse", admin, {limit: 1});
     assert.equal(first.items.length, 1);
     const next = await call("browse", admin, {limit: 1, cursor: first.nextCursor});

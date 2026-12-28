@@ -1,10 +1,13 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'mobile_chat_media_gallery.dart';
+
 import 'package:intl/intl.dart';
 
 import '../l10n/mobile_strings.dart';
@@ -15,6 +18,7 @@ import '../services/service_directory_repository.dart';
 import '../theme/app_profile_widgets.dart';
 import '../theme/stroyka_background.dart';
 import '../web_app/services/web_chat_media_service.dart';
+import '../web_app/services/web_media_pipeline.dart';
 import 'service_directory_page.dart';
 
 typedef _Row = Map<String, dynamic>;
@@ -100,7 +104,11 @@ class _UnifiedServiceChatRowsState extends State<UnifiedServiceChatRows> {
       snapshot.data?.metadata.isFromCache == false &&
               FirebaseAuth.instance.currentUser?.uid == widget.uid
           ? snapshot.data!.docs
-                .where((doc) => doc.data()['archived'] != true)
+                .where(
+                  (doc) =>
+                      doc.data()['archived'] != true &&
+                      doc.data()['hidden'] != true,
+                )
                 .toList()
           : const [],
     ),
@@ -174,16 +182,89 @@ class UnifiedServiceChatTile extends StatelessWidget {
 class _InboxState extends State<ServiceConversationInbox> {
   late final _repo = ServiceConversationRepository(widget.uid);
   int _limit = 50;
-  late var _stream = _repo.inbox(_limit);
+  late var _stream = widget.provider ? _repo.allThreads() : _repo.inbox(_limit);
   String _tab = 'request';
   String _query = '';
   Timer? _searchDelay;
-  late final _unreadStream = _repo.unread().snapshots(
-    includeMetadataChanges: true,
-  );
+
   bool _archive = false;
   bool _searchOpen = false;
   String? _selected;
+  Future<bool> _swipe(String id, _Row data) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final s = mobileStrings(context);
+    final op = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                _archive ? Icons.unarchive_outlined : Icons.archive_outlined,
+              ),
+              title: Text(
+                _archive ? s.serviceChatRestore : s.serviceChatArchive,
+              ),
+              onTap: () => Navigator.pop(ctx, _archive ? 'restore' : 'archive'),
+            ),
+            if (widget.provider)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: Text(
+                  data['classification'] == 'client'
+                      ? s.serviceChatMoveRequest
+                      : s.serviceChatMoveClient,
+                ),
+                onTap: () => Navigator.pop(
+                  ctx,
+                  data['classification'] == 'client' ? 'request' : 'client',
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(s.deleteForMe),
+              onTap: () => Navigator.pop(ctx, 'hide'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || op == null) return false;
+    if (op == 'hide' &&
+        await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(s.deleteForMe),
+                content: Text(_label(data, 'peerName')),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(s.cancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(s.delete),
+                  ),
+                ],
+              ),
+            ) !=
+            true) {
+      return false;
+    }
+    if (!mounted) return false;
+    try {
+      await _repo.manage(id, op);
+      if (mounted && _selected == id) setState(() => _selected = null);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.serviceChatError)));
+      }
+    }
+    return false;
+  }
+
   final _avatars = <String, Future<Uint8List?>>{};
 
   @override
@@ -200,7 +281,7 @@ class _InboxState extends State<ServiceConversationInbox> {
       setState(() {
         _query = query;
         _limit = 50;
-        _stream = _repo.inbox(_limit, query: _query);
+        if (!widget.provider) _stream = _repo.inbox(_limit, query: _query);
       });
     });
   }
@@ -226,8 +307,11 @@ class _InboxState extends State<ServiceConversationInbox> {
         if (snapshot.hasError) {
           return Center(
             child: OutlinedButton.icon(
-              onPressed: () =>
-                  setState(() => _stream = _repo.inbox(_limit, query: _query)),
+              onPressed: () => setState(
+                () => _stream = widget.provider
+                    ? _repo.allThreads()
+                    : _repo.inbox(_limit, query: _query),
+              ),
               icon: const Icon(Icons.refresh),
               label: Text(s.retry),
             ),
@@ -241,231 +325,274 @@ class _InboxState extends State<ServiceConversationInbox> {
         final docs = loading ? const <ServiceConversationDoc>[] : data.docs;
         final visible = docs.where((doc) {
           final row = doc.data();
-          return (row['archived'] == true) == _archive &&
+          return row['hidden'] != true &&
+              (!widget.provider ||
+                  _query.isEmpty ||
+                  (row['searchTerms'] as List? ?? []).contains(_query)) &&
+              (row['archived'] == true) == _archive &&
               (_archive || !widget.provider || row['classification'] == _tab);
         }).toList();
         return LayoutBuilder(
           builder: (context, box) {
             final split = box.maxWidth >= 840;
-            final list = Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: StroykaSurface(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        if (widget.provider)
-                          Row(
-                            children: [
-                              IconButton(
-                                tooltip: s.serviceChatSearch,
-                                onPressed: () {
-                                  setState(() => _searchOpen = !_searchOpen);
-                                  if (!_searchOpen) _search('');
-                                },
-                                icon: Icon(
-                                  _searchOpen ? Icons.close : Icons.search,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  s.serviceChatClients,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(
-                                        color: const Color(0xFF153343),
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (widget.provider)
-                          StreamBuilder<QuerySnapshot<_Row>>(
-                            stream: _unreadStream,
-                            builder: (context, unread) {
-                              final rows =
-                                  unread.data?.metadata.isFromCache == false
-                                  ? unread.data!.docs
-                                  : const <ServiceConversationDoc>[];
-                              int count(String category) => rows
-                                  .where(
-                                    (doc) =>
-                                        doc.data()['archived'] != true &&
-                                        doc.data()['classification'] ==
-                                            category,
-                                  )
-                                  .length;
-                              return SegmentedButton<String>(
-                                segments: [
-                                  ButtonSegment(
-                                    value: 'request',
-                                    label: Text(
-                                      '${s.serviceChatRequests} (${count('request')})',
-                                    ),
-                                  ),
-                                  ButtonSegment(
-                                    value: 'client',
-                                    label: Text(
-                                      '${s.serviceChatClients} (${count('client')})',
-                                    ),
-                                  ),
-                                  ButtonSegment(
-                                    value: 'archive',
-                                    label: Text(s.serviceChatArchive),
-                                  ),
-                                ],
-                                showSelectedIcon: false,
-                                selected: {_archive ? 'archive' : _tab},
-                                onSelectionChanged: (value) => setState(() {
-                                  _archive = value.single == 'archive';
-                                  if (!_archive) _tab = value.single;
-                                }),
-                              );
-                            },
-                          ),
-                        if (!widget.provider || _searchOpen)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  onChanged: _search,
-                                  maxLength: 60,
-                                  decoration: InputDecoration(
-                                    counterText: '',
-                                    hintText: s.serviceChatSearch,
-                                    prefixIcon: const Icon(Icons.search),
-                                  ),
-                                ),
-                              ),
-                              if (!widget.provider)
+            final list = GestureDetector(
+              onHorizontalDragEnd: widget.provider
+                  ? (event) {
+                      final v = event.primaryVelocity ?? 0;
+                      const tabs = ['request', 'client', 'archive'];
+                      final i =
+                          tabs.indexOf(_archive ? 'archive' : _tab) +
+                          (v < 0 ? 1 : -1);
+                      if (v.abs() < 250 || i < 0 || i > 2) return;
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      setState(() {
+                        _selected = null;
+                        _archive = i == 2;
+                        if (!_archive) _tab = tabs[i];
+                      });
+                    }
+                  : null,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    child: StroykaSurface(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        children: [
+                          if (widget.provider)
+                            Row(
+                              children: [
                                 IconButton(
-                                  tooltip: _archive
-                                      ? s.serviceChatBackToInbox
-                                      : s.serviceChatArchive,
-                                  isSelected: _archive,
-                                  icon: const Icon(Icons.archive_outlined),
-                                  selectedIcon: const Icon(
-                                    Icons.unarchive_outlined,
+                                  tooltip: s.serviceChatSearch,
+                                  onPressed: () {
+                                    setState(() => _searchOpen = !_searchOpen);
+                                    if (!_searchOpen) _search('');
+                                  },
+                                  icon: Icon(
+                                    _searchOpen ? Icons.close : Icons.search,
                                   ),
-                                  onPressed: () =>
-                                      setState(() => _archive = !_archive),
                                 ),
-                            ],
-                          ),
-                        if (_archive && !widget.provider)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(s.serviceChatArchive),
-                          ),
-                      ],
+                                Expanded(
+                                  child: Text(
+                                    s.serviceChatClients,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          color: const Color(0xFF153343),
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (widget.provider)
+                            Builder(
+                              builder: (context) {
+                                int count(String category) => docs.where((doc) {
+                                  final item = doc.data();
+                                  return item['hidden'] != true &&
+                                      (item['archived'] == true
+                                              ? 'archive'
+                                              : item['classification'] ??
+                                                    'request') ==
+                                          category;
+                                }).length;
+                                return SegmentedButton<String>(
+                                  segments: [
+                                    ButtonSegment(
+                                      value: 'request',
+                                      label: Text(
+                                        '${s.serviceChatRequests} (${count('request')})',
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: 'client',
+                                      label: Text(
+                                        '${s.serviceChatClients} (${count('client')})',
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: 'archive',
+                                      label: Text(
+                                        "${s.serviceChatArchive} (${count('archive')})",
+                                      ),
+                                    ),
+                                  ],
+                                  showSelectedIcon: false,
+                                  selected: {_archive ? 'archive' : _tab},
+                                  onSelectionChanged: (value) => setState(() {
+                                    _selected = null;
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
+                                    _archive = value.single == 'archive';
+                                    if (!_archive) _tab = value.single;
+                                  }),
+                                );
+                              },
+                            ),
+                          if (!widget.provider || _searchOpen)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    onChanged: _search,
+                                    maxLength: 60,
+                                    decoration: InputDecoration(
+                                      counterText: '',
+                                      hintText: s.serviceChatSearch,
+                                      prefixIcon: const Icon(Icons.search),
+                                    ),
+                                  ),
+                                ),
+                                if (!widget.provider)
+                                  IconButton(
+                                    tooltip: _archive
+                                        ? s.serviceChatBackToInbox
+                                        : s.serviceChatArchive,
+                                    isSelected: _archive,
+                                    icon: const Icon(Icons.archive_outlined),
+                                    selectedIcon: const Icon(
+                                      Icons.unarchive_outlined,
+                                    ),
+                                    onPressed: () =>
+                                        setState(() => _archive = !_archive),
+                                  ),
+                              ],
+                            ),
+                          if (_archive && !widget.provider)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(s.serviceChatArchive),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    itemCount: visible.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == visible.length) {
-                        return Column(
-                          children: [
-                            if (loading)
-                              const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              ),
-                            if (visible.isEmpty && !loading)
-                              StroykaSurface(
-                                padding: const EdgeInsets.all(16),
-                                child: Text(s.noChats),
-                              ),
-                            if (docs.length == _limit)
-                              TextButton(
-                                onPressed: () => setState(
-                                  () => _stream = _repo.inbox(
-                                    _limit += 50,
-                                    query: _query,
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      itemCount: visible.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == visible.length) {
+                          return Column(
+                            children: [
+                              if (loading)
+                                const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: CircularProgressIndicator(),
                                   ),
                                 ),
-                                child: Text(s.servicesMore),
+                              if (visible.isEmpty && !loading)
+                                StroykaSurface(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Text(s.noChats),
+                                ),
+                              if (!widget.provider && docs.length == _limit)
+                                TextButton(
+                                  onPressed: () => setState(
+                                    () => _stream = _repo.inbox(
+                                      _limit += 50,
+                                      query: _query,
+                                    ),
+                                  ),
+                                  child: Text(s.servicesMore),
+                                ),
+                            ],
+                          );
+                        }
+                        final doc = visible[index];
+                        final row = doc.data();
+                        final unread = _unread(row);
+                        return Dismissible(
+                          key: ValueKey('service-${widget.uid}:${doc.id}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            color: Colors.red,
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 20),
+                            child: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.white,
+                            ),
+                          ),
+                          confirmDismiss: (_) => _swipe(doc.id, row),
+                          child: Card(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              selected: split && _selected == doc.id,
+                              onTap: () => split
+                                  ? setState(() => _selected = doc.id)
+                                  : openServiceConversation(
+                                      context,
+                                      widget.uid,
+                                      doc.id,
+                                    ),
+                              leading: _ChatAvatar(
+                                row: row,
+                                bytes: _avatar(doc.id, row),
+                                onTap: !widget.provider
+                                    ? () => _openProvider(
+                                        context,
+                                        _label(row, 'peerId'),
+                                      )
+                                    : null,
                               ),
-                          ],
+                              title: Text(
+                                _label(row, 'peerName'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _service(row).isEmpty
+                                        ? s.serviceChatLabel
+                                        : _service(row),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    _label(row, 'lastMessage').isEmpty &&
+                                            row['hasAttachment'] == true
+                                        ? s.attachFiles
+                                        : _label(row, 'lastMessage'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _when(context, row['updatedAt']),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall,
+                                  ),
+                                  if (unread > 0)
+                                    Badge(
+                                      label: Text(
+                                        unread > 99 ? '99+' : '$unread',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         );
-                      }
-                      final doc = visible[index];
-                      final row = doc.data();
-                      final unread = _unread(row);
-                      return Card(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          selected: split && _selected == doc.id,
-                          onTap: () => split
-                              ? setState(() => _selected = doc.id)
-                              : openServiceConversation(
-                                  context,
-                                  widget.uid,
-                                  doc.id,
-                                ),
-                          leading: _ChatAvatar(
-                            row: row,
-                            bytes: _avatar(doc.id, row),
-                            onTap: !widget.provider
-                                ? () => _openProvider(
-                                    context,
-                                    _label(row, 'peerId'),
-                                  )
-                                : null,
-                          ),
-                          title: Text(
-                            _label(row, 'peerName'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _service(row).isEmpty
-                                    ? s.serviceChatLabel
-                                    : _service(row),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                _label(row, 'lastMessage').isEmpty &&
-                                        row['hasAttachment'] == true
-                                    ? s.attachFiles
-                                    : _label(row, 'lastMessage'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                          trailing: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                _when(context, row['updatedAt']),
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                              if (unread > 0)
-                                Badge(
-                                  label: Text(unread > 99 ? '99+' : '$unread'),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
             if (!split) return list;
             return Row(
@@ -562,7 +689,12 @@ class ServiceConversationPage extends StatefulWidget {
 class _ConversationState extends State<ServiceConversationPage> {
   final _composer = TextEditingController();
   void _onSessionSwitch() {
-    if (MultiAccountState.pendingSwitchTargetUid != null) _releaseInput();
+    if (MultiAccountState.pendingSwitchTargetUid != null) {
+      _releaseInput();
+      ServiceConversationRepository.clearAttachments();
+      _images.clear();
+      _history.clear();
+    }
   }
 
   final _inputFocus = FocusNode(debugLabel: 'Provider message');
@@ -579,7 +711,7 @@ class _ConversationState extends State<ServiceConversationPage> {
   final _files = <WebPendingChatAttachment>[];
   final _images = <String, Future<Uint8List>>{};
   Future<Uint8List?>? _headerAvatar;
-  String? _id, _readAttempt, _nonce;
+  String? _id, _readAttempt, _nonce, _replyTo;
   bool _busy = false, _loading = false, _hasMore = true, _skipRead = false;
   bool _checkingExisting = false, _contextPending = false;
   String? _error;
@@ -628,6 +760,7 @@ class _ConversationState extends State<ServiceConversationPage> {
     _releaseInput();
     _inputFocus.dispose();
     _images.clear();
+    _history.clear();
     _files.clear();
     _composer.dispose();
     super.dispose();
@@ -635,7 +768,40 @@ class _ConversationState extends State<ServiceConversationPage> {
 
   Future<void> _pick() async {
     try {
-      final files = await WebChatMediaService().pickFiles();
+      final source = await WebChatMediaService().pickFiles();
+      if (!mounted || source.isEmpty) return;
+      if (source.length + _files.length > 4) {
+        setState(() => _error = mobileStrings(context).serviceChatFileLimit);
+        return;
+      }
+      final files = await WebMediaPipeline.mapBounded(source, (
+        file,
+        index,
+      ) async {
+        if (file.type != 'image' ||
+            file.bytes.length < 160 * 1024 ||
+            !RegExp(
+              r'\.(jpg|jpeg)$',
+              caseSensitive: false,
+            ).hasMatch(file.fileName)) {
+          return file;
+        }
+        try {
+          final photo = await WebMediaPipeline.optimizeImage(
+            bytes: file.bytes,
+            fileName: file.fileName,
+            contentType: file.mimeType ?? 'image/jpeg',
+          );
+          if (photo.bytes.length >= file.bytes.length) return file;
+          return WebPendingChatAttachment(
+            type: 'image',
+            fileName: photo.fileName,
+            bytes: photo.bytes,
+          );
+        } catch (_) {
+          return file;
+        }
+      });
       if (!mounted) return;
       final combined = [..._files, ...files];
       if (combined.length > 4 ||
@@ -675,11 +841,13 @@ class _ConversationState extends State<ServiceConversationPage> {
         serviceId: _id == null || _contextPending ? widget.serviceId : null,
         text: text,
         nonce: _nonce ??= ServiceConversationRepository.nonce(),
-        attachments: _files,
+        replyTo: _replyTo,
+        attachments: List.of(_files),
       );
       if (!mounted) return;
       setState(() {
         if (_id == null) _listen(id);
+        _replyTo = null;
         _composer.clear();
         _files.clear();
         _nonce = null;
@@ -766,7 +934,13 @@ class _ConversationState extends State<ServiceConversationPage> {
     bool retry = false,
   }) {
     final key = '$msg:$attachment';
-    if (retry) _images.remove(key);
+    if (retry) {
+      _images.remove(key);
+      _repo.forget(_id!, msg);
+    }
+    if (_images.length >= 20 && !_images.containsKey(key)) {
+      _images.remove(_images.keys.first);
+    }
     return _images.putIfAbsent(
       key,
       () => _repo.attachment(_id!, msg, attachment),
@@ -776,7 +950,7 @@ class _ConversationState extends State<ServiceConversationPage> {
   Future<void> _download(String msg, _Row file) async {
     final s = mobileStrings(context);
     try {
-      final bytes = await _repo.attachment(_id!, msg, _label(file, 'id'));
+      final bytes = await _image(msg, _label(file, 'id'));
       if (!mounted) return;
       await FilePicker.platform.saveFile(
         fileName: _label(file, 'name'),
@@ -787,9 +961,206 @@ class _ConversationState extends State<ServiceConversationPage> {
     }
   }
 
+  Future<void> _forwardMessage(ServiceConversationDoc message) async {
+    final s = mobileStrings(context);
+    final source = _id;
+    if (source == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final threads = await _repo
+          .allThreads()
+          .firstWhere((snap) => !snap.metadata.isFromCache)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted || _id != source) return;
+      final choices = threads.docs.where(
+        (doc) =>
+            doc.id != source &&
+            doc.data()['hidden'] != true &&
+            doc.data()['archived'] != true,
+      );
+      if (choices.isEmpty) {
+        setState(() => _error = s.nothingToForward);
+        return;
+      }
+      final target = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(title: Text(s.forward)),
+              for (final thread in choices)
+                ListTile(
+                  title: Text(_label(thread.data(), 'peerName')),
+                  subtitle: Text(_service(thread.data())),
+                  onTap: () => Navigator.pop(ctx, thread.id),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (target == null || !mounted || source != _id) return;
+      final data = message.data();
+      final files = <WebPendingChatAttachment>[];
+      for (final file
+          in (data['attachments'] as List? ?? []).whereType<Map>()) {
+        final bytes = await _repo.attachment(
+          source,
+          message.id,
+          file['id'] as String,
+        );
+        files.add(
+          WebPendingChatAttachment(
+            type: file['type'] as String,
+            fileName: file['name'] as String,
+            bytes: bytes,
+          ),
+        );
+      }
+      if (!mounted ||
+          _id != source ||
+          FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+        return;
+      }
+      await _repo.send(
+        id: target,
+        text: _label(data, 'text'),
+        attachments: files,
+        nonce: ServiceConversationRepository.nonce(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.messageForwarded)));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = s.couldNotForward);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _messageActions(ServiceConversationDoc message) async {
+    if (_id == null || _busy) return;
+    _releaseInput();
+    final s = mobileStrings(context);
+    final data = message.data();
+    final own = data['senderId'] == widget.uid;
+    final text = _label(data, 'text');
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) {
+        Widget option(String op, IconData icon, String title) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          onTap: () => Navigator.pop(ctx, op),
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (own) option('edit', Icons.edit_outlined, s.editMessage),
+                option('reply', Icons.reply, s.reply),
+                option('copy', Icons.copy, s.copy),
+                option('forward', Icons.forward, s.forward),
+                option(
+                  'deleteForMe',
+                  Icons.visibility_off_outlined,
+                  s.deleteForMe,
+                ),
+                if (own)
+                  option(
+                    'deleteForEveryone',
+                    Icons.delete_outline,
+                    s.deleteForEveryone,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'forward') {
+      await _forwardMessage(message);
+      return;
+    }
+    if (choice == 'copy') {
+      await Clipboard.setData(
+        ClipboardData(
+          text: text.isNotEmpty
+              ? text
+              : (data['attachments'] as List? ?? [])
+                    .whereType<Map>()
+                    .map((m) => m['name'])
+                    .join(', '),
+        ),
+      );
+      return;
+    }
+    if (choice == 'reply') {
+      setState(() {
+        _replyTo = message.id;
+        _nonce = null;
+      });
+      _inputFocus.requestFocus();
+      return;
+    }
+    String? replacement;
+    if (choice == 'edit') {
+      var draft = text;
+      replacement = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s.editMessage),
+          content: TextFormField(
+            initialValue: text,
+            maxLength: 5000,
+            maxLines: 4,
+            onChanged: (v) => draft = v,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, draft.trim()),
+              child: Text(s.save),
+            ),
+          ],
+        ),
+      );
+      if (replacement == null || replacement.isEmpty) return;
+    }
+    if (!mounted) return;
+    try {
+      await _repo.manage(
+        _id!,
+        choice,
+        messageId: message.id,
+        text: replacement,
+      );
+      if (!mounted) return;
+      if (choice != 'edit') {
+        _repo.forget(_id!, message.id);
+        _images.removeWhere((key, _) => key.startsWith('${message.id}:'));
+      }
+      setState(() => _history.remove(message.id));
+    } catch (_) {
+      if (mounted) setState(() => _error = s.serviceChatError);
+    }
+  }
+
   Widget _bubble(ServiceConversationDoc message, _Row peer) {
     final s = mobileStrings(context);
     final row = message.data();
+    if (row['deletedForEveryone'] == true) {
+      return Center(child: Text(s.messageDeleted));
+    }
+    if ((row['hiddenFor'] as List? ?? []).contains(widget.uid)) {
+      return const SizedBox.shrink();
+    }
     final mine = row['senderId'] == widget.uid;
     final colors = Theme.of(context).colorScheme;
     return Align(
@@ -800,84 +1171,147 @@ class _ConversationState extends State<ServiceConversationPage> {
               ? MediaQuery.sizeOf(context).width * .75
               : 480,
         ),
-        child: Card(
-          color: mine ? colors.primaryContainer : colors.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: mine
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_label(row, 'text').isNotEmpty)
-                  SelectableText(_label(row, 'text')),
-                for (final raw
-                    in (row['attachments'] as List? ?? const [])
-                        .whereType<Map>()) ...[
-                  if (raw['type'] == 'image')
-                    FutureBuilder<Uint8List>(
-                      future: _image(message.id, raw['id'] as String),
-                      builder: (context, snapshot) {
-                        if (snapshot.hasData) {
-                          return ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxHeight: 200,
-                              maxWidth: 260,
-                            ),
-                            child: InkWell(
-                              onTap: () =>
-                                  _download(message.id, _Row.from(raw)),
-                              child: Image.memory(
-                                snapshot.data!,
-                                cacheWidth: 520,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(Icons.broken_image_outlined),
-                              ),
-                            ),
-                          );
-                        }
-                        if (snapshot.hasError) {
-                          return TextButton(
-                            onPressed: () => setState(
-                              () => _image(
-                                message.id,
-                                raw['id'] as String,
-                                retry: true,
-                              ),
-                            ),
-                            child: Text(s.retry),
-                          );
-                        }
-                        return const LinearProgressIndicator();
-                      },
-                    ),
-                  TextButton.icon(
-                    onPressed: () => _download(message.id, _Row.from(raw)),
-                    icon: const Icon(Icons.download_outlined),
-                    label: Text(
-                      raw['name'] as String,
-                      maxLines: 1,
+        child: GestureDetector(
+          onLongPress: () => _messageActions(message),
+          onSecondaryTap: () => _messageActions(message),
+          child: Card(
+            color: mine ? colors.primaryContainer : colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: mine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (row['replyTo'] is String)
+                    Text(
+                      _label(
+                            _history[row['replyTo']]?.data()['hiddenFor']
+                                        is List &&
+                                    (_history[row['replyTo']]
+                                                ?.data()['hiddenFor']
+                                            as List)
+                                        .contains(widget.uid)
+                                ? {}
+                                : _history[row['replyTo']]?.data() ?? {},
+                            'text',
+                          ).isEmpty
+                          ? s.reply
+                          : _label(_history[row['replyTo']]!.data(), 'text'),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontStyle: FontStyle.italic),
                     ),
+                  for (final raw
+                      in (row['attachments'] as List? ?? const [])
+                          .whereType<Map>()) ...[
+                    if (raw['type'] == 'image')
+                      FutureBuilder<Uint8List>(
+                        future: _image(message.id, raw['id'] as String),
+                        builder: (context, snapshot) {
+                          if (snapshot.hasData) {
+                            return ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxHeight: 200,
+                                maxWidth: 260,
+                              ),
+                              child: InkWell(
+                                onTap: () => showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => Dialog.fullscreen(
+                                    child: Scaffold(
+                                      appBar: AppBar(
+                                        actions: [
+                                          IconButton(
+                                            icon: const Icon(Icons.download),
+                                            tooltip: s.save,
+                                            onPressed: () => _download(
+                                              message.id,
+                                              _Row.from(raw),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      body: Center(
+                                        child: InteractiveViewer(
+                                          maxScale: 6,
+                                          child: Image.memory(
+                                            snapshot.data!,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                child: Image.memory(
+                                  snapshot.data!,
+                                  cacheWidth: 520,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => TextButton(
+                                    onPressed: () => setState(
+                                      () => _image(
+                                        message.id,
+                                        raw['id'] as String,
+                                        retry: true,
+                                      ),
+                                    ),
+                                    child: Text(s.retry),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          if (snapshot.hasError) {
+                            return TextButton(
+                              onPressed: () => setState(
+                                () => _image(
+                                  message.id,
+                                  raw['id'] as String,
+                                  retry: true,
+                                ),
+                              ),
+                              child: Text(s.retry),
+                            );
+                          }
+                          return const LinearProgressIndicator();
+                        },
+                      ),
+                    TextButton.icon(
+                      onPressed: () => _download(message.id, _Row.from(raw)),
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(
+                        raw['name'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  MobileChatMediaThenText(
+                    text: _label(row, 'text').isEmpty
+                        ? null
+                        : Text(_label(row, 'text')),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (row['editedAt'] != null) Text('${s.edited} '),
+                      Text(
+                        _when(context, row['sentAt']),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      if (mine) ...[
+                        const SizedBox(width: 6),
+                        _receipt(row, peer, s.serviceChatRead),
+                      ],
+                    ],
                   ),
                 ],
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _when(context, row['sentAt']),
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                    if (mine) ...[
-                      const SizedBox(width: 6),
-                      _receipt(row, peer, s.serviceChatRead),
-                    ],
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -904,19 +1338,16 @@ class _ConversationState extends State<ServiceConversationPage> {
       children: [
         if (_service(row).isNotEmpty ||
             (_contextPending && widget.serviceName != null))
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: ColoredBox(
-              color: Theme.of(context).colorScheme.surface,
-              child: Text(
-                (_contextPending || _service(row).isEmpty)
-                    ? widget.serviceName ?? _service(row)
-                    : _service(row),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+          Container(
+            width: double.infinity,
+            color: const Color(0xFF11334D),
+            padding: const EdgeInsets.fromLTRB(16, 2, 14, 10),
+            child: Text(
+              (_contextPending || _service(row).isEmpty)
+                  ? widget.serviceName ?? _service(row)
+                  : _service(row),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
             ),
           ),
         Expanded(
@@ -935,6 +1366,15 @@ class _ConversationState extends State<ServiceConversationPage> {
                     final live = snapshot.data!.docs;
                     _markRead(thread, row, live);
                     for (final doc in live) {
+                      if (doc.data()['deletedForEveryone'] == true ||
+                          (doc.data()['hiddenFor'] as List? ?? []).contains(
+                            widget.uid,
+                          )) {
+                        _repo.forget(_id!, doc.id);
+                        _images.removeWhere(
+                          (key, _) => key.startsWith('${doc.id}:'),
+                        );
+                      }
                       _history[doc.id] = doc;
                     }
                     final ordered =
@@ -984,6 +1424,23 @@ class _ConversationState extends State<ServiceConversationPage> {
             child: Text(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        if (_replyTo != null)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.reply),
+            title: Text(
+              _label(_history[_replyTo]?.data() ?? {}, 'text'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: IconButton(
+              onPressed: () => setState(() {
+                _replyTo = null;
+                _nonce = null;
+              }),
+              icon: const Icon(Icons.close),
             ),
           ),
         if (_busy) const LinearProgressIndicator(),
@@ -1112,17 +1569,29 @@ class _ConversationState extends State<ServiceConversationPage> {
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: widget.embedded
+              ? Theme.of(context).colorScheme.onSurface
+              : Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
       ),
-      subtitle: Text(switch (row['peerRole']) {
-        'worker' => s.worker,
-        'employer' => s.employer,
-        'service_provider' => s.serviceProviderRole,
-        _ =>
-          row['isProvider'] == true
-              ? s.serviceChatLabel
-              : s.serviceProviderRole,
-      }),
+      subtitle: Text(
+        switch (row['peerRole']) {
+          'worker' => s.worker,
+          'employer' => s.employer,
+          'service_provider' => s.serviceProviderRole,
+          _ =>
+            row['isProvider'] == true
+                ? s.serviceChatLabel
+                : s.serviceProviderRole,
+        },
+        style: TextStyle(
+          color: widget.embedded
+              ? Theme.of(context).colorScheme.onSurface
+              : Colors.white70,
+        ),
+      ),
       leading: row.isEmpty
           ? null
           : _ChatAvatar(

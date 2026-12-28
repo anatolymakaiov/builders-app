@@ -150,27 +150,30 @@ class CurrentAccountIdentityButton extends StatelessWidget {
             onPressed: onPressed,
           );
         }
-        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        return _WarmLinkedAccounts(
           key: ValueKey(uid),
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .snapshots(),
-          builder: (context, profileSnapshot) {
-            final data =
-                profileSnapshot.data?.data() ?? const <String, dynamic>{};
-            final name = _firstText(
-              data,
-              isEmployer
-                  ? const ['companyName', 'name', 'displayName', 'username']
-                  : const ['name', 'fullName', 'displayName', 'username'],
-            );
-            return AccountIdentityButton(
-              name: name.isEmpty ? fallbackName : name,
-              isEmployer: isEmployer,
-              onPressed: onPressed,
-            );
-          },
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            key: ValueKey(uid),
+            stream: FirebaseFirestore.instance
+                .collection('users')
+                .doc(uid)
+                .snapshots(),
+            builder: (context, profileSnapshot) {
+              final data =
+                  profileSnapshot.data?.data() ?? const <String, dynamic>{};
+              final name = _firstText(
+                data,
+                isEmployer
+                    ? const ['companyName', 'name', 'displayName', 'username']
+                    : const ['name', 'fullName', 'displayName', 'username'],
+              );
+              return AccountIdentityButton(
+                name: name.isEmpty ? fallbackName : name,
+                isEmployer: isEmployer,
+                onPressed: onPressed,
+              );
+            },
+          ),
         );
       },
     );
@@ -183,6 +186,31 @@ class CurrentAccountIdentityButton extends StatelessWidget {
     }
     return '';
   }
+}
+
+class _WarmLinkedAccounts extends StatefulWidget {
+  const _WarmLinkedAccounts({super.key, required this.child});
+  final Widget child;
+  @override
+  State<_WarmLinkedAccounts> createState() => _WarmLinkedAccountsState();
+}
+
+class _WarmLinkedAccountsState extends State<_WarmLinkedAccounts> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || MultiAccountState.switchTargetUid.value != null) return;
+      try {
+        await MultiAccountService().linkedAccounts();
+      } catch (_) {
+        // The switcher retries on demand.
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _AccountSwitcher extends StatefulWidget {
@@ -223,7 +251,9 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
 
   Future<List<LinkedAccountIdentity>> _loadAccounts() async {
     final generation = ++loadGeneration;
-    final loaded = await service.linkedAccounts();
+    final loaded = await service.linkedAccounts().timeout(
+      const Duration(seconds: 9),
+    );
     if (generation == loadGeneration) loadedAccounts = loaded;
     return loaded;
   }

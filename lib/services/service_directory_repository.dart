@@ -77,16 +77,58 @@ class ServiceDirectoryRepository {
     );
   }
 
+  final _searches = <String, Future<Map<String, dynamic>>>{};
   Future<Map<String, dynamic>> search(
     Map<String, dynamic> filters, {
     String? cursor,
-  }) => _call('searchServiceDirectory', {
-    ...filters,
-    if (cursor != null) 'cursor': cursor,
-  });
+  }) async {
+    final payload = <String, dynamic>{
+      ...filters,
+      if (cursor != null) 'cursor': cursor,
+    };
+    if (!_real) return _call('searchServiceDirectory', payload);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in required');
+    final key = '$uid:${jsonEncode(payload)}';
+    final request = _searches.putIfAbsent(
+      key,
+      () => _call(
+        'searchServiceDirectory',
+        payload,
+      ).timeout(const Duration(seconds: 10)),
+    );
+    try {
+      final response = await request;
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Session changed');
+      }
+      return response;
+    } finally {
+      if (identical(_searches[key], request)) _searches.remove(key);
+    }
+  }
 
-  Future<Map<String, dynamic>> profile(String id) =>
-      _call('getServiceDirectoryProfile', {'providerId': id});
+  final _inFlight = <String, Future<Map<String, dynamic>>>{};
+  Future<Map<String, dynamic>> profile(String id) async {
+    final uid = _real ? FirebaseAuth.instance.currentUser?.uid : '';
+    if (uid == null) throw StateError('Sign in required');
+    final key = '$uid:$id';
+    final pending = _inFlight.putIfAbsent(
+      key,
+      () => _call('getServiceDirectoryProfile', {
+        'providerId': id,
+      }).timeout(const Duration(seconds: 10)),
+    );
+    try {
+      final value = await pending;
+      if (_real && FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Session changed');
+      }
+      return value;
+    } finally {
+      if (identical(_inFlight[key], pending)) _inFlight.remove(key);
+    }
+  }
 
   Future<Uint8List> image(String provider, String id) async {
     if (!_real) return _fetchImage(provider, id);
@@ -102,7 +144,7 @@ class ServiceDirectoryRepository {
     }
     final read = _cachedImages.putIfAbsent(
       key,
-      () => _fetchImage(provider, id),
+      () => _fetchImage(provider, id).timeout(const Duration(seconds: 12)),
     );
     try {
       final data = await read;
