@@ -7,9 +7,17 @@ class ServiceBillingRepository {
   // Store binaries do not opt in. The callable still verifies the account
   // and the server's own Sandbox access list on every payment operation.
   static const internalNativeSandbox =
-      !kIsWeb &&
-      String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct' &&
-      bool.fromEnvironment('STROYKA_INTERNAL_SERVICES_SANDBOX');
+      !kIsWeb && String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct';
+  static const checkoutChannel = kIsWeb || internalNativeSandbox;
+
+  static bool checkoutAvailable(Map? status, {required bool enabled}) {
+    if (!enabled || status == null) return false;
+    if (status['sandboxCheckout'] == true) return true;
+    // Older Web status responses may lack Origin. Never override a native denial.
+    return !internalNativeSandbox &&
+        status['sandboxManagement'] == true &&
+        status['sandbox'] == true;
+  }
 
   ServiceBillingRepository({TaxonomyCall? call})
     : _call =
@@ -64,10 +72,14 @@ class ServiceBillingRepository {
       'accepted': true,
     });
     final url = Uri.parse(result['checkoutUrl'] as String);
-    if (url.scheme != 'https' ||
+    if (!url.hasAuthority ||
+        url.scheme != 'https' ||
         url.host != 'pay-sandbox.gocardless.com' ||
         url.userInfo.isNotEmpty ||
-        url.port != 443) {
+        url.port != 443 ||
+        url.path.isEmpty ||
+        url.path == '/' ||
+        url.authority.contains('@')) {
       throw const FormatException('Unexpected checkout host');
     }
     return url;

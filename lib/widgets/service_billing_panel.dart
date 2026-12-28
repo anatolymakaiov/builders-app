@@ -51,8 +51,7 @@ class ServiceBillingPanel extends StatefulWidget {
   const ServiceBillingPanel({
     super.key,
     this.repository,
-    this.allowBrowserCheckout =
-        kIsWeb || ServiceBillingRepository.internalNativeSandbox,
+    this.allowBrowserCheckout = ServiceBillingRepository.checkoutChannel,
     this.onStatusChanged,
     this.active = true,
     this.desktopLayout = false,
@@ -103,7 +102,12 @@ class _BillingState extends State<ServiceBillingPanel>
         (_lastBillingRead == null ||
             _waitingForReturn ||
             DateTime.now().difference(_lastBillingRead!).inSeconds > 15)) {
-      _load(retry: true);
+      if (_waitingForReturn) {
+        _waitingForReturn = false;
+        _load(operation: _repo.refresh);
+      } else {
+        _load(retry: true);
+      }
     }
   }
 
@@ -188,7 +192,12 @@ class _BillingState extends State<ServiceBillingPanel>
   void _publish(Map<String, dynamic> data) {
     setState(() {
       _state = data;
-      if (data['canResume'] != true) _checkout = null;
+      if (data['canResume'] == false ||
+          data['entitled'] == true ||
+          data['directDebit'] == true ||
+          data['status'] != 'pending') {
+        _checkout = null;
+      }
     });
     widget.onStatusChanged?.call(data);
   }
@@ -214,15 +223,10 @@ class _BillingState extends State<ServiceBillingPanel>
               .format(date);
   }
 
-  bool _canCheckout(Map? data) {
-    if (!widget.allowBrowserCheckout || data == null) return false;
-    if (data['sandboxCheckout'] == true) return true;
-    // Status can be read without a browser Origin. Only an allowlisted
-    // Sandbox provider may request setup; start still checks the actual Origin.
-    return !ServiceBillingRepository.internalNativeSandbox &&
-        data['sandboxManagement'] == true &&
-        data['sandbox'] == true;
-  }
+  bool _canCheckout(Map? data) => ServiceBillingRepository.checkoutAvailable(
+    data,
+    enabled: widget.allowBrowserCheckout,
+  );
 
   String _action(AppLocalizations s, Map? q) => switch (q?['action']) {
     'upgrade' => s.billingUpgrade,
@@ -298,7 +302,13 @@ class _BillingState extends State<ServiceBillingPanel>
           ? null
           : '${billingPlanName(s, plan['id'])}\n${s.servicesDueToday}: \u00a30\n${trial ? '${s.servicesTrialDuration}\n${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge']).isEmpty ? s.servicesPaymentDatePending : _date(_state?['estimatedFirstTrialCharge'])}\n${s.servicesSandboxTrialConsent}\n' : '${s.serviceBillingRenewal}: ${s.servicesPaymentDatePending}\n'}${s.servicesDirectDebit}\n${s.servicesMonthlyRenewal}\n${s.serviceBillingCancelNote}\n\n${s.servicesCheckoutRedirect}',
     );
-    if (!mounted || !accepted) return;
+    if (!mounted ||
+        !widget.active ||
+        !accepted ||
+        _busy ||
+        !_canCheckout(_state)) {
+      return;
+    }
     if (change) {
       await _load(
         operation: () => _repo.change(plan, when!, q!['review'] as String),
@@ -319,14 +329,12 @@ class _BillingState extends State<ServiceBillingPanel>
       setState(() => _checkout = link);
       // A same-tab Web redirect unloads this page. Reconcile on return,
       // without racing navigation with another Firebase request.
-      _waitingForReturn = !kIsWeb;
       final opened = await _open(link);
       if (kIsWeb && opened) return;
       if (!mounted) return;
       final status = await _repo.status();
       if (!mounted) return;
-      setState(() => _state = status);
-      widget.onStatusChanged?.call(status);
+      _publish(status);
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = true);
@@ -406,6 +414,7 @@ class _BillingState extends State<ServiceBillingPanel>
   Future<bool> _open(Uri url) async {
     final s = mobileStrings(context);
     try {
+      _waitingForReturn = !kIsWeb;
       if (await launchUrl(
         url,
         mode: LaunchMode.externalApplication,
@@ -416,6 +425,7 @@ class _BillingState extends State<ServiceBillingPanel>
     } catch (_) {
       // Do not treat a browser navigation as a billing status change.
     }
+    _waitingForReturn = false;
     if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(s.serviceBillingError)));

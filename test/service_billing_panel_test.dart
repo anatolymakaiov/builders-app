@@ -55,6 +55,38 @@ Widget app(
 );
 
 void main() {
+  test('server authorization and release channel are both required', () {
+    const enabled = ServiceBillingRepository.checkoutChannel;
+    expect(
+      ServiceBillingRepository.checkoutAvailable({
+        'sandboxCheckout': true,
+      }, enabled: false),
+      isFalse,
+    );
+    expect(
+      ServiceBillingRepository.checkoutAvailable({
+        'sandboxCheckout': true,
+      }, enabled: enabled),
+      enabled,
+    );
+    expect(
+      ServiceBillingRepository.checkoutAvailable({
+        'sandboxCheckout': false,
+      }, enabled: enabled),
+      isFalse,
+    );
+    if (ServiceBillingRepository.internalNativeSandbox) {
+      expect(
+        ServiceBillingRepository.checkoutAvailable({
+          'sandboxManagement': true,
+          'sandbox': true,
+          'sandboxCheckout': false,
+        }, enabled: true),
+        isFalse,
+      );
+    }
+  });
+
   test('parallel status checks share one refresh and read status on lease conflict', () async {
     var refreshes = 0;
     final repo = ServiceBillingRepository(
