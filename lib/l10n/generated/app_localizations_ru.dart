@@ -670,11 +670,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Я согласен на ежемесячное продление. Используйте только тестовые банковские данные.';
 
   @override
-  String get serviceBillingChangeNote =>
-      'Без перерасчёта. Новый тариф действует после первого подтверждённого платежа. Уже созданное списание может помешать смене тарифа.';
+  String get billingUpgrade => 'Повысить тариф';
 
   @override
-  String get serviceBillingCancel => 'Отменить продление';
+  String get billingDowngrade => 'Понизить тариф';
+
+  @override
+  String get billingUndo => 'Отменить смену тарифа';
+
+  @override
+  String get billingReactivate => 'Возобновить подписку';
+
+  @override
+  String get billingDifference => 'Доплата';
+
+  @override
+  String get serviceBillingCancel => 'Отменить подписку';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'Во время пробного месяца тариф меняется сразу без изменения срока. Платное повышение действует после подтверждения доплаты, снижение с даты продления.';
 
   @override
   String get serviceBillingCancelNote =>

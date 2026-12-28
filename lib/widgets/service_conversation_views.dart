@@ -1051,8 +1051,27 @@ class _ConversationState extends State<ServiceConversationPage> {
     ];
     final header = ListTile(
       dense: true,
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(s.serviceChatLabel),
+      textColor: widget.embedded
+          ? Theme.of(context).colorScheme.onSurface
+          : Colors.white,
+      iconColor: widget.embedded
+          ? Theme.of(context).colorScheme.onSurface
+          : Colors.white,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text(switch (row['peerRole']) {
+        'worker' => s.worker,
+        'employer' => s.employer,
+        'service_provider' => s.serviceProviderRole,
+        _ =>
+          row['isProvider'] == true
+              ? s.serviceChatLabel
+              : s.serviceProviderRole,
+      }),
       leading: row.isEmpty
           ? null
           : _ChatAvatar(
@@ -1084,7 +1103,13 @@ class _ConversationState extends State<ServiceConversationPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: header, actions: actions),
+      appBar: AppBar(
+        titleSpacing: 0,
+        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFF11334D),
+        title: header,
+        actions: actions,
+      ),
       body: _body(row, thread),
     );
   }

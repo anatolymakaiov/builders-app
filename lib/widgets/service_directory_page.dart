@@ -1135,11 +1135,6 @@ class _DirectoryCard extends StatelessWidget {
                       _text(row, 'displayName'),
                       style: AppTypography.cardTitle,
                     ),
-                    if (row['sponsored'] == true)
-                      Text(
-                        s.servicesDirectorySponsored,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,

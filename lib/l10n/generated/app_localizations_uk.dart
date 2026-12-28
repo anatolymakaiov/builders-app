@@ -669,11 +669,26 @@ class AppLocalizationsUk extends AppLocalizations {
       'Погоджуюся на щомісячне поновлення. Використовуйте лише тестові банківські дані.';
 
   @override
-  String get serviceBillingChangeNote =>
-      'Без перерахунку. Новий тариф діє після першого підтвердженого платежу. Уже створене списання може перешкодити зміні тарифу.';
+  String get billingUpgrade => 'Підвищити тариф';
 
   @override
-  String get serviceBillingCancel => 'Скасувати продовження';
+  String get billingDowngrade => 'Знизити тариф';
+
+  @override
+  String get billingUndo => 'Скасувати зміну тарифу';
+
+  @override
+  String get billingReactivate => 'Поновити підписку';
+
+  @override
+  String get billingDifference => 'Доплата';
+
+  @override
+  String get serviceBillingCancel => 'Скасувати підписку';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'Під час пробного місяця тариф змінюється відразу без зміни строку. Платне підвищення діє після підтвердження доплати, зниження з дати поновлення.';
 
   @override
   String get serviceBillingCancelNote =>

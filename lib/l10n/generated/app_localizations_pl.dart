@@ -672,11 +672,26 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zgadzam się na automatyczne miesięczne odnowienie. Używaj wyłącznie testowych danych bankowych.';
 
   @override
-  String get serviceBillingChangeNote =>
-      'Bez rozliczenia proporcjonalnego. Nowe uprawnienia obowiązują po potwierdzeniu pierwszej płatności. Utworzone pobranie może uniemożliwić zmianę.';
+  String get billingUpgrade => 'Wyższy plan';
 
   @override
-  String get serviceBillingCancel => 'Anuluj odnowienie';
+  String get billingDowngrade => 'Niższy plan';
+
+  @override
+  String get billingUndo => 'Anuluj zmianę planu';
+
+  @override
+  String get billingReactivate => 'Wznów subskrypcję';
+
+  @override
+  String get billingDifference => 'Dopłata';
+
+  @override
+  String get serviceBillingCancel => 'Anuluj subskrypcję';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'W okresie próbnym zmiana jest natychmiastowa i nie zmienia daty końcowej. Wyższy plan po potwierdzeniu dopłaty, niższy od odnowienia.';
 
   @override
   String get serviceBillingCancelNote =>

@@ -1368,17 +1368,47 @@ abstract class AppLocalizations {
   /// **'I agree to automatic monthly renewal. Use only test bank details.'**
   String get serviceBillingTerms;
 
-  /// No description provided for @serviceBillingChangeNote.
+  /// No description provided for @billingUpgrade.
   ///
   /// In en, this message translates to:
-  /// **'No proration. The new benefits start after the first confirmed payment for the new plan. A charge already created by GoCardless may prevent the change.'**
-  String get serviceBillingChangeNote;
+  /// **'Upgrade'**
+  String get billingUpgrade;
+
+  /// No description provided for @billingDowngrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Downgrade'**
+  String get billingDowngrade;
+
+  /// No description provided for @billingUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel plan change'**
+  String get billingUndo;
+
+  /// No description provided for @billingReactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate subscription'**
+  String get billingReactivate;
+
+  /// No description provided for @billingDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional charge'**
+  String get billingDifference;
 
   /// No description provided for @serviceBillingCancel.
   ///
   /// In en, this message translates to:
-  /// **'Cancel renewal'**
+  /// **'Cancel subscription'**
   String get serviceBillingCancel;
+
+  /// No description provided for @serviceBillingChangeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'During the trial, benefits change immediately without changing the trial end. Paid upgrades start after confirmation of the difference. Downgrades start at renewal.'**
+  String get serviceBillingChangeNote;
 
   /// No description provided for @serviceBillingCancelNote.
   ///

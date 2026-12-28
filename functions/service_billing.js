@@ -4,6 +4,7 @@ const {serviceFeature} = require("./service_tester_access");
 const {sandboxTester} = require("./service_billing_environment");
 
 const {randomUUID} = require("node:crypto");
+const {quote} = require("./service_plan_changes");
 const {hash, plain} = require("./service_taxonomy");
 const {eligibleProvider, PRIVATE} = require("./service_provider_profiles");
 const {billState, TERMINATED, MANDATE_ENDED} = require("./service_billing_state");
@@ -109,7 +110,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const entitled = !!listing(grant, time) && (grant.source !== "gocardless_sandbox" || sandbox) && !bill?.suspended;
     const visibleUntil = entitled ? ms(grant.listingExpiresAt) : NaN;
     const expired = !entitled && [grant?.listingExpiresAt, paid?.endAt, complimentary?.endsAt].some((end) => ms(end) <= time);
-    const selected = paid?.contract ?? (grantActive && complimentary.sandbox ? complimentary.contract : bill?.contract);
+    const selected = (paid && bill.upgrade?.paymentId === paid.paymentId ? bill.upgrade.contract : paid?.contract) ?? (grantActive && complimentary.sandbox ? complimentary.contract : bill?.contract);
     const boundary = changeBoundary(bill, time);
     return {status: bill?.suspended ? "suspended" : futureGrant ? "pending" :
       entitled ? (complimentary?.kind === "trial" && grantActive ? "trial" : bill?.status === "cancelled" ? "cancelled" : "active") :
@@ -138,7 +139,10 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         (!bill?.attempt || bill.stopped === true) && !(ms(paid?.endAt) > time),
       canCancel: !bill?.stopped &&
         !!(bill?.billingRequestId || bill?.subscriptionId || bill?.attempt),
-      canChange: !!boundary && !bill.change && selected.id === bill.contract.id,
+      canChange: !!boundary && !bill.change && !bill.adjustment,
+      reactivating: !!bill?.stopped,
+      ...(bill?.adjustment ? {adjustment: {amount:bill.adjustment.amount, status:bill.adjustment.status,
+        plan:publicTerm(bill.adjustment.contract)}} : {}),
       canStart: !bill?.suspended && !bill?.change &&
         (!bill?.attempt || bill.stopped === true) && !grantActive && !futureGrant &&
         !(ms(paid?.endAt) > time),
@@ -162,7 +166,17 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const {flags, catalogue, bill, grant, checkout, allowed, uid} = await scope(request);
     const result = current(bill.data(), grant.data(), allowed);
     if (checkoutOrigin() && (!productionTest || sandboxTester(flags, uid))) result.canStartTrial = false;
-    return {...result, plans: plans(catalogue.data()).map(publicTerm),
+    const terms = plans(catalogue.data());
+    const quotes = {};
+    if (result.canChange && checkout && allowed) {
+      for (const option of terms) {
+        const q = quote(bill.data(), option, now(), result.changeDate);
+        if (q) quotes[option.id] = {action:q.action, amount:q.amount, date:q.date,
+          trial:q.trial, current:q.current, price:q.contract.amountPence,
+          review:hash([q.expected,q.date,q.boundary,q.contract.id,q.contract.version,q.amount].join(":"))};
+      }
+    }
+    return {...result, quotes, plans: terms.map(publicTerm),
       sandboxCheckout: checkout && allowed,
       sandboxTrialAvailable: (checkout || (productionTest && allowed)) &&
         await debitTrialAvailable(flags.ref.firestore, uid, bill.data()),
@@ -258,7 +272,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         end: ms(state.grant.endsAt), source: state.grant.sandbox ? "gocardless_sandbox" : state.grant.kind});
     }
     if (sandbox && state.coverage && ms(state.coverage.endAt) > now()) {
-      candidates.push({contract: state.coverage.contract, start: ms(state.coverage.startAt),
+      candidates.push({contract: state.upgrade?.paymentId === state.coverage.paymentId ? state.upgrade.contract : state.coverage.contract, start: ms(state.coverage.startAt),
         end: ms(state.coverage.endAt), source: "gocardless_sandbox"});
     }
     // Paid and complimentary periods do not overwrite one another. Grants are
@@ -303,7 +317,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         state = {attempt: randomUUID().replaceAll("-", ""), contract: plan,
           history: before.history ?? [], status: "pending", subscriptionId: null,
           mandateId: null, mandateStatus: null, customerId: null, billingRequestId: null, stopped: false,
-          cancelRequested: false, checkoutUrl: null, checkoutValidUntil: null, coverage: before.coverage ?? null,
+          cancelRequested: false, checkoutUrl: null, checkoutValidUntil: null, coverage: before.coverage ?? null, adjustment:null, upgrade:null,
           upcoming: null, effectiveAt: null, trialSetup: null, subscriptionStartedAt: null};
         if (ms(state.coverage?.endAt) > now()) {
           blocked("Cancel the current renewal and wait until the paid period ends before reactivating.");
@@ -373,12 +387,43 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         await save(patch, links, done ? event?.id : null);
       };
       if (userAction === "cancel") {
+        if (state.adjustment && !state.adjustment.id) blocked("Refresh the pending payment before cancellation.");
         await write({cancelRequested: true, status: "cancelled"});
       }
       if (!state.cancelRequested && (!provider(identity, profile) || state.suspended) &&
-          (state.change || !state.subscriptionId)) {
+          (state.change || state.adjustment || !state.subscriptionId)) {
         await write({status: "suspended"}, [], true);
         return;
+      }
+      if (state.adjustment || (state.upgrade && state.coverage && state.upgrade.paymentId === state.coverage.paymentId && ms(state.coverage.endAt) > now())) {
+        const a = state.adjustment || state.upgrade;
+        if (state.cancelRequested && state.adjustment?.id) {
+          const pending = (await remote.get("/payments/" + a.id)).payments;
+          if (!ours(pending, uid, a.attempt) || pending.links?.mandate !== a.mandate) mismatch();
+          if (["pending_submission","pending_customer_approval"].includes(pending.status)) {
+            await remote.post("/payments/" + a.id + "/actions/cancel", {}, "services-stop-" + a.id);
+          }
+        }
+        const payment = a.id ? (await remote.get("/payments/" + a.id)).payments :
+          (await remote.post("/payments", {payments: {amount: a.amount, currency: "GBP",
+            description: "STROYKA plan upgrade", links: {mandate: a.mandate},
+            metadata: meta(uid, a.attempt)}}, "services-adjust-" + a.attempt)).payments;
+        if (!valResource(payment?.id, "PM") || (a.id && a.id !== payment.id) ||
+            payment.links?.mandate !== a.mandate || !ours(payment, uid, a.attempt) ||
+            payment.currency !== "GBP" || payment.amount !== a.amount) mismatch();
+        const confirmed = ["confirmed", "paid_out"].includes(payment.status);
+        if (state.adjustment) {
+          const failed = state.cancelRequested || ["failed","cancelled","charged_back","customer_approval_denied"].includes(payment.status);
+          if (confirmed && !state.cancelRequested && !state.suspended && provider(identity, profile) &&
+              state.coverage?.paymentId === a.paymentId && ms(state.coverage.endAt) > now()) {
+            await write({adjustment: null, upgrade: {...a, id:payment.id},
+              change:{contract:a.contract, effectiveAt:a.effectiveAt, attempt:a.attempt}}, [payment.id]);
+          } else {
+            await write({adjustment: failed || confirmed ? null : {...a,id:payment.id,status:payment.status}}, [payment.id]);
+          }
+        } else if (!confirmed) {
+          await write({upgrade:null});
+        }
       }
       if (state.change && state.cancelRequested) {
         // Only discover a replacement if an earlier execution tried creating
@@ -396,11 +441,21 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       }
       if (state.change) {
         const {contract, effectiveAt, attempt} = state.change;
+        if (!state.change.creating && !state.change.cancelling) {
+          const scheduled = await remote.get("/payments?subscription="+state.subscriptionId+"&limit=100");
+          if (effectiveAt <= dateKey(now()) || scheduled.payments.some(item=>item.charge_date >= effectiveAt &&
+              !["cancelled","failed","charged_back"].includes(item.status))) {
+            await write({change:null});
+            blocked("Renewal has already been scheduled.");
+          }
+          await write({change:{...state.change,cancelling:true}});
+        }
         await cancelRemote(uid, state, remote);
         if (!state.change.creating) await write({change: {...state.change, creating: true}});
         const replacement = {...state, contract, attempt};
         const subscriptionId = await createSubscription(uid, replacement, remote, effectiveAt);
         await write({contract, attempt, subscriptionId, change: null, stopped: false,
+          ...(state.grant?.sandbox && !state.coverage ? {grant:{...state.grant,contract}} : {}),
           effectiveAt, billingRequestId: null, checkoutUrl: null}, [subscriptionId]);
       }
       if (!state.subscriptionId && state.billingRequestId) {
@@ -529,9 +584,10 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
             state.change.effectiveAt !== date) blocked("A change is already pending.");
         return;
       }
-      if (changeBoundary(state, now()) !== date || state.contract.id === plan.id ||
-          (state.grant?.sandbox && ms(state.grant.endsAt) > now() && state.grant.contract.id !== state.contract.id)) {
-        blocked("Choose a different plan for the next paid period.");
+      if (state.change || state.adjustment || changeBoundary(state, now()) !== date) blocked("Refresh before changing plans.");
+      const q = quote(state, plan, now(), date);
+      if (!q || request.data.review !== hash([q.expected,q.date,q.boundary,q.contract.id,q.contract.version,q.amount].join(":"))) {
+        blocked("Review the updated plan and amount before confirming.");
       }
       const remote = api();
       const sub = await remoteSubscription(uid, state, remote);
@@ -552,10 +608,16 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
         if (current.coverage || current.status !== "pending" || (current.upcoming || sub.start_date) !== date ||
             changeBoundary(state, now()) !== date) blocked("Trial schedule changed. Refresh before confirming.");
       } else if (!current.coverage || current.coverage.paymentId !== state.coverage?.paymentId ||
-          dateKey(current.coverage.end) !== date) {
+          dateKey(current.coverage.end ?? ms(current.coverage.endAt)) !== date) {
         blocked("Payment status has changed. Refresh before confirming.");
       }
-      await save({change: {attempt: randomUUID().replaceAll("-", ""), contract: plan, effectiveAt: date}});
+      const intent = {attempt:randomUUID().replaceAll("-", ""),contract:q.contract,effectiveAt:date};
+      if (q.amount) {
+        await save({adjustment:{...intent,amount:q.amount,mandate:state.mandateId,
+          paymentId:state.coverage.paymentId,status:"pending"}});
+      } else {
+        await save({change:intent});
+      }
     });
     await reconcile(db, uid);
     return status(request);
@@ -634,9 +696,9 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       let id = links?.billing_request || links?.subscription || links?.mandate;
       if (!id && type === "payments" && valResource(links?.payment, "PM")) {
         const payment = (await api().get("/payments/" + links.payment)).payments;
-        id = payment?.links?.subscription;
+        id = payment?.links?.subscription || links.payment;
       }
-      if (!valResource(id, "BRQ") && !valResource(id, "SB") && !valResource(id, "MD")) continue;
+      if (!valResource(id, "BRQ") && !valResource(id, "SB") && !valResource(id, "MD") && !valResource(id, "PM")) continue;
       const uid = (await resource(db, id).get()).get("uid");
       if (valId(uid)) await reconcile(db, uid, event);
     }

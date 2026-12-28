@@ -6,7 +6,7 @@ import 'service_taxonomy_repository.dart';
 class ServiceBillingRepository {
   static const internalNativeSandbox =
       !kIsWeb &&
-      const String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct' &&
+      String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct' &&
       bool.fromEnvironment('STROYKA_INTERNAL_SERVICES_SANDBOX');
 
   ServiceBillingRepository({TaxonomyCall? call})
@@ -26,8 +26,10 @@ class ServiceBillingRepository {
   };
 
   Future<Map<String, dynamic>>? _reading;
-  Future<Map<String, dynamic>> status() => _reading ??=
-      _call('getServiceProviderBilling', _testContext).whenComplete(()=>_reading=null);
+  Future<Map<String, dynamic>> status() => _reading ??= _call(
+    'getServiceProviderBilling',
+    _testContext,
+  ).whenComplete(() => _reading = null);
   Future<Map<String, dynamic>> startTrial(Map plan) => _call(
     'startServiceProviderTrial',
     {'planId': plan['id'], 'version': plan['version'], 'accepted': true},
@@ -69,12 +71,13 @@ class ServiceBillingRepository {
     return url;
   }
 
-  Future<Map<String, dynamic>> change(Map plan, String date) =>
+  Future<Map<String, dynamic>> change(Map plan, String date, String review) =>
       _call('changeServiceProviderSandboxPlan', {
         ..._testContext,
         'planId': plan['id'],
         'version': plan['version'],
         'date': date,
+        'review': review,
         'accepted': true,
       });
 

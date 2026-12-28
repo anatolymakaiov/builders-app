@@ -68,7 +68,12 @@ function fakeSandbox() {
     calls++;
     if (operations.has(idempotency)) return operations.get(idempotency);
     let result;
-    if (path === "/billing_requests") {
+    if (path === "/payments") {
+      const id = "PMADJ" + objects.size;
+      const item = {...payload.payments,id,status:"pending_submission"};
+      objects.set(id,item);
+      result = {payments:item};
+    } else if (path === "/billing_requests") {
       const id = "BRQ" + (objects.size + 1);
       const request = {id, status: "pending", metadata: payload.billing_requests.metadata, links: {}};
       objects.set(id, request);
@@ -218,13 +223,24 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await status()).sandboxTrialAvailable, false);
     assert.equal((await status()).accessGrant.startsAt, clock);
     await event("EV002A", "mandates", {mandate: "MD101"}, "active");
-    const organic = (await rec.get()).get("subscriptionId");
+    let organic = (await rec.get()).get("subscriptionId");
     assert.ok(organic.startsWith("SB"));
     assert.equal(remote.objects.get(organic).start_date, "2027-02-02");
     assert.equal((await status()).status, "trial");
     assert.equal((await status()).canChange, true);
     assert.equal((await status()).changeDate, "2027-02-02");
-    // Keep the subsequent confirmed-charge sequence on the original plan.
+    const originalEnd = (await status()).accessGrant.endsAt;
+    for (const id of ["service_professional","service_featured","service_basic"]) {
+      const before = await status();
+      assert.equal(before.quotes[id].amount,0);
+      const after = await billing.change(req("owner",{planId:id,version:1,accepted:true,
+        date:before.changeDate,review:before.quotes[id].review}));
+      assert.equal(after.currentPlan.id,id);
+      assert.equal(after.accessGrant.endsAt,originalEnd);
+      assert.equal(remote.objects.get(organic).status,"cancelled");
+      organic = (await rec.get()).get("subscriptionId");
+      assert.equal(remote.objects.get(organic).start_date,"2027-02-02");
+    }
     // A date mismatch must leave the active trial and mandate untouched.
     await assert.rejects(billing.change(req("owner", {planId:"service_featured", version:1,
       accepted:true, date:"2027-02-01"})), {code:"failed-precondition"});
@@ -254,8 +270,8 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await status()).currentPlan.amountPence, 1900);
     assert.equal((await status()).plans.find((p) => p.id === "service_basic").amountPence, 2100);
 
-    const change = (id, version, day) => billing.change(req("owner", {
-      planId: id, version, accepted: true, date: day,
+    const change = async (id, version, day) => billing.change(req("owner", {
+      planId: id, version, accepted: true, date: day, review:(await status()).quotes[id]?.review,
     }));
     first.status = "failed";
     await event("EV004", "payments", {subscription: organic}, "failed");
@@ -265,14 +281,21 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await status()).status, "past_due");
     first.status = "paid_out";
     await event("EV006", "payments", {subscription: organic}, "paid_out");
-    const upgraded = await change("service_featured", 1, "2027-03-02");
-    assert.equal(upgraded.currentPlan.id, "service_basic");
-    assert.equal(upgraded.nextPlan.id, "service_featured");
-    assert.equal(upgraded.nextPlan.amountPence, 7900);
+    const pendingUpgrade = await change("service_featured", 1, "2027-03-02");
+    assert.equal(pendingUpgrade.currentPlan.id, "service_basic");
+    const adjustment = (await rec.get()).get("adjustment");
+    assert.equal(adjustment.amount,6000);
+    assert.equal(remote.objects.get(organic).status,"active");
+    remote.objects.get(adjustment.id).status = "confirmed";
+    await event("EV006B","payments",{payment:adjustment.id},"confirmed");
+    const upgraded = await status();
+    assert.equal(upgraded.currentPlan.id, "service_featured");
+    assert.equal(upgraded.nextPlan, null);
+    assert.equal(upgraded.currentPlan.amountPence, 7900);
     assert.equal(remote.objects.get(organic).status, "cancelled");
     const featured = (await rec.get()).get("subscriptionId");
     assert.equal(remote.objects.get(featured).start_date, "2027-03-02");
-    assert.equal((await grant()).featured, false);
+    assert.equal((await grant()).featured, true);
     clock = date("2027-03-02");
     payment("PM102", featured, "2027-03-02", "confirmed");
     remote.objects.get(featured).upcoming_payments = [{charge_date: "2027-04-02", amount: 7900}];
@@ -282,6 +305,11 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     await db.doc("service_provider_media/owner/items/photo").set({kind: "gallery"});
     await change("service_basic", 2, "2027-04-02");
     assert.equal((await grant()).gallery, true);
+    assert.equal((await status()).quotes.service_featured.action,"undo");
+    const restored = await change("service_featured",1,"2027-04-02");
+    assert.equal(restored.nextPlan,null);
+    assert.equal(restored.currentPlan.id,"service_featured");
+    await change("service_basic",2,"2027-04-02");
     const downgraded = (await rec.get()).get("subscriptionId");
     clock = date("2027-04-02");
     payment("PM103", downgraded, "2027-04-02", "paid_out");

@@ -374,7 +374,7 @@ void main() {
       expect(find.text('Subscribe'), findsNothing);
       expect(find.text('Directory listing'), findsNWidgets(3));
       expect(find.text('Customer reviews'), findsNWidgets(3));
-      expect(find.byIcon(Icons.check), findsNWidgets(11));
+      expect(find.byIcon(Icons.check), findsNWidgets(10));
       expect(calls, ['getServiceProviderBilling']);
       expect(find.text('Open GoCardless'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -555,14 +555,14 @@ void main() {
       ]) {
         expect(find.text(action), findsNothing);
       }
-      await tester.tap(find.text('Cancel renewal'));
+      await tester.tap(find.text('Cancel subscription'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.widgetWithText(OutlinedButton, 'Cancel renewal'),
+          matching: find.widgetWithText(OutlinedButton, 'Cancel subscription'),
         ),
       );
       await tester.pumpAndSettle();

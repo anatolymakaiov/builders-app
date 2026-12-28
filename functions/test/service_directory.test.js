@@ -24,7 +24,7 @@ test("rating orders confirmed scores ahead of unrated organic results without re
   ];
   const sort = (mode) => [...rows].sort((a, b) => order(sortKey(a, mode), sortKey(b, mode)))
     .map((row) => row.providerId);
-  assert.deepEqual(sort("rating"), ["sponsored", "rated", "unrated"]);
+  assert.deepEqual(sort("rating"), ["rated", "unrated", "sponsored"]);
   assert.deepEqual(sort("distance"), ["sponsored", "unrated", "rated"]);
 });
 
@@ -143,9 +143,9 @@ test("directory uses indexed geography, relevancy, live grants and safe projecti
     await provider("no_listing", {entitlement: {status: "active", listing: false, listingExpiresAt: ends}});
     let result = await call("search", "worker", local);
     assert.deepEqual(result.items.map((row) => row.providerId),
-      ["sponsor_near", "sponsor_next", "normal"]);
-    assert.equal(result.items[0].sponsored, true);
-    assert.ok(result.items[1].distanceMiles > result.items[0].distanceMiles);
+      ["sponsor_near", "normal", "sponsor_next"]);
+    assert.equal(result.items[0].sponsored, undefined);
+    assert.ok(result.items[2].distanceMiles > result.items[0].distanceMiles);
     assert.equal((await call("search", "employer", {...local, radius: 5})).items.length, 2);
     assert.deepEqual((await call("search", "employer", {...local, origin: manchester})).items
       .map((row) => row.providerId), ["sponsor_far"]);

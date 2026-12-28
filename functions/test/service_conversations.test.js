@@ -78,6 +78,7 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     await assert.rejects(chat.send(call("worker", {...first, text: " "})), {code: "invalid-argument"});
     await assert.rejects(chat.send(call("worker", {...first, serviceId: "invented_service"})), {code: "invalid-argument"});
     assert.equal((await db.doc(threadPath).get()).exists, false);
+    await Promise.all(["worker","provider"].map((id)=>db.doc("account_link_members/"+id).set({groupId:"test-group"})));
     const general = await chat.send(call("employer", {providerId: "provider", text: "General enquiry", nonce: nonce(1)}));
     assert.equal((await db.doc(`service_conversations/${general.conversationId}`).get()).get("service"), null);
     assert.equal((await db.doc(`${inboxPath("provider")}/${general.conversationId}`).get()).get("peerName"), "Actual Construction");

@@ -188,9 +188,9 @@ test("Services integration: register, curate, publish, review, change entitlemen
     assert.equal((await call(workspace.get, "owner")).publication.status, "published");
     await call(billing.changeAdmin, "admin", {type: "grant", providerId: "owner", kind: "testing", planId: "service_featured",
       startsAt: now(), endsAt: now() + day, reason: "Verify plan entitlement change"});
-    assert.equal((await search(added.id)).items[0].sponsored, true);
+    assert.equal((await search(added.id)).items[0].sponsored, undefined);
     await action("suspendSponsored");
-    assert.equal((await search(added.id)).items[0].sponsored, false);
+    assert.equal((await search(added.id)).items[0].sponsored, undefined);
     await call(taxonomy.put, "admin", {entry: {...entry, active: false, replacementId: added.id}, createOnly: false});
     assert.equal((await publicProfile()).services.filter((item) => item.id === added.id).length, 1);
     time += day + 1;

@@ -398,7 +398,7 @@ void main() {
         await tester.tap(find.text(s.servicesDirectoryFind));
         await tester.pumpAndSettle();
         expect(repo.searches.single, {'mode': 'online'});
-        expect(find.text(s.servicesDirectorySponsored), findsOneWidget);
+        expect(find.text(s.servicesDirectorySponsored), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }

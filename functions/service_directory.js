@@ -92,7 +92,7 @@ function matchedServices(projection, services, filters, termIds, approvals, now)
 
 function sortKey(row, sort = "distance") {
   const orderValue = sort === "rating" ? -(row.rating ?? 0) : row.distanceMiles ?? 0;
-  return [row.sponsored ? 0 : 1, orderValue,
+  return [0, orderValue,
     normalize(row.displayName), row.providerId];
 }
 
@@ -332,7 +332,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
         townCity: profile.location?.townCity ?? "", distanceMiles: within.get(profile.providerId),
         online: profile.online === true, spokenLanguages: profile.spokenLanguages ?? "",
         services: matched.slice(0, 4).map(brief), rating, reviewCount: count,
-        sponsored: grant.featured, logo: media.logo});
+        logo: media.logo});
     }
     results.sort((a, b) => order(sortKey(a, sort), sortKey(b, sort)));
     const remaining = after ? results.filter((row) => order(sortKey(row, sort), after) > 0) : results;

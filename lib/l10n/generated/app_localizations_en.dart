@@ -666,11 +666,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'I agree to automatic monthly renewal. Use only test bank details.';
 
   @override
-  String get serviceBillingChangeNote =>
-      'No proration. The new benefits start after the first confirmed payment for the new plan. A charge already created by GoCardless may prevent the change.';
+  String get billingUpgrade => 'Upgrade';
 
   @override
-  String get serviceBillingCancel => 'Cancel renewal';
+  String get billingDowngrade => 'Downgrade';
+
+  @override
+  String get billingUndo => 'Cancel plan change';
+
+  @override
+  String get billingReactivate => 'Reactivate subscription';
+
+  @override
+  String get billingDifference => 'Additional charge';
+
+  @override
+  String get serviceBillingCancel => 'Cancel subscription';
+
+  @override
+  String get serviceBillingChangeNote =>
+      'During the trial, benefits change immediately without changing the trial end. Paid upgrades start after confirmation of the difference. Downgrades start at renewal.';
 
   @override
   String get serviceBillingCancelNote =>

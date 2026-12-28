@@ -331,7 +331,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     if (mounted) _note('${s.servicesCompanyLookup}: $url');
   }
 
-  Future<void> _loadMedia() async {
+  Future<void>? _mediaRequest;
+  Future<void> _loadMedia() =>
+      _mediaRequest ??= _readMedia().whenComplete(() => _mediaRequest = null);
+
+  Future<void> _readMedia() async {
     try {
       final revision = ++_mediaRevision;
       final media = await _repo.media();
@@ -767,9 +771,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     _top();
   }
 
+  Future<ProviderWorkspace>? _readWorkspace;
   Future<void> _refreshPublication({Map<String, dynamic>? billing}) async {
     try {
-      final updated = await _repo.get();
+      final updated = await (_readWorkspace ??= _repo.get().whenComplete(
+        () => _readWorkspace = null,
+      ));
       if (!mounted || _editingProfile || _busy || _savingPhotos) return;
       setState(() {
         _workspace = updated;
@@ -783,6 +790,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
     }
   }
 
+  DateTime? _lastProfileRead;
   void _openProfile() {
     setState(() {
       _tab = 3;
@@ -793,10 +801,14 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _billingStatus ??= _billingRepo.status().onError((_, __) => {});
       }
     });
-    if (widget.repository == null) {
-      unawaited(_refreshPublication());
+    final last = _lastProfileRead;
+    if (last == null ||
+        DateTime.now().difference(last).inSeconds >= 30 ||
+        _mediaError) {
+      _lastProfileRead = DateTime.now();
+      if (widget.repository == null) unawaited(_refreshPublication());
+      unawaited(_loadMedia());
     }
-    _loadMedia();
     _top();
   }
 
@@ -946,7 +958,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                       future: _bytes(item.id),
                       builder: (_, snapshot) => snapshot.data == null
                           ? const Icon(Icons.image_outlined)
-                          : Image.memory(snapshot.data!, fit: BoxFit.cover),
+                          : Image.memory(
+                              snapshot.data!,
+                              cacheWidth: 288,
+                              fit: BoxFit.cover,
+                            ),
                     ),
                   ),
                   if (editing)
@@ -967,7 +983,11 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                 children: [
                   SizedBox.square(
                     dimension: 96,
-                    child: Image.memory(entry.value.bytes, fit: BoxFit.cover),
+                    child: Image.memory(
+                      entry.value.bytes,
+                      cacheWidth: 288,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                   if (entry.value.uploading) const LinearProgressIndicator(),
                   if (entry.value.failed && editing)
@@ -1622,8 +1642,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                           for (final page in [1, 2, 3])
                             if (!complete
                                 ? page != 3
-                                : page != _tab &&
-                                      (!_visited.contains(page) || page == 3))
+                                : page != _tab && !_visited.contains(page))
                               const SizedBox.shrink()
                             else
                               Align(

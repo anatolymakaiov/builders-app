@@ -44,7 +44,6 @@ List<String> _features(AppLocalizations s, Map plan) {
     ],
     if (features['gallery'] == true) s.serviceBillingGallery,
     if (features['statistics'] == true) s.serviceReviewStats,
-    if (features['sponsored'] == true) s.serviceBillingSponsored,
   ];
 }
 
@@ -120,6 +119,7 @@ class _BillingState extends State<ServiceBillingPanel>
   }) async {
     if (_busy) return;
     final background = retry && _state != null;
+    final initial = _state;
     _retry?.cancel();
     if (!retry) _attempts = 0;
     setState(() {
@@ -130,7 +130,7 @@ class _BillingState extends State<ServiceBillingPanel>
       var data = await (operation ?? _repo.status)();
       if (operation == null &&
           data['sandboxManagement'] == true &&
-          data['status'] == 'pending') {
+          (data['status'] == 'pending' || data['adjustment'] != null)) {
         // A webhook may still hold the billing lease when the browser returns.
         // Keep the server's pending state visible even if reconciliation fails.
         if (!background) _publish(data);
@@ -138,7 +138,9 @@ class _BillingState extends State<ServiceBillingPanel>
         data = await _repo.refresh();
       }
       if (mounted) {
-        if (!background || !_busy) _publish(data);
+        if (!background || (!_busy && identical(initial, _state))) {
+          _publish(data);
+        }
       }
     } catch (error) {
       if (!mounted || background) return;
@@ -160,7 +162,7 @@ class _BillingState extends State<ServiceBillingPanel>
           widget.active &&
           !_busy &&
           _state?['sandboxManagement'] == true &&
-          _state?['status'] == 'pending' &&
+          (_state?['status'] == 'pending' || _state?['adjustment'] != null) &&
           !(_state?['directDebit'] == true &&
               _state?['subscriptionStartedAt'] == null) &&
           _attempts < 3) {
@@ -210,13 +212,21 @@ class _BillingState extends State<ServiceBillingPanel>
         data['sandbox'] == true;
   }
 
+  String _action(AppLocalizations s, Map? q) => switch (q?['action']) {
+    'upgrade' => s.billingUpgrade,
+    'downgrade' => s.billingDowngrade,
+    'undo' => s.billingUndo,
+    _ => s.serviceBillingChange,
+  };
+
   Future<void> _select(Map plan, {bool change = false}) async {
     if (_busy) return;
     final checkout = _canCheckout(_state);
     final s = mobileStrings(context);
     final when = _state?['changeDate'] as String?;
     final trial = _state?['sandboxTrialAvailable'] == true;
-    if (change && (when == null || !checkout)) return;
+    final q = (_state?['quotes'] as Map?)?[plan['id']] as Map?;
+    if (change && (when == null || !checkout || q == null)) return;
     final resume =
         _state?['canResume'] == true &&
         (_state?['currentPlan'] as Map?)?['id'] == plan['id'];
@@ -264,19 +274,23 @@ class _BillingState extends State<ServiceBillingPanel>
       return;
     }
     final accepted = await _consent(
-      change ? billingPlanName(s, plan['id']) : s.servicesConfirmSubscription,
-      '${_price(plan)} / ${s.servicesBillingMonth}',
       change
-          ? '${s.serviceBillingEffective}: ${_date(when)}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}'
+          ? "${billingPlanName(s, q?['current'])} → ${billingPlanName(s, plan['id'])}"
+          : s.servicesConfirmSubscription,
+      "${_price(change ? {'amountPence': q?['price']} : plan)} / ${s.servicesBillingMonth}",
+      change
+          ? "${s.billingDifference}: ${_price({'amountPence': q?['amount']})}\n${s.serviceBillingEffective}: ${_date(q?['action'] == 'downgrade' ? when : q?['date'])}\n${s.serviceBillingChangeNote}\n\n${s.serviceBillingTerms}"
           : s.serviceBillingTerms,
-      change ? s.serviceBillingChange : s.servicesContinueGoCardless,
+      change ? _action(s, q) : s.servicesContinueGoCardless,
       details: change
           ? null
           : '${billingPlanName(s, plan['id'])}\n${s.servicesDueToday}: \u00a30\n${trial ? '${s.servicesTrialDuration}\n${s.servicesEstimatedFirstPayment}: ${_date(_state?['estimatedFirstTrialCharge']).isEmpty ? s.servicesPaymentDatePending : _date(_state?['estimatedFirstTrialCharge'])}\n${s.servicesSandboxTrialConsent}\n' : '${s.serviceBillingRenewal}: ${s.servicesPaymentDatePending}\n'}${s.servicesDirectDebit}\n${s.servicesMonthlyRenewal}\n${s.serviceBillingCancelNote}\n\n${s.servicesCheckoutRedirect}',
     );
     if (!mounted || !accepted) return;
     if (change) {
-      await _load(operation: () => _repo.change(plan, when!));
+      await _load(
+        operation: () => _repo.change(plan, when!, q!['review'] as String),
+      );
       return;
     }
     if (_busy) return;
@@ -438,9 +452,14 @@ class _BillingState extends State<ServiceBillingPanel>
             Text(
               '${data['entitled'] == true ? s.serviceBillingCurrent : s.pending}: ${billingPlanName(s, active['id'])} · ${_price(active)} / ${s.servicesBillingMonth}',
             ),
+          if (data['adjustment'] case final Map pendingCharge)
+            Text(
+              "${s.pending}: ${billingPlanName(s, (pendingCharge['plan'] as Map)['id'])} · ${_price({'amountPence': pendingCharge['amount']})}",
+            ),
           if (next != null)
             Text(
-              '${s.serviceBillingNext}: ${billingPlanName(s, next['id'])} · ${_price(next)} / ${s.serviceBillingMonthly}',
+              '${s.serviceBillingNext}: ${billingPlanName(s, next['id'])} · ${_price(next)} / ${s.serviceBillingMonthly} · ${s.serviceBillingEffective}: ${_date(data['effectiveDate'] ?? data['changeDate'])}',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           if (grantPlan != null)
             Text(
@@ -601,7 +620,10 @@ class _BillingState extends State<ServiceBillingPanel>
                                         ? null
                                         : () => _select(plan),
                                     child: Text(
-                                      data['sandboxTrialAvailable'] == true
+                                      data['reactivating'] == true
+                                          ? s.billingReactivate
+                                          : data['sandboxTrialAvailable'] ==
+                                                true
                                           ? s.servicesStartFreeTrial
                                           : s.servicesSubscribe,
                                     ),
@@ -618,12 +640,19 @@ class _BillingState extends State<ServiceBillingPanel>
                                   ),
                                 if (browser &&
                                     data['canChange'] == true &&
-                                    active?['id'] != plan['id'])
+                                    (data['quotes'] as Map?)?[plan['id']] !=
+                                        null)
                                   OutlinedButton(
                                     onPressed: _busy
                                         ? null
                                         : () => _select(plan, change: true),
-                                    child: Text(s.serviceBillingChange),
+                                    child: Text(
+                                      _action(
+                                        s,
+                                        (data['quotes'] as Map)[plan['id']]
+                                            as Map?,
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),

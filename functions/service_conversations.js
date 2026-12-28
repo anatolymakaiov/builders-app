@@ -149,13 +149,13 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         if ((thread && !member(thread, uid)) || thread?.blockedBy?.length || (direct && !thread)) denied();
         if (messageDoc.exists) return false;
         if (!direct) {
-          const [grant, flags, sourceLink, providerLink] = await tx.getAll(
-            db.doc("service_provider_entitlements/" + provider), db.doc("feature_flags/stroyka_services"),
-            db.doc("account_link_members/" + customer), db.doc("account_link_members/" + provider));
+          // Linking does not transfer chat membership. Messages are addressed
+          // to distinct roles and UIDs, unlike public reviews.
+          const [grant, flags] = await tx.getAll(
+            db.doc("service_provider_entitlements/" + provider), db.doc("feature_flags/stroyka_services"));
           if (!listing || fresh[2].get("publicationState") !== "published" || fresh[2].get("listingSuspended") === true ||
             !currentListing(grant.data(), time) || !serviceFeature(flags, "catalogue") || !serviceFeature(flags, "publicDirectory") ||
-            !sandboxVisible(grant.data(), flags, provider, customer) ||
-            (sourceLink.get("groupId") && sourceLink.get("groupId") === providerLink.get("groupId"))) denied();
+            !sandboxVisible(grant.data(), flags, provider, customer)) denied();
         }
         const sameDay = usage.get("day") === day;
         const sent = sameDay ? usage.get("messages") || 0 : 0;
@@ -183,6 +183,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         for (const [owner, peer, ownerRef, snapshot] of [[uid, receiver, ownInbox, ownDoc],
           [receiver, uid, otherInbox, otherDoc]]) {
           tx.set(ownerRef, {conversationId: id, peerId: peer, peerName: names[peer], type: "service",
+            peerRole: peer === provider ? "service_provider" : fresh[1].get("role"),
             isProvider: owner === provider, peerAvatar: peer === customer ? customerIdentity.avatarUrl || null : null,
             providerLogo: peer === provider ? providerLogo : null, service,
             searchTerms: searchTerms(names[peer], service?.name),
