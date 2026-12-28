@@ -338,11 +338,11 @@ void main() {
       'getServiceProviderBilling',
       'startServiceProviderSandboxBilling',
       'getServiceProviderBilling', // Status after launching the external browser.
-      'getServiceProviderBilling',
+      // Reconcile immediately on resume without a redundant status read.
       'refreshServiceProviderSandboxBilling',
     ]);
     expect(find.text('Pending'), findsNothing);
-    expect(contexts, [true, true, true, true, true]);
+    expect(contexts, [true, true, true, true]);
     expect(find.text('Trial active'), findsOneWidget);
   }, skip: !ServiceBillingRepository.internalNativeSandbox);
 

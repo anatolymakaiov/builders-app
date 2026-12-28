@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,7 +12,8 @@ import 'service_taxonomy_repository.dart';
 
 class ServiceDirectoryRepository {
   ServiceDirectoryRepository({TaxonomyCall? call, GeocodingService? geocoding})
-    : _geocoding = geocoding ?? GeocodingService(),
+    : _real = call == null,
+      _geocoding = geocoding ?? GeocodingService(),
       _call =
           call ??
           ((name, data) async {
@@ -20,6 +23,9 @@ class ServiceDirectoryRepository {
             return Map<String, dynamic>.from(response.data as Map);
           });
 
+  final bool _real;
+  String? _viewer;
+  final _cachedImages = <String, Future<Uint8List>>{};
   final TaxonomyCall _call;
   final GeocodingService _geocoding;
 
@@ -82,13 +88,42 @@ class ServiceDirectoryRepository {
   Future<Map<String, dynamic>> profile(String id) =>
       _call('getServiceDirectoryProfile', {'providerId': id});
 
-  Future<Uint8List> image(String provider, String id) async => base64Decode(
-    (await _call('getServiceDirectoryImage', {
-          'providerId': provider,
-          'id': id,
-        }))['jpegBase64']
-        as String,
-  );
+  Future<Uint8List> image(String provider, String id) async {
+    if (!_real) return _fetchImage(provider, id);
+    final viewer = FirebaseAuth.instance.currentUser?.uid;
+    if (viewer == null) throw StateError('Authentication required');
+    if (_viewer != viewer) {
+      _cachedImages.clear();
+      _viewer = viewer;
+    }
+    final key = '$viewer:$provider:$id';
+    if (_cachedImages.length >= 16 && !_cachedImages.containsKey(key)) {
+      _cachedImages.remove(_cachedImages.keys.first);
+    }
+    final read = _cachedImages.putIfAbsent(
+      key,
+      () => _fetchImage(provider, id),
+    );
+    try {
+      final data = await read;
+      if (FirebaseAuth.instance.currentUser?.uid != viewer) {
+        throw StateError('Account changed');
+      }
+      return data;
+    } catch (_) {
+      if (identical(_cachedImages[key], read)) _cachedImages.remove(key);
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _fetchImage(String provider, String id) async =>
+      base64Decode(
+        (await _call('getServiceDirectoryImage', {
+              'providerId': provider,
+              'id': id,
+            }))['jpegBase64']
+            as String,
+      );
 
   Future<void> report(String provider, String reason, String note) async =>
       _call('reportServiceDirectoryProvider', {

@@ -15,6 +15,7 @@ Future<void> showAccountSwitcher(
   required bool web,
   required Future<void> Function() onCreateNewAccount,
 }) async {
+  FocusManager.instance.primaryFocus?.unfocus();
   final content = _AccountSwitcher(
     web: web,
     onCreateNewAccount: onCreateNewAccount,
@@ -357,6 +358,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
       error = null;
     });
     try {
+      FocusManager.instance.primaryFocus?.unfocus();
       await service.switchTo(uid);
       if (mounted) Navigator.pop(context);
     } catch (switchError) {

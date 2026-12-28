@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'service_taxonomy_repository.dart';
 
 class ServiceBillingRepository {
+  // Store binaries do not opt in. The callable still verifies the account
+  // and the server's own Sandbox access list on every payment operation.
   static const internalNativeSandbox =
       !kIsWeb &&
       String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct' &&
@@ -52,7 +54,7 @@ class ServiceBillingRepository {
   }
 
   Future<Map<String, dynamic>> cancel() =>
-      _call('cancelServiceProviderSandboxBilling', {});
+      _call('cancelServiceProviderSandboxBilling', _testContext);
 
   Future<Uri> start(Map plan) async {
     final result = await _call('startServiceProviderSandboxBilling', {

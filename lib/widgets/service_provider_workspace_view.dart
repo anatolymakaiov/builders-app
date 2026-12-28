@@ -121,7 +121,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
   late final _repo =
       widget.repository ??
       ServiceProviderWorkspaceRepository(ownerUid: widget.uid);
-  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
+  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository.shared;
   Future<void> _signOut() async {
     if (widget.repository == null) {
       await NotificationService.releaseServiceConversationDevice(widget.uid);
@@ -212,6 +212,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         _needsCreation = false;
         await ServiceProviderRegistrationIntent.clear();
       }
+      if (widget.repository == null) unawaited(_loadMedia());
       final loaded = await _repo.get();
       if (!mounted) return;
       if (loaded.completed && widget.repository == null) {

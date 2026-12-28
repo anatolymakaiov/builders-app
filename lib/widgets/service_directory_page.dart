@@ -46,8 +46,20 @@ class ServiceDirectoryEntry extends StatefulWidget {
 
 class _EntryState extends State<ServiceDirectoryEntry> {
   late final _repository = widget.repository ?? ServiceDirectoryRepository();
-  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
+  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository.shared;
   late final _available = _repository.available().onError((_, __) => false);
+  @override
+  void initState() {
+    super.initState();
+    if (widget.catalogue == null && widget.repository == null) {
+      _available
+          .then((allowed) async {
+            if (allowed && mounted) await _catalogue.categories();
+          })
+          .catchError((Object _) {});
+    }
+  }
+
   late final _authIds =
       widget.authIds ??
       FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
@@ -152,7 +164,7 @@ class ServiceDirectoryPage extends StatefulWidget {
 
 class _DirectoryState extends State<ServiceDirectoryPage> {
   static const _radii = [5, 10, 25, 50, 100];
-  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository();
+  late final _catalogue = widget.catalogue ?? ServiceTaxonomyRepository.shared;
   final _query = TextEditingController();
   final _location = TextEditingController();
   final _language = TextEditingController();

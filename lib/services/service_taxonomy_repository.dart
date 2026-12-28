@@ -10,6 +10,7 @@ typedef TaxonomyCall = Future<Map<String, dynamic>> Function(
 
 /// Shared by native and browser consumers; both query the same central catalogue.
 class ServiceTaxonomyRepository {
+  static final ServiceTaxonomyRepository shared = ServiceTaxonomyRepository();
   ServiceTaxonomyRepository({
     FirebaseFunctions? functions,
     FirebaseAuth? auth,
@@ -33,6 +34,7 @@ class ServiceTaxonomyRepository {
   final String? Function() _accountId;
   final DateTime Function() _clock;
   final _cache = <String, ({DateTime until, ServiceTaxonomyPage page})>{};
+  final _pending = <String, Future<ServiceTaxonomyPage>>{};
   String? _cachedAccount;
 
   Future<ServiceTaxonomyPage> categories({
@@ -94,22 +96,34 @@ class ServiceTaxonomyRepository {
     }
     final cacheable =
         query == null && cursor == null && account != null && !includeInactive;
-    final key = '${parentId ?? 'root'}:$limit';
+    final key = '$account:$parentId:$rootId:$limit';
     final cached = cacheable ? _cache.remove(key) : null;
     if (cached != null && _clock().isBefore(cached.until)) {
       _cache[key] = cached;
       return cached.page;
     }
-    final result = ServiceTaxonomyPage.fromJson(
-      await _call('browseServiceTaxonomy', {
-        'limit': limit,
-        if (parentId != null) 'parentId': parentId,
-        if (rootId != null) 'rootId': rootId,
-        if (query != null) 'query': query,
-        if (cursor != null) 'cursor': cursor,
-        if (includeInactive) 'includeInactive': true,
-      }),
-    );
+    if (cacheable && _pending.containsKey(key)) return _pending[key]!;
+    final request =
+        _call('browseServiceTaxonomy', {
+          'limit': limit,
+          if (parentId != null) 'parentId': parentId,
+          if (rootId != null) 'rootId': rootId,
+          if (query != null) 'query': query,
+          if (cursor != null) 'cursor': cursor,
+          if (includeInactive) 'includeInactive': true,
+        }).then((data) {
+          if (_accountId() != account) {
+            throw StateError('Catalogue account changed');
+          }
+          return ServiceTaxonomyPage.fromJson(data);
+        });
+    if (cacheable) _pending[key] = request;
+    late final ServiceTaxonomyPage result;
+    try {
+      result = await request;
+    } finally {
+      if (identical(_pending[key], request)) _pending.remove(key);
+    }
     if (_accountId() != account) throw StateError('Catalogue account changed');
     if (cacheable && _cachedAccount == account) {
       _cache[key] = (

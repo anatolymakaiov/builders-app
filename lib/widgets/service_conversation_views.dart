@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/mobile_strings.dart';
 import '../services/notification_service.dart';
+import '../services/multi_account_service.dart';
 import '../services/service_conversation_repository.dart';
 import '../services/service_directory_repository.dart';
 import '../theme/app_profile_widgets.dart';
@@ -560,6 +561,15 @@ class ServiceConversationPage extends StatefulWidget {
 
 class _ConversationState extends State<ServiceConversationPage> {
   final _composer = TextEditingController();
+  void _onSessionSwitch() {
+    if (MultiAccountState.pendingSwitchTargetUid != null) _releaseInput();
+  }
+
+  final _inputFocus = FocusNode(debugLabel: 'Provider message');
+  void _releaseInput() {
+    if (_inputFocus.hasFocus) _inputFocus.unfocus();
+  }
+
   late final _repo =
       widget.repository ?? ServiceConversationRepository(widget.uid);
   late final _account = _repo.ownsSession();
@@ -577,6 +587,7 @@ class _ConversationState extends State<ServiceConversationPage> {
   @override
   void initState() {
     super.initState();
+    MultiAccountState.switchTargetUid.addListener(_onSessionSwitch);
     final id = widget.initialId;
     if (id != null) {
       _listen(id);
@@ -590,7 +601,11 @@ class _ConversationState extends State<ServiceConversationPage> {
   Future<void> _findExisting() async {
     try {
       final id = await _repo.existingForProvider(widget.providerId!);
-      if (mounted && id != null) setState(() => _listen(id));
+      if (mounted &&
+          id != null &&
+          MultiAccountState.pendingSwitchTargetUid == null) {
+        setState(() => _listen(id));
+      }
     } catch (_) {
       // The first actual send still performs all server-side checks.
     } finally {
@@ -609,6 +624,11 @@ class _ConversationState extends State<ServiceConversationPage> {
   @override
   void dispose() {
     if (_id != null) NotificationService.setActiveChat(null);
+    MultiAccountState.switchTargetUid.removeListener(_onSessionSwitch);
+    _releaseInput();
+    _inputFocus.dispose();
+    _images.clear();
+    _files.clear();
     _composer.dispose();
     super.dispose();
   }
@@ -638,6 +658,7 @@ class _ConversationState extends State<ServiceConversationPage> {
 
   Future<void> _send() async {
     if (_busy) return;
+    _releaseInput();
     final text = _composer.text.trim();
     if (text.isEmpty && (_files.isEmpty || _id == null || _contextPending)) {
       return;
@@ -774,14 +795,20 @@ class _ConversationState extends State<ServiceConversationPage> {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .75 < 480
+              ? MediaQuery.sizeOf(context).width * .75
+              : 480,
+        ),
         child: Card(
           color: mine ? colors.primaryContainer : colors.surfaceContainerLow,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: mine
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_label(row, 'text').isNotEmpty)
@@ -799,11 +826,16 @@ class _ConversationState extends State<ServiceConversationPage> {
                               maxHeight: 200,
                               maxWidth: 260,
                             ),
-                            child: Image.memory(
-                              snapshot.data!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
-                                  const Icon(Icons.broken_image_outlined),
+                            child: InkWell(
+                              onTap: () =>
+                                  _download(message.id, _Row.from(raw)),
+                              child: Image.memory(
+                                snapshot.data!,
+                                cacheWidth: 520,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const Icon(Icons.broken_image_outlined),
+                              ),
                             ),
                           );
                         }
@@ -873,11 +905,18 @@ class _ConversationState extends State<ServiceConversationPage> {
         if (_service(row).isNotEmpty ||
             (_contextPending && widget.serviceName != null))
           Padding(
-            padding: const EdgeInsets.all(6),
-            child: Text(
-              (_contextPending || _service(row).isEmpty)
-                  ? widget.serviceName ?? _service(row)
-                  : _service(row),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: ColoredBox(
+              color: Theme.of(context).colorScheme.surface,
+              child: Text(
+                (_contextPending || _service(row).isEmpty)
+                    ? widget.serviceName ?? _service(row)
+                    : _service(row),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         Expanded(
@@ -919,6 +958,8 @@ class _ConversationState extends State<ServiceConversationPage> {
                         live.length ==
                             ServiceConversationRepository.messagePageSize;
                     return ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       reverse: true,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -986,11 +1027,17 @@ class _ConversationState extends State<ServiceConversationPage> {
                     IconButton(
                       tooltip: s.attachFiles,
                       onPressed: _busy ? null : _pick,
-                      icon: const Icon(Icons.attach_file),
+                      icon: const Icon(
+                        Icons.attach_file,
+                        color: Color(0xFF174E72),
+                        size: 26,
+                      ),
                     ),
                   Expanded(
                     child: TextField(
                       controller: _composer,
+                      focusNode: _inputFocus,
+                      onTapOutside: (_) => _releaseInput(),
                       enabled: !_busy,
                       minLines: 1,
                       maxLines: 4,
@@ -1005,7 +1052,11 @@ class _ConversationState extends State<ServiceConversationPage> {
                   IconButton(
                     tooltip: s.send,
                     onPressed: _busy ? null : _send,
-                    icon: const Icon(Icons.send_outlined),
+                    icon: const Icon(
+                      Icons.send_outlined,
+                      color: Color(0xFF174E72),
+                      size: 26,
+                    ),
                   ),
                 ],
               ),

@@ -172,7 +172,38 @@ class MultiAccountService {
       'stroyka.multi_account.pending_link_session';
   static final Set<String> _pendingCompletionInFlight = <String>{};
 
+  static final _linkedCache = <String, Future<List<LinkedAccountIdentity>>>{};
+  static DateTime? _linkedUntil;
+  static int _linkedRevision = -1;
+
   Future<List<LinkedAccountIdentity>> linkedAccounts() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in required');
+    final revision = MultiAccountState.revision.value;
+    final now = DateTime.now();
+    if (_linkedRevision != revision ||
+        _linkedUntil == null ||
+        !now.isBefore(_linkedUntil!) ||
+        !_linkedCache.containsKey(uid)) {
+      _linkedCache.clear();
+      _linkedRevision = revision;
+      _linkedUntil = now.add(const Duration(seconds: 45));
+    }
+    final read = _linkedCache.putIfAbsent(uid, _fetchLinked);
+    try {
+      final result = await read;
+      if (_auth.currentUser?.uid != uid ||
+          revision != MultiAccountState.revision.value) {
+        throw StateError('Session changed');
+      }
+      return result;
+    } catch (_) {
+      if (identical(_linkedCache[uid], read)) _linkedCache.remove(uid);
+      rethrow;
+    }
+  }
+
+  Future<List<LinkedAccountIdentity>> _fetchLinked() async {
     final result = await _functions.httpsCallable('listLinkedAccounts').call();
     final payload = Map<String, dynamic>.from(result.data as Map);
     final raw = payload['accounts'];
@@ -315,8 +346,10 @@ class MultiAccountService {
     if (kDebugMode) debugPrint('MULTI_ACCOUNT_SWITCH_TOKEN_OK');
 
     if (!kIsWeb) {
-      await MultiAccountState.waitForShellQuiesced(targetUid);
-      await NotificationService.releaseServiceConversationDevice(currentUid);
+      await Future.wait([
+        MultiAccountState.waitForShellQuiesced(targetUid),
+        NotificationService.releaseServiceConversationDevice(currentUid),
+      ]);
     }
 
     UserCredential credential;

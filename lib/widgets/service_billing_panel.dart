@@ -74,6 +74,8 @@ class _BillingState extends State<ServiceBillingPanel>
   Uri? _checkout;
   bool _busy = false, _error = false;
   bool _refreshOnResume = false;
+  DateTime? _lastBillingRead;
+  bool _waitingForReturn = false;
   Timer? _retry;
   int _attempts = 0;
 
@@ -96,7 +98,11 @@ class _BillingState extends State<ServiceBillingPanel>
     super.didUpdateWidget(oldWidget);
     if (!widget.active) {
       _retry?.cancel();
-    } else if (!oldWidget.active && !_busy) {
+    } else if (!oldWidget.active &&
+        !_busy &&
+        (_lastBillingRead == null ||
+            _waitingForReturn ||
+            DateTime.now().difference(_lastBillingRead!).inSeconds > 15)) {
       _load(retry: true);
     }
   }
@@ -109,7 +115,12 @@ class _BillingState extends State<ServiceBillingPanel>
         _refreshOnResume = true;
         return;
       }
-      _load();
+      if (_waitingForReturn) {
+        _waitingForReturn = false;
+        _load(operation: _repo.refresh);
+      } else {
+        _load();
+      }
     }
   }
 
@@ -128,6 +139,7 @@ class _BillingState extends State<ServiceBillingPanel>
     });
     try {
       var data = await (operation ?? _repo.status)();
+      _lastBillingRead = DateTime.now();
       if (operation == null &&
           data['sandboxManagement'] == true &&
           (data['status'] == 'pending' || data['adjustment'] != null)) {
@@ -307,6 +319,7 @@ class _BillingState extends State<ServiceBillingPanel>
       setState(() => _checkout = link);
       // A same-tab Web redirect unloads this page. Reconcile on return,
       // without racing navigation with another Firebase request.
+      _waitingForReturn = !kIsWeb;
       final opened = await _open(link);
       if (kIsWeb && opened) return;
       if (!mounted) return;
