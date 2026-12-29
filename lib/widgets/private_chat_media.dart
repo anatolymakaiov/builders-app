@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -70,7 +73,13 @@ class _PhotoViewerState extends State<ChatPhotoViewer> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        leading: BackButton(onPressed: () => Navigator.pop(context)),
+        leading: kIsWeb
+            ? IconButton(
+                tooltip: s.close,
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              )
+            : BackButton(onPressed: () => Navigator.pop(context)),
         title: Text(
           '${current + 1} / ${widget.photos.length}',
           style: const TextStyle(color: Colors.white),
@@ -95,52 +104,118 @@ class _PhotoViewerState extends State<ChatPhotoViewer> {
         ],
       ),
       body: SafeArea(
-        child: PageView.builder(
-          controller: _page,
-          itemCount: widget.photos.length,
-          physics: zoom ? const NeverScrollableScrollPhysics() : null,
-          onPageChanged: (i) => setState(() {
-            current = i;
-            zoom = false;
-            _reads.removeWhere((k, _) => (k - i).abs() > 1);
-          }),
-          itemBuilder: (ctx, i) {
-            final control = _transform.putIfAbsent(
-              i,
-              TransformationController.new,
-            );
-            Widget retry() => TextButton(
-              onPressed: () => setState(() {
-                _reads[i] = widget.photos[i](true);
-              }),
-              child: Text(s.retry, style: const TextStyle(color: Colors.white)),
-            );
-            return FutureBuilder<Uint8List>(
-              future: _reads.putIfAbsent(i, () => widget.photos[i](false)),
-              builder: (_, state) => state.hasError
-                  ? Center(child: retry())
-                  : !state.hasData
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    )
-                  : InteractiveViewer(
-                      transformationController: control,
-                      maxScale: 6,
-                      onInteractionEnd: (_) {
-                        final scaled = control.value.getMaxScaleOnAxis() > 1.01;
-                        if (mounted && current == i && scaled != zoom)
-                          setState(() => zoom = scaled);
-                      },
-                      child: Center(
-                        child: Image.memory(
-                          state.data!,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => retry(),
+        child: Focus(
+          autofocus: kIsWeb,
+          onKeyEvent: (_, event) {
+            if (!kIsWeb || event is! KeyDownEvent)
+              return KeyEventResult.ignored;
+            if (event.logicalKey == LogicalKeyboardKey.escape) {
+              Navigator.maybePop(context);
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+                event.logicalKey == LogicalKeyboardKey.arrowRight) {
+              final i =
+                  current +
+                  (event.logicalKey == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+              if (i >= 0 && i < widget.photos.length) _page.jumpToPage(i);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              PageView.builder(
+                controller: _page,
+                itemCount: widget.photos.length,
+                physics: zoom ? const NeverScrollableScrollPhysics() : null,
+                onPageChanged: (i) => setState(() {
+                  current = i;
+                  zoom = false;
+                  _reads.removeWhere((k, _) => (k - i).abs() > 1);
+                }),
+                itemBuilder: (ctx, i) {
+                  final control = _transform.putIfAbsent(
+                    i,
+                    TransformationController.new,
+                  );
+                  Widget retry() => TextButton(
+                    onPressed: () => setState(() {
+                      _reads[i] = widget.photos[i](true);
+                    }),
+                    child: Text(
+                      s.retry,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  );
+                  return FutureBuilder<Uint8List>(
+                    future: _reads.putIfAbsent(
+                      i,
+                      () => widget.photos[i](false),
+                    ),
+                    builder: (_, state) => state.hasError
+                        ? Center(child: retry())
+                        : !state.hasData
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          )
+                        : InteractiveViewer(
+                            transformationController: control,
+                            maxScale: 6,
+                            onInteractionEnd: (_) {
+                              final scaled =
+                                  control.value.getMaxScaleOnAxis() > 1.01;
+                              if (mounted && current == i && scaled != zoom)
+                                setState(() => zoom = scaled);
+                            },
+                            child: Center(
+                              child: Image.memory(
+                                state.data!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => retry(),
+                              ),
+                            ),
+                          ),
+                  );
+                },
+              ),
+              if (kIsWeb && widget.photos.length > 1)
+                for (final step in [-1, 1])
+                  Align(
+                    alignment: step < 0
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: IconButton.filled(
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black87,
+                          foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white54,
+                          disabledBackgroundColor: Colors.black54,
                         ),
+                        tooltip: step < 0 ? s.previous : s.next,
+                        icon: Icon(
+                          step < 0 ? Icons.chevron_left : Icons.chevron_right,
+                          size: 29,
+                        ),
+                        onPressed:
+                            current + step < 0 ||
+                                current + step >= widget.photos.length
+                            ? null
+                            : () => _page.animateToPage(
+                                current + step,
+                                duration: const Duration(milliseconds: 190),
+                                curve: Curves.easeOut,
+                              ),
                       ),
                     ),
-            );
-          },
+                  ),
+            ],
+          ),
         ),
       ),
     );

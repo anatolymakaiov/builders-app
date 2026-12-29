@@ -1,3 +1,5 @@
+import '../../widgets/service_directory_page.dart' show DirectoryWebHost;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -173,7 +175,8 @@ class _WebShellState extends State<WebShell> {
       visited.contains(WebSection.applications)
           ? WebApplicationsPage(
               key: ValueKey(
-                  'web-applications:${widget.user.uid}:${widget.role}'),
+                'web-applications:${widget.user.uid}:${widget.role}',
+              ),
               userId: widget.user.uid,
               role: widget.role,
               onOpenProfile: _openProfile,
@@ -225,8 +228,11 @@ class _WebShellState extends State<WebShell> {
               navigationRequestId: workforceRequestId,
               onOpenSite: _openSite,
               onOpenCalendar: (id) => _openSiteCalendar(id ?? ''),
-              onOpenJob: (id) => _openJob(id,
-                  ownerMode: true, returnTarget: _JobReturnTarget.workforce),
+              onOpenJob: (id) => _openJob(
+                id,
+                ownerMode: true,
+                returnTarget: _JobReturnTarget.workforce,
+              ),
               onFindWorkers: _openTalentFromWorkforce,
             )
           : const SizedBox.shrink(),
@@ -264,69 +270,102 @@ class _WebShellState extends State<WebShell> {
             onOpenBilling: () => _openAccount(WebAccountDestination.billing),
           )
         : null;
-    final secondaryPage =
-        secondaryRoute == null ? null : _secondaryPage(secondaryRoute!);
+    final secondaryPage = secondaryRoute == null
+        ? null
+        : _secondaryPage(secondaryRoute!);
     final profileVisible = profilePage != null && !profileCoveredByJob;
 
-    return Scaffold(
-      backgroundColor: WebTheme.page,
-      body: Column(
-        children: [
-          StreamBuilder<WebDataState<WebShellBadges>>(
-            stream: badgesStream,
-            builder: (context, snapshot) {
-              final badges = snapshot.data?.data ?? const WebShellBadges();
-              return WebTopNavigation(
-                selected: selected,
-                role: widget.role,
-                avatar: WebProfileAvatar(
-                  profile: liveProfile,
-                  role: widget.role,
-                ),
-                notificationCount: badges.notifications,
-                chatCount: badges.chats,
-                applicationCount: badges.applications,
-                adminInboxCount: badges.adminInbox,
-                onSelected: _selectSection,
-                onPostJob: _openPostJob,
-                onNotifications: _openNotifications,
-                onAccountDestination: _openAccountValue,
-                onProfile: () => _openProfile(widget.user.uid, widget.role),
-                onSignOut: () => FirebaseAuth.instance.signOut(),
-              );
+    final origin = ModalRoute.of(context);
+    Widget navigation(BuildContext page) {
+      void closeDirectory() {
+        if (!mounted || origin == null || !origin.isActive || origin.isCurrent)
+          return;
+        Navigator.of(page)
+            .popUntil((route) => route == origin || route.isFirst);
+      }
+
+      return StreamBuilder<WebDataState<WebShellBadges>>(
+        stream: badgesStream,
+        builder: (context, snapshot) {
+          final badges = snapshot.data?.data ?? const WebShellBadges();
+          return WebTopNavigation(
+            selected: selected,
+            role: widget.role,
+            avatar: WebProfileAvatar(profile: liveProfile, role: widget.role),
+            notificationCount: badges.notifications,
+            chatCount: badges.chats,
+            applicationCount: badges.applications,
+            adminInboxCount: badges.adminInbox,
+            onSelected: (value) {
+              closeDirectory();
+              _selectSection(value);
             },
-          ),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Offstage(
-                  offstage: secondaryPage != null ||
-                      postJobPage != null ||
-                      profileVisible,
-                  child: IndexedStack(
-                    index: selected.index,
-                    sizing: StackFit.expand,
-                    children: workspaces,
-                  ),
-                ),
-                if (profilePage != null)
+            onPostJob: () {
+              closeDirectory();
+              _openPostJob();
+            },
+            onNotifications: () {
+              closeDirectory();
+              _openNotifications();
+            },
+            onAccountDestination: (value) {
+              closeDirectory();
+              _openAccountValue(value);
+            },
+            onProfile: () {
+              closeDirectory();
+              _openProfile(widget.user.uid, widget.role);
+            },
+            onSignOut: () {
+              closeDirectory();
+              FirebaseAuth.instance.signOut();
+            },
+          );
+        },
+      );
+    }
+
+    return DirectoryWebHost(
+      header: navigation,
+      child: Scaffold(
+        backgroundColor: WebTheme.page,
+        body: Column(
+          children: [
+            navigation(context),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
                   Offstage(
-                    offstage: secondaryPage != null ||
+                    offstage:
+                        secondaryPage != null ||
                         postJobPage != null ||
-                        !profileVisible,
-                    child: profilePage,
+                        profileVisible,
+                    child: IndexedStack(
+                      index: selected.index,
+                      sizing: StackFit.expand,
+                      children: workspaces,
+                    ),
                   ),
-                if (postJobPage != null)
-                  Offstage(
-                    offstage: secondaryPage != null,
-                    child: postJobPage,
-                  ),
-                if (secondaryPage != null) secondaryPage,
-              ],
+                  if (profilePage != null)
+                    Offstage(
+                      offstage:
+                          secondaryPage != null ||
+                          postJobPage != null ||
+                          !profileVisible,
+                      child: profilePage,
+                    ),
+                  if (postJobPage != null)
+                    Offstage(
+                      offstage: secondaryPage != null,
+                      child: postJobPage,
+                    ),
+                  if (secondaryPage != null) secondaryPage,
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -387,8 +426,9 @@ class _WebShellState extends State<WebShell> {
       onOpenProfile: _openProfile,
       onOpenJob: _openJobFromProfile,
       onAdminInbox: () => _openAccount(WebAccountDestination.adminInbox),
-      onOwnProfileChanged:
-          route.userId == widget.user.uid ? _updateOwnProfile : null,
+      onOwnProfileChanged: route.userId == widget.user.uid
+          ? _updateOwnProfile
+          : null,
     );
   }
 
@@ -404,10 +444,9 @@ class _WebShellState extends State<WebShell> {
   }
 
   void _closeProfile() => setState(() {
-        profileCoveredByJob = false;
-        profileRoute =
-            profileHistory.isEmpty ? null : profileHistory.removeLast();
-      });
+    profileCoveredByJob = false;
+    profileRoute = profileHistory.isEmpty ? null : profileHistory.removeLast();
+  });
 
   void _openChat(String chatId) {
     setState(() {
@@ -459,28 +498,21 @@ class _WebShellState extends State<WebShell> {
     });
   }
 
-  void _openJobFromMap(String jobId) => _openJob(
-        jobId,
-        ownerMode: false,
-        returnTarget: _JobReturnTarget.map,
-      );
+  void _openJobFromMap(String jobId) =>
+      _openJob(jobId, ownerMode: false, returnTarget: _JobReturnTarget.map);
 
-  void _openJobFromApplications(String jobId) => _openJob(
-        jobId,
-        returnTarget: _JobReturnTarget.applications,
-      );
+  void _openJobFromApplications(String jobId) =>
+      _openJob(jobId, returnTarget: _JobReturnTarget.applications);
 
-  void _openJobFromChats(String jobId) => _openJob(
-        jobId,
-        returnTarget: _JobReturnTarget.chats,
-      );
+  void _openJobFromChats(String jobId) =>
+      _openJob(jobId, returnTarget: _JobReturnTarget.chats);
 
   void _openJobFromProfile(String jobId, bool ownerView) => _openJob(
-        jobId,
-        ownerMode: ownerView,
-        returnTarget: _JobReturnTarget.profile,
-        preserveProfile: true,
-      );
+    jobId,
+    ownerMode: ownerView,
+    returnTarget: _JobReturnTarget.profile,
+    preserveProfile: true,
+  );
 
   void _closeTargetedJob() {
     final target = jobReturnTarget;
@@ -560,56 +592,55 @@ class _WebShellState extends State<WebShell> {
   }
 
   void _openSiteCalendar(String siteId) => setState(() {
-        calendarSiteId = siteId;
-        calendarTargetDate = null;
-        calendarRefresh++;
-        selected = WebSection.calendar;
-        visited.add(selected);
-      });
+    calendarSiteId = siteId;
+    calendarTargetDate = null;
+    calendarRefresh++;
+    selected = WebSection.calendar;
+    visited.add(selected);
+  });
 
   void _openSite(String siteId) => setState(() {
-        selectedSiteId = siteId;
-        siteRequestId++;
-        selected = WebSection.sites;
-        visited.add(selected);
-      });
+    selectedSiteId = siteId;
+    siteRequestId++;
+    selected = WebSection.sites;
+    visited.add(selected);
+  });
 
   void _openWorkforce(String siteId) => setState(() {
-        workforceSiteId = siteId;
-        workforceRequestId++;
-        selected = WebSection.workforce;
-        visited.add(selected);
-      });
+    workforceSiteId = siteId;
+    workforceRequestId++;
+    selected = WebSection.workforce;
+    visited.add(selected);
+  });
 
   void _openTalentFromWorkforce(WorkforceTalentRequest request) => setState(() {
-        workforceTalentRequest = request;
-        talentRequestId++;
-        selected = WebSection.talent;
-        visited.add(selected);
-      });
+    workforceTalentRequest = request;
+    talentRequestId++;
+    selected = WebSection.talent;
+    visited.add(selected);
+  });
 
   Widget _secondaryPage(_SecondaryRoute route) {
     return switch (route.kind) {
       _SecondaryKind.notifications => WebNotificationsPage(
-          userId: widget.user.uid,
-          role: widget.role,
-          onClose: _closeSecondary,
-          onRoute: _routeNotification,
-        ),
+        userId: widget.user.uid,
+        role: widget.role,
+        onClose: _closeSecondary,
+        onRoute: _routeNotification,
+      ),
       _SecondaryKind.savedJobs => WebSavedJobsPage(
-          userId: widget.user.uid,
-          onClose: _closeSecondary,
-          onOpenProfile: _openProfile,
-        ),
+        userId: widget.user.uid,
+        onClose: _closeSecondary,
+        onOpenProfile: _openProfile,
+      ),
       _SecondaryKind.account => WebAccountPage(
-          user: widget.user,
-          role: widget.role,
-          profile: liveProfile,
-          initialDestination:
-              route.destination ?? WebAccountDestination.account,
-          onClose: _closeSecondary,
-          onSignedOut: () => FirebaseAuth.instance.signOut(),
-        ),
+        user: widget.user,
+        role: widget.role,
+        profile: liveProfile,
+        initialDestination: route.destination ?? WebAccountDestination.account,
+        onClose: _closeSecondary,
+        onSignedOut: () => FirebaseAuth.instance.signOut(),
+      ),
     };
   }
 
@@ -681,7 +712,8 @@ class _WebShellState extends State<WebShell> {
     }
     final targetId = _cleanId(data['targetId']);
     if (targetType == 'service_conversation' && targetId != null) {
-      if (data['userId'] == widget.user.uid) openServiceConversation(context, widget.user.uid, targetId);
+      if (data['userId'] == widget.user.uid)
+        openServiceConversation(context, widget.user.uid, targetId);
       return;
     }
     final chatId = _cleanId(data['chatId'] ?? targetId);

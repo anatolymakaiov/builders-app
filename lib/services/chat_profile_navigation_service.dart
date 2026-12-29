@@ -79,6 +79,15 @@ class ChatProfileNavigationService {
     return null;
   }
 
+  static Future<void> openServicePeer(
+    BuildContext context,
+    String id,
+    String role,
+  ) async {
+    if (id.isEmpty || !['employer', 'worker'].contains(role)) return;
+    await _openUser(context, id, roleHint: role);
+  }
+
   static Future<void> _openUser(
     BuildContext context,
     String userId, {
@@ -94,8 +103,16 @@ class ChatProfileNavigationService {
     }
 
     final data = snapshot.data() ?? {};
-    final role =
-        _text(data["role"]).isNotEmpty ? _text(data["role"]) : roleHint;
+    final role = _text(data["role"]).isNotEmpty
+        ? _text(data["role"])
+        : roleHint;
+    if (roleHint.isNotEmpty &&
+        ['worker', 'employer'].contains(roleHint) &&
+        role != roleHint &&
+        !(roleHint == 'employer' && role == 'company')) {
+      _showUnavailable(context);
+      return;
+    }
     final isEmployer = role == "employer" || role == "company";
 
     Navigator.push(

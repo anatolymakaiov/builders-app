@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -80,6 +81,148 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
     );
     final contacts = data['contacts'] as Map? ?? const {};
     final details = data['professionalDetails'] as Map? ?? const {};
+    final info =
+        widget.infoEditor ??
+        Column(
+          spacing: 4,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (data['bio'] case final String value when value.isNotEmpty) ...[
+              heading(s.about),
+              Text(value),
+            ],
+            if (town.isNotEmpty || contacts['businessAddress'] != null) ...[
+              heading(s.location),
+              _contactText(
+                context,
+                contacts['businessAddress']?.toString() ?? town,
+                widget.onAddress,
+              ),
+            ],
+            if (data['spokenLanguages'] case final String value
+                when value.isNotEmpty) ...[
+              heading(s.servicesLanguages),
+              Text(value),
+            ],
+            if (data['online'] == true || data['inPerson'] == true)
+              heading(s.servicesDelivery),
+            if (data['online'] == true) item(s.servicesOnline),
+            if (data['inPerson'] == true) item(s.servicesInPerson),
+            if (widget.services.isNotEmpty) ...[
+              const Divider(),
+              heading(s.servicesProvided),
+              for (final service in widget.services) item(service),
+            ],
+            if ((data['professionalInfo'] is String &&
+                    (data['professionalInfo'] as String).isNotEmpty) ||
+                details.isNotEmpty) ...[
+              const Divider(),
+              heading(s.servicesProfessionalHeading),
+            ],
+            if (data['professionalInfo'] case final String value
+                when value.isNotEmpty)
+              Text(value),
+            if (details.isNotEmpty) ...[
+              for (final entry in <String, String>{
+                'companyNumber': s.servicesCompanyNumber,
+                'professionalMembership': s.servicesMembership,
+                'registrationAuthority': s.servicesRegistrationAuthority,
+                'licenceNumber': s.servicesLicenceNumber,
+                'qualifications': s.qualifications,
+                'professionalInsurance': s.servicesInsurance,
+              }.entries)
+                if (details[entry.key] case final String value
+                    when value.isNotEmpty)
+                  Text('${entry.value}: $value'),
+              if (details['certificates'] case final String value
+                  when value.isNotEmpty) ...[
+                heading(s.certificates),
+                Text(value),
+              ],
+            ],
+            if (data['professionalDocuments'] is List &&
+                (data['professionalDocuments'] as List).isNotEmpty) ...[
+              const Divider(),
+              heading(s.servicesDocumentsHeading),
+              Text(s.servicesDocumentSelfReported),
+              for (final doc
+                  in (data['professionalDocuments'] as List).whereType<Map>())
+                if ((doc['name'] ?? '').toString().isNotEmpty)
+                  Text(
+                    [
+                          documentKinds(s)[doc['kind']],
+                          doc['name'],
+                          doc['issuer'],
+                          doc['issued'],
+                          doc['expires'],
+                        ]
+                        .where(
+                          (value) =>
+                              value != null && value.toString().isNotEmpty,
+                        )
+                        .join(' · '),
+                  ),
+            ],
+            if (widget.privateDetails != null) widget.privateDetails!,
+          ],
+        );
+    if (kIsWeb &&
+        widget.infoEditor == null &&
+        widget.ownerStatus == null &&
+        widget.privateDetails == null) {
+      Widget section(String title, Widget child) => StroykaSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [heading(title), child],
+        ),
+      );
+      final main = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          if (rating is num && count is num && count > 0)
+            StroykaSurface(
+              child: Row(
+                children: [
+                  const Icon(Icons.star, color: Colors.amber),
+                  const SizedBox(width: 8),
+                  Text(
+                    rating.toStringAsFixed(1) +
+                        ' / 5 (' +
+                        count.toString() +
+                        ')',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+          section(s.info, info),
+          section(s.photos, widget.photos),
+          section(s.servicesReviews, widget.reviews),
+        ],
+      );
+      final side = section(s.contacts, widget.contacts);
+      return LayoutBuilder(
+        builder: (ctx, box) => box.maxWidth >= 840
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: main),
+                  const SizedBox(width: 16),
+                  SizedBox(width: 320, child: side),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  ...main.children.take(main.children.length - 2),
+                  side,
+                  ...main.children.skip(main.children.length - 2),
+                ],
+              ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -117,99 +260,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
               1 => widget.contacts,
               2 => widget.photos,
               3 => widget.reviews,
-              _ =>
-                widget.infoEditor ??
-                    Column(
-                      spacing: 4,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (data['bio'] case final String value
-                            when value.isNotEmpty) ...[
-                          heading(s.about),
-                          Text(value),
-                        ],
-                        if (town.isNotEmpty ||
-                            contacts['businessAddress'] != null) ...[
-                          heading(s.location),
-                          _contactText(
-                            context,
-                            contacts['businessAddress']?.toString() ?? town,
-                            widget.onAddress,
-                          ),
-                        ],
-                        if (data['spokenLanguages'] case final String value
-                            when value.isNotEmpty) ...[
-                          heading(s.servicesLanguages),
-                          Text(value),
-                        ],
-                        if (data['online'] == true || data['inPerson'] == true)
-                          heading(s.servicesDelivery),
-                        if (data['online'] == true) item(s.servicesOnline),
-                        if (data['inPerson'] == true) item(s.servicesInPerson),
-                        if (widget.services.isNotEmpty) ...[
-                          const Divider(),
-                          heading(s.servicesProvided),
-                          for (final service in widget.services) item(service),
-                        ],
-                        if ((data['professionalInfo'] is String &&
-                                (data['professionalInfo'] as String)
-                                    .isNotEmpty) ||
-                            details.isNotEmpty) ...[
-                          const Divider(),
-                          heading(s.servicesProfessionalHeading),
-                        ],
-                        if (data['professionalInfo'] case final String value
-                            when value.isNotEmpty)
-                          Text(value),
-                        if (details.isNotEmpty) ...[
-                          for (final entry in <String, String>{
-                            'companyNumber': s.servicesCompanyNumber,
-                            'professionalMembership': s.servicesMembership,
-                            'registrationAuthority':
-                                s.servicesRegistrationAuthority,
-                            'licenceNumber': s.servicesLicenceNumber,
-                            'qualifications': s.qualifications,
-                            'professionalInsurance': s.servicesInsurance,
-                          }.entries)
-                            if (details[entry.key] case final String value
-                                when value.isNotEmpty)
-                              Text('${entry.value}: $value'),
-                          if (details['certificates'] case final String value
-                              when value.isNotEmpty) ...[
-                            heading(s.certificates),
-                            Text(value),
-                          ],
-                        ],
-                        if (data['professionalDocuments'] is List &&
-                            (data['professionalDocuments'] as List)
-                                .isNotEmpty) ...[
-                          const Divider(),
-                          heading(s.servicesDocumentsHeading),
-                          Text(s.servicesDocumentSelfReported),
-                          for (final doc
-                              in (data['professionalDocuments'] as List)
-                                  .whereType<Map>())
-                            if ((doc['name'] ?? '').toString().isNotEmpty)
-                              Text(
-                                [
-                                      documentKinds(s)[doc['kind']],
-                                      doc['name'],
-                                      doc['issuer'],
-                                      doc['issued'],
-                                      doc['expires'],
-                                    ]
-                                    .where(
-                                      (value) =>
-                                          value != null &&
-                                          value.toString().isNotEmpty,
-                                    )
-                                    .join(' · '),
-                              ),
-                        ],
-                        if (widget.privateDetails != null)
-                          widget.privateDetails!,
-                      ],
-                    ),
+              _ => info,
             },
           ),
         ),

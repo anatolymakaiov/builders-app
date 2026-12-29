@@ -1,8 +1,13 @@
+import '../web_app/widgets/web_design_components.dart' show WebPageHeader;
+import 'service_chat_document.dart';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import '../web_app/theme/web_theme.dart' show WebToolbar;
+
 import 'dart:async';
 
 import 'private_chat_media.dart';
-
-import 'package:file_picker/file_picker.dart';
 
 import 'dart:typed_data';
 
@@ -77,16 +82,19 @@ class _EntryState extends State<ServiceDirectoryEntry> {
       final name = mobileStrings(context).servicesDirectory;
       void open() => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _DirectoryAccount(
-            uid: widget.uid,
-            authIds: _authIds,
-            child: ServiceDirectoryPage(
-              repository: _repository,
-              catalogue: _catalogue,
+          builder: (_) => _hostPage(
+            context,
+            _DirectoryAccount(
               uid: widget.uid,
               authIds: _authIds,
-              mobileCatalogue: widget.mobileCatalogue,
-              initialLocality: widget.initialLocality,
+              child: ServiceDirectoryPage(
+                repository: _repository,
+                catalogue: _catalogue,
+                uid: widget.uid,
+                authIds: _authIds,
+                mobileCatalogue: widget.mobileCatalogue,
+                initialLocality: widget.initialLocality,
+              ),
             ),
           ),
         ),
@@ -110,6 +118,34 @@ class _EntryState extends State<ServiceDirectoryEntry> {
               ),
             );
     },
+  );
+}
+
+class DirectoryWebHost extends InheritedWidget {
+  const DirectoryWebHost({
+    super.key,
+    required this.header,
+    required super.child,
+  });
+  final WidgetBuilder header;
+  @override
+  bool updateShouldNotify(DirectoryWebHost oldWidget) =>
+      header != oldWidget.header;
+}
+
+Widget _hostPage(BuildContext origin, Widget child) {
+  final host = origin.getInheritedWidgetOfExactType<DirectoryWebHost>();
+  if (!kIsWeb || host == null) return child;
+  return DirectoryWebHost(
+    header: host.header,
+    child: Scaffold(
+      body: Column(
+        children: [
+          Builder(builder: host.header),
+          Expanded(child: child),
+        ],
+      ),
+    ),
   );
 }
 
@@ -506,9 +542,12 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
             initialOnline: _online,
             initialRatingOrder: _ratingOrder,
           );
-          return uid == null || ids == null
-              ? page
-              : _DirectoryAccount(uid: uid, authIds: ids, child: page);
+          return _hostPage(
+            context,
+            uid == null || ids == null
+                ? page
+                : _DirectoryAccount(uid: uid, authIds: ids, child: page),
+          );
         },
       ),
     );
@@ -564,9 +603,12 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           );
           final uid = widget.uid;
           final ids = widget.authIds;
-          return uid == null || ids == null
-              ? page
-              : _DirectoryAccount(uid: uid, authIds: ids, child: page);
+          return _hostPage(
+            context,
+            uid == null || ids == null
+                ? page
+                : _DirectoryAccount(uid: uid, authIds: ids, child: page),
+          );
         },
       ),
     ),
@@ -574,6 +616,36 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
 
   Widget _sortControl() {
     final s = mobileStrings(context);
+    if (kIsWeb && _online)
+      return SizedBox(
+        height: WebToolbar.controlHeight,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            setState(() => _ratingOrder = true);
+            _search();
+          },
+          icon: const Icon(Icons.sort),
+          label: Text(s.servicesSortRating),
+        ),
+      );
+    if (kIsWeb)
+      return SizedBox(
+        height: WebToolbar.controlHeight,
+        child: SegmentedButton<bool>(
+          showSelectedIcon: false,
+          selected: {_ratingOrder},
+          style: WebToolbar.segmentStyle,
+          onSelectionChanged: (value) {
+            setState(() => _ratingOrder = value.single);
+            _search();
+          },
+          segments: [
+            if (!_online)
+              ButtonSegment(value: false, label: Text(s.servicesSortDistance)),
+            ButtonSegment(value: true, label: Text(s.servicesSortRating)),
+          ],
+        ),
+      );
     return Wrap(
       spacing: 8,
       children: [
@@ -758,25 +830,49 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
     };
     return Scaffold(
       backgroundColor: _advanced ? AppColors.surface : null,
-      appBar: AppBar(
-        title: Text(_advanced ? s.servicesAdvancedSearch : s.servicesDirectory),
-        actions: _advanced
-            ? [
-                IconButton(
-                  tooltip: s.clearFilters,
-                  onPressed: _resetAdvancedFilters,
-                  icon: const Icon(Icons.filter_alt_off_outlined),
-                ),
-              ]
-            : null,
-      ),
+      appBar: kIsWeb
+          ? null
+          : AppBar(
+              title: Text(
+                _advanced ? s.servicesAdvancedSearch : s.servicesDirectory,
+              ),
+              actions: _advanced
+                  ? [
+                      IconButton(
+                        tooltip: s.clearFilters,
+                        onPressed: _resetAdvancedFilters,
+                        icon: const Icon(Icons.filter_alt_off_outlined),
+                      ),
+                    ]
+                  : null,
+            ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: BoxConstraints(maxWidth: kIsWeb ? 1280 : 960),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (kIsWeb)
+                  WebPageHeader(
+                    title: _advanced
+                        ? s.servicesAdvancedSearch
+                        : s.servicesDirectory,
+                    leading: IconButton.outlined(
+                      tooltip: s.back,
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    actions: [
+                      if (_advanced)
+                        IconButton(
+                          tooltip: s.clearFilters,
+                          icon: const Icon(Icons.filter_alt_off_outlined),
+                          onPressed: _resetAdvancedFilters,
+                        ),
+                    ],
+                  ),
+                if (kIsWeb) const SizedBox(height: 12),
                 TextField(
                   controller: _query,
                   maxLength: 40,
@@ -802,6 +898,14 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                   decoration: InputDecoration(
                     counterText: '',
                     hintText: s.servicesSearchOnly,
+                    isDense: kIsWeb ? true : null,
+                    constraints: kIsWeb
+                        ? const BoxConstraints.tightFor(
+                            height: WebToolbar.controlHeight,
+                          )
+                        : null,
+                    contentPadding: kIsWeb ? WebToolbar.fieldPadding : null,
+                    border: kIsWeb ? const OutlineInputBorder() : null,
                     prefixIcon: const Icon(Icons.search),
                   ),
                 ),
@@ -1026,17 +1130,25 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                   }),
                 ),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: _busy || _locating ? null : _search,
-                    icon: const Icon(Icons.search),
-                    label: Text(s.servicesDirectoryFind),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      style: kIsWeb ? WebToolbar.primaryActionStyle : null,
+                      onPressed: _busy || _locating ? null : _search,
+                      icon: const Icon(Icons.search),
+                      label: Text(s.servicesDirectoryFind),
+                    ),
+                    if (kIsWeb && _advanced && _searched && _error == null)
+                      _sortControl(),
+                  ],
                 ),
                 if (_searched && _applied['mode'] == 'local')
                   Text(s.servicesDirectoryDistance),
-                if (_advanced && _searched && _error == null) _sortControl(),
+                if (!kIsWeb && _advanced && _searched && _error == null)
+                  _sortControl(),
                 const SizedBox(height: 8),
                 if (_busy) const LinearProgressIndicator(),
                 if (_error != null) Text(_error!),
@@ -1074,13 +1186,16 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                           );
                           final uid = widget.uid;
                           final ids = widget.authIds;
-                          return uid == null || ids == null
-                              ? profile
-                              : _DirectoryAccount(
-                                  uid: uid,
-                                  authIds: ids,
-                                  child: profile,
-                                );
+                          return _hostPage(
+                            context,
+                            uid == null || ids == null
+                                ? profile
+                                : _DirectoryAccount(
+                                    uid: uid,
+                                    authIds: ids,
+                                    child: profile,
+                                  ),
+                          );
                         },
                       ),
                     ),
@@ -1325,7 +1440,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
   Widget build(BuildContext context) {
     final s = mobileStrings(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.profile)),
+      appBar: kIsWeb ? null : AppBar(title: Text(s.profile)),
       body: SafeArea(
         child: FutureBuilder(
           future: _profile,
@@ -1354,49 +1469,87 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                 .firstOrNull;
             return Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
+                constraints: BoxConstraints(maxWidth: kIsWeb ? 1240 : 960),
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (kIsWeb)
+                      WebPageHeader(
+                        title: s.serviceProviderRole,
+                        leading: IconButton.outlined(
+                          tooltip: s.back,
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back),
+                        ),
+                        actions: [
+                          SizedBox(
+                            height: WebToolbar.controlHeight,
+                            child: FilledButton.icon(
+                              style: WebToolbar.primaryActionStyle,
+                              onPressed: () => _message(
+                                row,
+                                serviceId: scope?['id'] as String?,
+                                serviceName: scope?['name'] as String?,
+                              ),
+                              icon: const Icon(Icons.chat_outlined),
+                              label: Text(s.message),
+                            ),
+                          ),
+                          SizedBox(
+                            height: WebToolbar.controlHeight,
+                            child: OutlinedButton.icon(
+                              onPressed: _report,
+                              icon: const Icon(Icons.flag_outlined),
+                              label: Text(s.servicesDirectoryReport),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (kIsWeb) const SizedBox(height: 12),
                     FutureBuilder<Uint8List>(
                       future: _image(media['logo']),
                       builder: (_, logo) => FutureBuilder<Uint8List>(
                         future: _image(media['cover']),
                         builder: (_, cover) => StroykaProfileHeader(
+                          avatarSize: kIsWeb ? 104 : 88,
                           title: _text(row, 'displayName'),
                           subtitle: row['providerType'] == null
                               ? _text(row, 'townCity')
                               : providerTypeLabel(s, row['providerType']),
                           fallbackIcon: Icons.business,
                           margin: EdgeInsets.zero,
-                          leftBottomAction: IconButton.filledTonal(
-                            iconSize: 16,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 32,
-                            ),
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.standard,
-                            tooltip: s.message,
-                            onPressed: () => _message(
-                              row,
-                              serviceId: scope?['id'] as String?,
-                              serviceName: scope?['name'] as String?,
-                            ),
-                            icon: const Icon(Icons.chat_bubble_outline),
-                          ),
-                          rightBottomAction: IconButton.filledTonal(
-                            iconSize: 16,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 32,
-                            ),
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.standard,
-                            tooltip: s.servicesDirectoryReport,
-                            onPressed: _report,
-                            icon: const Icon(Icons.flag_outlined),
-                          ),
+                          leftBottomAction: kIsWeb
+                              ? null
+                              : IconButton.filledTonal(
+                                  iconSize: 16,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.standard,
+                                  tooltip: s.message,
+                                  onPressed: () => _message(
+                                    row,
+                                    serviceId: scope?['id'] as String?,
+                                    serviceName: scope?['name'] as String?,
+                                  ),
+                                  icon: const Icon(Icons.chat_bubble_outline),
+                                ),
+                          rightBottomAction: kIsWeb
+                              ? null
+                              : IconButton.filledTonal(
+                                  iconSize: 16,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.standard,
+                                  tooltip: s.servicesDirectoryReport,
+                                  onPressed: _report,
+                                  icon: const Icon(Icons.flag_outlined),
+                                ),
                           privateAvatar: logo.hasData
                               ? MemoryImage(logo.data!)
                               : null,
@@ -1432,7 +1585,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                             children: [
                               for (final id in gallery.take(_galleryLimit))
                                 SizedBox.square(
-                                  dimension: 96,
+                                  dimension: kIsWeb ? 132 : 96,
                                   child: FutureBuilder<Uint8List>(
                                     future: _image(id),
                                     builder: (_, snapshot) {
@@ -1471,13 +1624,15 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                                   final data = await _image(
                                                     photos[i],
                                                   )!;
-                                                  if (mounted)
-                                                    await FilePicker.platform
-                                                        .saveFile(
-                                                          fileName:
-                                                              'photo-${i + 1}.jpg',
-                                                          bytes: data,
-                                                        );
+                                                  if (mounted) {
+                                                    await saveChatFile(
+                                                      data,
+                                                      'photo-' +
+                                                          (i + 1).toString() +
+                                                          '.jpg',
+                                                      'image/jpeg',
+                                                    );
+                                                  }
                                                 },
                                               ),
                                             ),

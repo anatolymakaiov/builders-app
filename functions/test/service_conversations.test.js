@@ -82,9 +82,10 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     const general = await chat.send(call("employer", {providerId: "provider", text: "General enquiry", nonce: nonce(1)}));
     assert.equal((await db.doc(`service_conversations/${general.conversationId}`).get()).get("service"), null);
     assert.equal((await db.doc(`${inboxPath("provider")}/${general.conversationId}`).get()).get("peerName"), "Actual Construction");
-    assert.deepEqual(await Promise.all([chat.send(call("worker", first)), chat.send(call("worker", first))]),
-      [{conversationId: id}, {conversationId: id}]);
+    const replies = await Promise.all([chat.send(call("worker", first)), chat.send(call("worker", first))]);
+    assert.deepEqual(replies,[{conversationId:id},{conversationId:id}]);
     const messages = db.collection(`${threadPath}/messages`);
+    assert.equal((await messages.get()).docs[0].get("nonce"),first.nonce);
     assert.equal((await messages.get()).size, 1);
     assert.equal((await notification("provider").get()).size, 2);
     const providerRow = await getRow("provider");

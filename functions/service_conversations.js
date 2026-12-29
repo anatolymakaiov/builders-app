@@ -109,13 +109,20 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     const ref = db.doc(`${ROOT}/${id}`);
     const messageId = digest(`${id}:${uid}:${data.nonce}`);
     const message = ref.collection("messages").doc(messageId);
-    const initial = (await ref.get()).data();
-    if (direct && !member(initial, uid)) denied();
+    // Direct text replies already validate membership, both identities, blocks,
+    // quota and the deterministic message key in the same transaction.
+    const fast = direct && !files.length;
+    const initial = fast ? null : (await ref.get()).data();
+    if (direct && !fast && !member(initial, uid)) denied();
     const provider = initial?.providerId ?? data.providerId;
     const customer = initial?.customerId ?? uid;
-    const people = await identities(db, provider, customer);
-    requireParticipants(people);
-    if ((await message.get()).exists) return {conversationId: id};
+    let people;
+    if (!fast) {
+      const [profiles, existing] = await Promise.all([identities(db, provider, customer), message.get()]);
+      people = profiles;
+      requireParticipants(people);
+      if (existing.exists) return {conversationId: id};
+    }
     let listing;
     let context;
     if (!direct) {
@@ -139,6 +146,11 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
           cacheControl: "private, no-store", contentDisposition: "attachment"}});
       }
       const result = await db.runTransaction(async (tx) => {
+        const [threadDoc, messageDoc] = await tx.getAll(ref, message);
+        const thread = threadDoc.data();
+        if ((thread && !member(thread, uid)) || thread?.blockedBy?.length || (direct && !thread)) denied();
+        const provider = thread?.providerId ?? data.providerId;
+        const customer = thread?.customerId ?? uid;
         const receiver = uid === provider ? customer : provider;
         const ownInbox = inbox(db, uid, id);
         const otherInbox = inbox(db, receiver, id);
@@ -146,11 +158,9 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         const day = dayOf(time);
         const quota = db.doc(`service_conversation_limits/${digest(uid)}`);
         const relationship = [db.doc("users/" + provider), db.doc("users/" + customer), db.doc(PRIVATE + "/" + provider)];
-        const [threadDoc, messageDoc, ownDoc, otherDoc, usage, ...fresh] = await tx.getAll(
-          ref, message, ownInbox, otherInbox, quota, ...relationship);
+        const [ownDoc, otherDoc, usage, ...fresh] = await tx.getAll(
+          ownInbox, otherInbox, quota, ...relationship);
         requireParticipants(fresh);
-        const thread = threadDoc.data();
-        if ((thread && !member(thread, uid)) || thread?.blockedBy?.length || (direct && !thread)) denied();
         if (messageDoc.exists) return false;
         if (data.replyTo) {
           const source = await tx.get(ref.collection("messages").doc(data.replyTo));
@@ -187,7 +197,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         tx.set(ref, {type: "service", providerId: provider, customerId: customer, service, providerLogo,
           blockedBy: thread?.blockedBy || [], updatedAt: at, lastMessageId: messageId,
           ...(!thread ? {createdAt: at} : {})}, {merge: true});
-        tx.create(message, {senderId: uid, text, service, ...(data.forwarded === true ? {forwarded:true} : {}), ...(data.replyTo ? {replyTo:data.replyTo} : {}), attachments: attachmentRefs, sentAt: at});
+        tx.create(message, {senderId: uid, nonce:data.nonce, text, service, ...(data.forwarded === true ? {forwarded:true} : {}), ...(data.replyTo ? {replyTo:data.replyTo} : {}), attachments: attachmentRefs, sentAt: at});
         for (const [owner, peer, ownerRef, snapshot] of [[uid, receiver, ownInbox, ownDoc],
           [receiver, uid, otherInbox, otherDoc]]) {
           tx.set(ownerRef, {conversationId: id, peerId: peer, peerName: names[peer], type: "service",

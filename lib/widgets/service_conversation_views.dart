@@ -1,3 +1,6 @@
+import '../services/chat_profile_navigation_service.dart';
+import 'service_chat_document.dart';
+
 import 'dart:async';
 import 'dart:typed_data' show BytesBuilder;
 
@@ -9,7 +12,7 @@ import 'private_chat_media.dart';
 import '../services/service_forward_targets.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -874,6 +877,7 @@ class ServiceConversationPage extends StatefulWidget {
 class _ConversationState extends State<ServiceConversationPage> {
   final _composer = TextEditingController();
   void _onSessionSwitch() {
+    if (MultiAccountState.switchTargetUid.value != null) _clearSend();
     if (MultiAccountState.switchTargetUid.value != null && _recording) {
       _micStream?.cancel();
       _micBytes = null;
@@ -904,6 +908,51 @@ class _ConversationState extends State<ServiceConversationPage> {
   final _images = <String, Future<Uint8List>>{};
   Future<Uint8List?>? _headerAvatar;
   String? _id, _readAttempt, _nonce, _replyTo;
+  String? _pendingNonce, _pendingCaption;
+  int _pendingFiles = 0;
+  bool _failedSend = false;
+  Timer? _sendTimeout;
+  void _clearSend() {
+    _sendTimeout?.cancel();
+    _pendingNonce = null;
+    _pendingCaption = null;
+    _pendingFiles = 0;
+    _failedSend = false;
+  }
+
+  Widget _sending(int count) {
+    final s = mobileStrings(context);
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if ((_pendingCaption ?? '').isNotEmpty)
+                Text(
+                  _pendingCaption!,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (count > 0) Text(s.files + ' (' + count.toString() + ')'),
+              if (_failedSend)
+                TextButton.icon(
+                  onPressed: _busy ? null : _send,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(s.retry),
+                )
+              else
+                Text(s.sending),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   bool _busy = false, _loading = false, _hasMore = true, _skipRead = false;
   bool _checkingExisting = false, _contextPending = false;
   String? _error;
@@ -950,6 +999,7 @@ class _ConversationState extends State<ServiceConversationPage> {
     if (_id != null) NotificationService.setActiveChat(null);
     MultiAccountState.switchTargetUid.removeListener(_onSessionSwitch);
     _releaseInput();
+    _sendTimeout?.cancel();
     _inputFocus.dispose();
     _images.clear();
     _history.clear();
@@ -957,6 +1007,7 @@ class _ConversationState extends State<ServiceConversationPage> {
     _micStream?.cancel();
     _micBytes = null;
     _device?.dispose();
+    _sendTimeout?.cancel();
     _composer.dispose();
     super.dispose();
   }
@@ -1192,7 +1243,12 @@ class _ConversationState extends State<ServiceConversationPage> {
       return;
     }
     final s = mobileStrings(context);
+    final key = _nonce ??= ServiceConversationRepository.nonce();
     setState(() {
+      _pendingNonce = key;
+      _pendingCaption = text;
+      _pendingFiles = _files.length;
+      _failedSend = false;
       _busy = true;
       _error = null;
     });
@@ -1202,13 +1258,17 @@ class _ConversationState extends State<ServiceConversationPage> {
         providerId: _id == null || _contextPending ? widget.providerId : null,
         serviceId: _id == null || _contextPending ? widget.serviceId : null,
         text: text,
-        nonce: _nonce ??= ServiceConversationRepository.nonce(),
+        nonce: key,
         replyTo: _replyTo,
         attachments: List.of(_files),
       );
-      if (!mounted) return;
+      if (!mounted || (_pendingNonce != key && _nonce != key)) return;
       setState(() {
         if (_id == null) _listen(id);
+        _sendTimeout?.cancel();
+        _sendTimeout = Timer(const Duration(seconds: 10), () {
+          if (mounted && _pendingNonce == key) setState(_clearSend);
+        });
         _replyTo = null;
         _composer.clear();
         _files.clear();
@@ -1216,7 +1276,13 @@ class _ConversationState extends State<ServiceConversationPage> {
         _contextPending = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = s.serviceChatError);
+      if (mounted)
+        setState(() {
+          if (_pendingNonce == key) {
+            _error = s.serviceChatError;
+            _failedSend = true;
+          }
+        });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1369,12 +1435,13 @@ class _ConversationState extends State<ServiceConversationPage> {
   Future<void> _download(String msg, _Row file) async {
     final s = mobileStrings(context);
     try {
-      final bytes = await _image(msg, _label(file, 'id'));
-      if (!mounted) return;
-      await FilePicker.platform.saveFile(
-        fileName: _label(file, 'name'),
-        bytes: bytes,
-      );
+      final thread = _id!;
+      final bytes = await _repo.attachment(thread, msg, _label(file, 'id'));
+      if (!mounted ||
+          thread != _id ||
+          MultiAccountState.pendingSwitchTargetUid != null)
+        return;
+      await showChatDocument(context, bytes, _label(file, 'name'));
     } catch (_) {
       if (mounted) setState(() => _error = s.serviceChatError);
     }
@@ -1798,8 +1865,9 @@ class _ConversationState extends State<ServiceConversationPage> {
     final blocked = (thread['blockedBy'] as List?)?.isNotEmpty == true;
     return Column(
       children: [
-        if (_service(row).isNotEmpty ||
-            (_contextPending && widget.serviceName != null))
+        if (widget.embedded &&
+            (_service(row).isNotEmpty ||
+                (_contextPending && widget.serviceName != null)))
           Container(
             width: double.infinity,
             color: const Color(0xFF11334D),
@@ -1826,6 +1894,29 @@ class _ConversationState extends State<ServiceConversationPage> {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final live = snapshot.data!.docs;
+                    final pending = _pendingNonce;
+                    final delivered =
+                        pending != null &&
+                        live.any(
+                          (doc) =>
+                              doc.data()['senderId'] == widget.uid &&
+                              doc.data()['nonce'] == pending,
+                        );
+                    if (delivered)
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted || pending != _pendingNonce) return;
+                        setState(() {
+                          if (_nonce == pending) {
+                            _composer.clear();
+                            _files.clear();
+                            _nonce = null;
+                            _replyTo = null;
+                            _contextPending = false;
+                          }
+                          _clearSend();
+                          _error = null;
+                        });
+                      });
                     _markRead(thread, row, live);
                     for (final doc in live) {
                       if (doc.data()['deletedForEveryone'] == true ||
@@ -1859,6 +1950,8 @@ class _ConversationState extends State<ServiceConversationPage> {
                         _hasMore &&
                         live.length ==
                             ServiceConversationRepository.messagePageSize;
+                    final pendingRow =
+                        pending != null && !delivered && !_failedSend;
                     return ListView.builder(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1867,19 +1960,29 @@ class _ConversationState extends State<ServiceConversationPage> {
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      itemCount: ordered.length + (showOlder ? 1 : 0),
-                      itemBuilder: (context, i) => i < ordered.length
-                          ? _bubble(ordered[i], row)
-                          : TextButton(
-                              onPressed: _loading
-                                  ? null
-                                  : () => _older(ordered.last),
-                              child: Text(s.serviceChatOlder),
-                            ),
+                      itemCount:
+                          ordered.length +
+                          (showOlder ? 1 : 0) +
+                          (pendingRow ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == 0 && pendingRow)
+                          return _sending(_pendingFiles);
+                        final i = index - (pendingRow ? 1 : 0);
+                        return i < ordered.length
+                            ? _bubble(ordered[i], row)
+                            : TextButton(
+                                onPressed: _loading
+                                    ? null
+                                    : () => _older(ordered.last),
+                                child: Text(s.serviceChatOlder),
+                              );
+                      },
                     );
                   },
                 ),
         ),
+        if (_pendingNonce != null && (_id == null || _failedSend))
+          _sending(_pendingFiles),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(6),
@@ -1964,7 +2067,10 @@ class _ConversationState extends State<ServiceConversationPage> {
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 5000,
-                      onChanged: (_) => setState(() => _nonce = null),
+                      onChanged: (_) => setState(() {
+                        if (_failedSend) _clearSend();
+                        _nonce = null;
+                      }),
                       decoration: InputDecoration(
                         hintText: _recording ? s.voiceMessage : s.typeMessage,
                         counterText: '',
@@ -2053,7 +2159,22 @@ class _ConversationState extends State<ServiceConversationPage> {
           ],
         ),
     ];
+    void openPeer() {
+      final peer = _label(row, 'peerId');
+      if (peer.isEmpty) return;
+      if (row['isProvider'] == true) {
+        ChatProfileNavigationService.openServicePeer(
+          context,
+          peer,
+          _label(row, 'peerRole'),
+        );
+      } else {
+        _openProvider(context, peer);
+      }
+    }
+
     final header = ListTile(
+      onTap: row.isEmpty ? null : openPeer,
       dense: true,
       textColor: widget.embedded
           ? Theme.of(context).colorScheme.onSurface
@@ -2099,9 +2220,7 @@ class _ConversationState extends State<ServiceConversationPage> {
                   : (_headerAvatar ??= _repo
                         .avatar(_id!)
                         .onError((_, __) => null)),
-              onTap: row['isProvider'] == true
-                  ? null
-                  : () => _openProvider(context, _label(row, 'peerId')),
+              onTap: openPeer,
             ),
     );
     if (widget.embedded) {
@@ -2124,6 +2243,28 @@ class _ConversationState extends State<ServiceConversationPage> {
         foregroundColor: Colors.white,
         backgroundColor: const Color(0xFF11334D),
         title: header,
+        bottom: _service(row).isEmpty && (widget.serviceName ?? '').isEmpty
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(30),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Center(
+                    child: Text(
+                      _service(row).isNotEmpty
+                          ? _service(row)
+                          : widget.serviceName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
         actions: actions,
       ),
       body: _body(row, thread),

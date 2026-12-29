@@ -97,7 +97,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     if (bill.status === "active" && ms(bill.coverage?.endAt) > time) return dateKey(ms(bill.coverage.endAt));
     const trial = bill.grant;
     if (trial?.kind !== "trial" || !trial.sandbox || bill.coverage || bill.status !== "pending" ||
-        bill.mandateStatus !== "active" || !(ms(trial.startsAt) <= time && ms(trial.endsAt) > time)) return null;
+        !["active","pending_submission","submitted"].includes(bill.mandateStatus) || !(ms(trial.startsAt) <= time && ms(trial.endsAt) > time)) return null;
     return bill.upcoming || dateKey(Math.ceil(ms(trial.endsAt) / DAY) * DAY);
   }
 
@@ -484,19 +484,31 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
             !valResource(mandate.links?.customer, "CU") ||
             (br.links?.customer && mandate.links?.customer !== br.links.customer)) mismatch();
         if (state.cancelRequested || MANDATE_ENDED.has(mandate.status)) {
-          await write({mandateId: id, stopped: true, status: "cancelled", checkoutUrl: null}, [id], true);
+          await write({mandateId: id, mandateStatus: mandate.status, stopped: true, status: "cancelled", checkoutUrl: null, trialSetup: null}, [id], true);
           return;
         }
         if (!state.mandateId || state.mandateStatus !== mandate.status) {
           await write({mandateId: id, customerId: mandate.links?.customer ?? null,
             mandateStatus: mandate.status, checkoutUrl: null}, [id]);
         }
-        if (mandate.status !== "active") {
+        // Fulfilment and account ownership have been checked above. A Bacs
+        // mandate can be configured before a bank confirms its first collection.
+        if (!["pending_submission","submitted","active"].includes(mandate.status)) {
           await write({status: "pending"}, [], true);
           return;
         }
         // Persist the agreed trial schedule before creating the external resource
         // so retries use exactly the same date and idempotency key.
+        // A replacement mandate can only resume the original, unexpired window.
+        const remaining = state.debitTrialWindow;
+        if (!state.trialSetup && state.debitTrialUsedAt && remaining &&
+            ms(remaining.startsAt) === ms(state.debitTrialUsedAt) && ms(remaining.endsAt) > now() &&
+            !state.coverage && !state.history?.length) {
+          const min = mandate.next_possible_charge_date;
+          const first = dateKey(Math.ceil(ms(remaining.endsAt) / DAY) * DAY);
+          if (!validDate(min)) unavailable();
+          await write({trialSetup:{...remaining, firstCharge: min > first ? min : first}});
+        }
         if (!state.trialSetup && await debitTrialAvailable(db, uid, state)) {
           const time = now();
           const end = Date.parse(calendarMonth(dateKey(time))) + (time % DAY);
@@ -507,9 +519,13 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
             firstCharge: min > first ? min : first}});
         }
         const trial = state.trialSetup;
+        if (trial && (!validDate(trial.firstCharge) || !Number.isFinite(ms(trial.endsAt)))) {
+          blocked("Trial schedule expired. Reconcile the existing subscription before retrying.");
+        }
         const subscriptionId = await createSubscription(uid, state, remote, trial?.firstCharge);
         await write({subscriptionId, subscriptionStartedAt: stamp(now()), checkoutUrl: null, ...(trial ? {
           trialUsedAt: state.trialUsedAt ?? trial.startsAt, debitTrialUsedAt: trial.startsAt,
+          debitTrialWindow: {startsAt: trial.startsAt, endsAt: trial.endsAt},
           grant: {kind: "trial", sandbox: true,
             contract: state.contract, startsAt: trial.startsAt, endsAt: trial.endsAt},
           trialSetup: null,
@@ -551,7 +567,12 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       const coverage = snapshot.coverage?.end ? {...snapshot.coverage,
         endAt: stamp(snapshot.coverage.end), startAt: stamp(snapshot.coverage.start)} : snapshot.coverage;
       if (coverage) { delete coverage.start; delete coverage.end; }
-      await write({status: snapshot.status, mandateStatus: mandate.status, coverage,
+      const ended = MANDATE_ENDED.has(mandate.status);
+      const previousTrial = state.grant?.sandbox && state.grant.kind === "trial" &&
+        ms(state.grant.startsAt) === ms(state.debitTrialUsedAt);
+      await write({status: snapshot.status, mandateStatus: mandate.status, coverage: ended ? null : coverage,
+        ...(previousTrial && !state.debitTrialWindow ? {debitTrialWindow: {
+          startsAt: state.grant.startsAt, endsAt: state.grant.endsAt}} : {}),
         ...(state.grant?.sandbox && (snapshot.stopped || state.cancelRequested ||
           snapshot.status === "suspended" || snapshot.status === "past_due") ? {grant: null} : {}),
         stopped: snapshot.stopped, upcoming: snapshot.upcoming, unsettled: snapshot.unsettled,
@@ -596,7 +617,7 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
       const mandate = (await remote.get("/mandates/" + state.mandateId)).mandates;
       const min = mandate?.next_possible_charge_date;
       if (sub.status !== "active" || mandate?.id !== state.mandateId ||
-          mandate?.status !== "active" || mandate.scheme !== "bacs" ||
+          !["active","pending_submission","submitted"].includes(mandate?.status) || mandate.scheme !== "bacs" ||
           (state.customerId && mandate.links?.customer !== state.customerId) ||
           !validDate(min) || min > date || date < dateKey(now() + 7 * DAY) ||
           payments.some((item) => item.charge_date >= date &&

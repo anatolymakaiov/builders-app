@@ -256,7 +256,7 @@ class ServiceConversationRepository {
       cached != null && DateTime.now().isBefore(cached.expires)
           ? cached.bytes
           : null,
-    ).timeout(const Duration(seconds: 18));
+    ).timeout(const Duration(seconds: 60));
     _requests[key] = task;
     try {
       final bytes = await task;
@@ -295,9 +295,14 @@ class ServiceConversationRepository {
         if (bytes.length > 0) 'offset': bytes.length,
       });
       if (cached != null && part['allowed'] == true) return cached;
-      bytes.add(base64Decode(part['base64'] as String));
+      final encoded = part['base64'];
+      if (encoded is! String || encoded.isEmpty) throw const FormatException();
+      bytes.add(base64Decode(encoded));
       if (bytes.length > maxBytes) throw const FormatException();
-      if (part['next'] == null) return bytes.takeBytes();
+      if (part['next'] == null) {
+        _checkAccount();
+        return bytes.takeBytes();
+      }
       if (part['next'] != bytes.length ||
           bytes.length == 0 ||
           bytes.length >= maxBytes) {
