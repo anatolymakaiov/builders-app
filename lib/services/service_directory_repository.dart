@@ -19,12 +19,14 @@ class ServiceDirectoryRepository {
           ((name, data) async {
             final response = await FirebaseFunctions.instance
                 .httpsCallable(name)
-                .call<dynamic>(data);
+                .call<dynamic>(data)
+                .timeout(const Duration(seconds: 12));
             return Map<String, dynamic>.from(response.data as Map);
           });
 
   final bool _real;
   String? _viewer;
+  final _expires = <String, DateTime>{};
   final _cachedImages = <String, Future<Uint8List>>{};
   final TaxonomyCall _call;
   final GeocodingService _geocoding;
@@ -108,10 +110,27 @@ class ServiceDirectoryRepository {
     }
   }
 
+  // Data is scoped to one signed-in session. Do not cache contact details or media permissions.
+  final _profilePreview =
+      <String, ({DateTime until, Map<String, dynamic> data})>{};
+  Map<String, dynamic>? recentProfile(String id) {
+    if (!_real) return null;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || _profileViewer != uid) return null;
+    final cached = _profilePreview[id];
+    if (cached == null || !DateTime.now().isBefore(cached.until)) return null;
+    return Map<String, dynamic>.of(cached.data);
+  }
+
+  String? _profileViewer;
   final _inFlight = <String, Future<Map<String, dynamic>>>{};
   Future<Map<String, dynamic>> profile(String id) async {
     final uid = _real ? FirebaseAuth.instance.currentUser?.uid : '';
     if (uid == null) throw StateError('Sign in required');
+    if (_profileViewer != uid) {
+      _profilePreview.clear();
+      _profileViewer = uid;
+    }
     final key = '$uid:$id';
     final pending = _inFlight.putIfAbsent(
       key,
@@ -123,6 +142,27 @@ class ServiceDirectoryRepository {
       final value = await pending;
       if (_real && FirebaseAuth.instance.currentUser?.uid != uid) {
         throw StateError('Session changed');
+      }
+      if (_real && _profileViewer == uid) {
+        if (_profilePreview.length >= 5)
+          _profilePreview.remove(_profilePreview.keys.first);
+        _profilePreview[id] = (
+          until: DateTime.now().add(const Duration(seconds: 20)),
+          data: {
+            for (final k in [
+              'displayName',
+              'providerType',
+              'townCity',
+              'bio',
+              'services',
+              'spokenLanguages',
+              'online',
+              'inPerson',
+              'providerId',
+            ])
+              if (value.containsKey(k)) k: value[k],
+          },
+        );
       }
       return value;
     } finally {
@@ -136,10 +176,16 @@ class ServiceDirectoryRepository {
     if (viewer == null) throw StateError('Authentication required');
     if (_viewer != viewer) {
       _cachedImages.clear();
+      _expires.clear();
       _viewer = viewer;
     }
     final key = '$viewer:$provider:$id';
+    if (_expires[key]?.isBefore(DateTime.now()) == true) {
+      _cachedImages.remove(key);
+      _expires.remove(key);
+    }
     if (_cachedImages.length >= 16 && !_cachedImages.containsKey(key)) {
+      _expires.remove(_cachedImages.keys.first);
       _cachedImages.remove(_cachedImages.keys.first);
     }
     final read = _cachedImages.putIfAbsent(
@@ -151,6 +197,11 @@ class ServiceDirectoryRepository {
       if (FirebaseAuth.instance.currentUser?.uid != viewer) {
         throw StateError('Account changed');
       }
+      if (_cachedImages.containsKey(key))
+        _expires.putIfAbsent(
+          key,
+          () => DateTime.now().add(const Duration(minutes: 2)),
+        );
       return data;
     } catch (_) {
       if (identical(_cachedImages[key], read)) _cachedImages.remove(key);

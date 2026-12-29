@@ -1,4 +1,9 @@
 import 'dart:async';
+
+import 'private_chat_media.dart';
+
+import 'package:file_picker/file_picker.dart';
+
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -1207,10 +1212,42 @@ class ServiceDirectoryProfilePage extends StatefulWidget {
 
 class _ProfileState extends State<ServiceDirectoryProfilePage> {
   int _galleryLimit = 6;
-  late Future<Map<String, dynamic>> _profile = widget.repository.profile(
-    widget.providerId,
-  );
+  late Future<Map<String, dynamic>> _profile = _readProfile();
+  Future<Map<String, dynamic>> _readProfile() async {
+    final owner = widget.providerId;
+    final result = await widget.repository
+        .profile(owner)
+        .timeout(const Duration(seconds: 10));
+    if (mounted && widget.providerId == owner) {
+      final media = result['media'];
+      if (media is Map) {
+        for (final k in ['logo', 'cover']) {
+          final photo = _image(media[k]);
+          if (photo != null)
+            unawaited(photo.then<void>((_) {}, onError: (Object _) {}));
+        }
+      }
+    }
+    return result;
+  }
+
+  @override
+  void didUpdateWidget(covariant ServiceDirectoryProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.providerId != widget.providerId ||
+        oldWidget.repository != widget.repository) {
+      _images.clear();
+      _profile = _readProfile();
+    }
+  }
+
   final _images = <String, Future<Uint8List>>{};
+
+  @override
+  void dispose() {
+    _images.clear();
+    super.dispose();
+  }
 
   void _message(
     Map<String, dynamic> row, {
@@ -1235,7 +1272,9 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
   Future<Uint8List>? _image(Object? id) => id is String
       ? _images.putIfAbsent(
           id,
-          () => widget.repository.image(widget.providerId, id),
+          () => widget.repository
+              .image(widget.providerId, id)
+              .timeout(const Duration(seconds: 12)),
         )
       : null;
 
@@ -1290,14 +1329,12 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
       body: SafeArea(
         child: FutureBuilder(
           future: _profile,
+          initialData: widget.repository.recentProfile(widget.providerId),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Center(
                 child: OutlinedButton.icon(
-                  onPressed: () => setState(
-                    () =>
-                        _profile = widget.repository.profile(widget.providerId),
-                  ),
+                  onPressed: () => setState(() => _profile = _readProfile()),
                   icon: const Icon(Icons.refresh),
                   label: Text(s.retry),
                 ),
@@ -1415,25 +1452,37 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                         );
                                       }
                                       return InkWell(
-                                        onTap: () => showDialog<void>(
-                                          context: context,
-                                          builder: (dialog) =>
-                                              Dialog.fullscreen(
-                                                child: Scaffold(
-                                                  appBar: AppBar(
-                                                    leading:
-                                                        const CloseButton(),
-                                                  ),
-                                                  body: Center(
-                                                    child: InteractiveViewer(
-                                                      child: Image.memory(
-                                                        bytes,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
+                                        onTap: () {
+                                          final photos = gallery.toList();
+                                          Navigator.push<void>(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => ChatPhotoViewer(
+                                                photos: [
+                                                  for (final photo in photos)
+                                                    (retry) {
+                                                      if (retry)
+                                                        _images.remove(photo);
+                                                      return _image(photo)!;
+                                                    },
+                                                ],
+                                                start: photos.indexOf(id),
+                                                save: (i) async {
+                                                  final data = await _image(
+                                                    photos[i],
+                                                  )!;
+                                                  if (mounted)
+                                                    await FilePicker.platform
+                                                        .saveFile(
+                                                          fileName:
+                                                              'photo-${i + 1}.jpg',
+                                                          bytes: data,
+                                                        );
+                                                },
                                               ),
-                                        ),
+                                            ),
+                                          );
+                                        },
                                         child: Image.memory(
                                           bytes,
                                           fit: BoxFit.cover,
@@ -1456,11 +1505,7 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                         profile: row,
                         repository: widget.reviews,
                         onChanged: () {
-                          setState(
-                            () => _profile = widget.repository.profile(
-                              widget.providerId,
-                            ),
-                          );
+                          setState(() => _profile = _readProfile());
                         },
                       ),
                     ),

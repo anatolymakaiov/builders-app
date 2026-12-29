@@ -57,7 +57,7 @@
   "serviceChatBackToInbox": "Вернуться к перепискам",
   "serviceChatRestore": "Восстановить из архива",
   "serviceChatMoveRequest": "Переместить в запросы",
-  "serviceChatMoveClient": "Переместить в клиенты",
+  "serviceChatMoveClient": "Принять",
   "serviceChatUnread": "Отметить как непрочитанное",
   "serviceChatRead": "Прочитано",
   "serviceChatBlock": "Заблокировать переписку",

@@ -1,4 +1,5 @@
 import '../l10n/mobile_strings.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -12,8 +13,10 @@ import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:flutter/services.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'image_gallery_viewer_screen.dart';
 import '../models/chat_attachment_data.dart';
 import '../models/chat_image_gallery.dart';
@@ -62,7 +65,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> _watchDocument(String path) =>
       _documentStreams.putIfAbsent(
-          path, () => FirebaseFirestore.instance.doc(path).snapshots());
+        path,
+        () => FirebaseFirestore.instance.doc(path).snapshots(),
+      );
 
   Stream<QuerySnapshot<Map<String, dynamic>>> _watchMessages() {
     if (_messagesChatId != widget.chatId) {
@@ -128,13 +133,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final isWorker = user.uid == workerId;
 
-    await FirebaseFirestore.instance
-        .collection("chats")
-        .doc(widget.chatId)
-        .set({
-      if (isWorker) "unreadCount_worker": 0 else "unreadCount_employer": 0,
-      "unreadFor": FieldValue.arrayRemove([user.uid]),
-    }, SetOptions(merge: true));
+    await FirebaseFirestore.instance.collection("chats").doc(widget.chatId).set(
+      {
+        if (isWorker) "unreadCount_worker": 0 else "unreadCount_employer": 0,
+        "unreadFor": FieldValue.arrayRemove([user.uid]),
+      },
+      SetOptions(merge: true),
+    );
   }
 
   void setChatData(Map<String, dynamic> data) {
@@ -174,7 +179,8 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     if (!isSenderParticipant || participantIds.isEmpty) return;
 
-    final alreadyRuleFriendly = containsUserId(data["participantIds"], uid) &&
+    final alreadyRuleFriendly =
+        containsUserId(data["participantIds"], uid) &&
         containsUserId(data["participants"], uid);
     if (alreadyRuleFriendly) return;
 
@@ -183,10 +189,10 @@ class _ChatScreenState extends State<ChatScreen> {
           .collection("chats")
           .doc(widget.chatId)
           .set({
-        "participantIds": participantIds,
-        "participants": participantIds,
-        "members": participantIds,
-      }, SetOptions(merge: true));
+            "participantIds": participantIds,
+            "participants": participantIds,
+            "members": participantIds,
+          }, SetOptions(merge: true));
     } on FirebaseException catch (error) {
       debugPrint(
         "ATTACHMENT AUTH DEBUG participant backfill failed "
@@ -214,16 +220,20 @@ class _ChatScreenState extends State<ChatScreen> {
 
     void addIds(dynamic value) {
       if (value is List) {
-        ids.addAll(value.map((item) {
-          if (item is Map) return item["userId"]?.toString() ?? "";
-          return item.toString();
-        }));
+        ids.addAll(
+          value.map((item) {
+            if (item is Map) return item["userId"]?.toString() ?? "";
+            return item.toString();
+          }),
+        );
       } else if (value is Map) {
         ids.addAll(value.keys.map((key) => key.toString()));
-        ids.addAll(value.values.map((item) {
-          if (item is Map) return item["userId"]?.toString() ?? "";
-          return item is String ? item : "";
-        }));
+        ids.addAll(
+          value.values.map((item) {
+            if (item is Map) return item["userId"]?.toString() ?? "";
+            return item is String ? item : "";
+          }),
+        );
       }
     }
 
@@ -308,7 +318,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void markUnreadMessagesRead(
-      List<QueryDocumentSnapshot> messages, String uid) {
+    List<QueryDocumentSnapshot> messages,
+    String uid,
+  ) {
     final unread = messages.where((doc) {
       if (_markedRead.contains(doc.id)) return false;
       final data = doc.data() as Map<String, dynamic>;
@@ -393,8 +405,9 @@ class _ChatScreenState extends State<ChatScreen> {
       textPreview: textPreview.length > 90
           ? "${textPreview.substring(0, 90).trim()}..."
           : textPreview,
-      attachmentPreview:
-          attachments.isEmpty ? null : chatAttachmentPreview(attachments),
+      attachmentPreview: attachments.isEmpty
+          ? null
+          : chatAttachmentPreview(attachments),
     );
   }
 
@@ -431,16 +444,17 @@ class _ChatScreenState extends State<ChatScreen> {
       break;
     }
 
-    await FirebaseFirestore.instance
-        .collection("chats")
-        .doc(widget.chatId)
-        .set({
-      "lastMessage":
-          latestVisible == null ? "" : messagePreview(latestVisible.data()),
-      "lastMessageType": latestVisible == null
-          ? "text"
-          : latestVisible.data()["type"] ?? "text",
-    }, SetOptions(merge: true));
+    await FirebaseFirestore.instance.collection("chats").doc(widget.chatId).set(
+      {
+        "lastMessage": latestVisible == null
+            ? ""
+            : messagePreview(latestVisible.data()),
+        "lastMessageType": latestVisible == null
+            ? "text"
+            : latestVisible.data()["type"] ?? "text",
+      },
+      SetOptions(merge: true),
+    );
   }
 
   Future<bool> isLatestGlobalMessage(String messageId) async {
@@ -538,9 +552,9 @@ class _ChatScreenState extends State<ChatScreen> {
           .collection("chats")
           .doc(widget.chatId)
           .set({
-        "lastMessage": text,
-        "lastMessageType": "text",
-      }, SetOptions(merge: true));
+            "lastMessage": text,
+            "lastMessageType": "text",
+          }, SetOptions(merge: true));
     }
   }
 
@@ -551,8 +565,8 @@ class _ChatScreenState extends State<ChatScreen> {
         .collection("messages")
         .doc(messageId)
         .set({
-      "hiddenFor": FieldValue.arrayUnion([uid]),
-    }, SetOptions(merge: true));
+          "hiddenFor": FieldValue.arrayUnion([uid]),
+        }, SetOptions(merge: true));
   }
 
   Future<void> deleteMessageForEveryone(
@@ -584,9 +598,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
     await Clipboard.setData(ClipboardData(text: copyText));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mobileStrings(context).copied)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mobileStrings(context).copied)));
   }
 
   void startReply({
@@ -595,8 +608,11 @@ class _ChatScreenState extends State<ChatScreen> {
     required String uid,
   }) {
     setState(() {
-      replyDraft =
-          replyDraftFromMessage(message: message, data: data, uid: uid);
+      replyDraft = replyDraftFromMessage(
+        message: message,
+        data: data,
+        uid: uid,
+      );
     });
   }
 
@@ -671,7 +687,8 @@ class _ChatScreenState extends State<ChatScreen> {
         if (!seen.add(doc.id)) continue;
         final data = doc.data();
         if (!chatRecipientIdsFromData(data).contains(uid)) continue;
-        final isTeam = data["type"] == "team" ||
+        final isTeam =
+            data["type"] == "team" ||
             data["type"] == "internal_team" ||
             data["teamId"] != null;
         final title = isTeam
@@ -692,8 +709,9 @@ class _ChatScreenState extends State<ChatScreen> {
           _ForwardRecipient(
             id: doc.id,
             name: title,
-            subtitle:
-                subtitle.isEmpty ? mobileStrings(context).recentChat : subtitle,
+            subtitle: subtitle.isEmpty
+                ? mobileStrings(context).recentChat
+                : subtitle,
             role: isTeam ? "team" : "chat",
             existingChatId: doc.id,
             icon: isTeam ? Icons.group : Icons.chat_bubble_outline,
@@ -720,10 +738,12 @@ class _ChatScreenState extends State<ChatScreen> {
   ) async {
     final normalizedQuery = normalizeSearch(query);
     final strings = mobileStrings(context);
-    final currentUserSnap =
-        await FirebaseFirestore.instance.collection("users").doc(uid).get();
-    final currentRole =
-        cleanText(currentUserSnap.data()?["role"]).toLowerCase();
+    final currentUserSnap = await FirebaseFirestore.instance
+        .collection("users")
+        .doc(uid)
+        .get();
+    final currentRole = cleanText(currentUserSnap.data()?["role"])
+        .toLowerCase();
 
     final results = <_ForwardRecipient>[];
     final users = await FirebaseFirestore.instance
@@ -751,14 +771,16 @@ class _ChatScreenState extends State<ChatScreen> {
               "$firstName $lastName",
               data["nickname"],
             ], fallback: "Worker");
-      final haystack = normalizeSearch([
-        doc.id,
-        name,
-        firstName,
-        lastName,
-        data["nickname"],
-        data["companyName"],
-      ].whereType<Object>().join(" "));
+      final haystack = normalizeSearch(
+        [
+          doc.id,
+          name,
+          firstName,
+          lastName,
+          data["nickname"],
+          data["companyName"],
+        ].whereType<Object>().join(" "),
+      );
       if (!haystack.contains(normalizedQuery)) continue;
 
       final recipient = _ForwardRecipient(
@@ -778,21 +800,27 @@ class _ChatScreenState extends State<ChatScreen> {
       results.add(recipient);
     }
 
-    final teams =
-        await FirebaseFirestore.instance.collection("teams").limit(150).get();
+    final teams = await FirebaseFirestore.instance
+        .collection("teams")
+        .limit(150)
+        .get();
     for (final doc in teams.docs) {
       final data = doc.data();
       if (isInactiveProfile(data)) continue;
       final members = idsFrom(data["members"]);
       if (currentRole == "worker" && !members.contains(uid)) continue;
-      final name =
-          firstNonEmpty([data["name"], data["teamName"]], fallback: "Team");
-      final haystack = normalizeSearch([
-        doc.id,
-        name,
-        data["description"],
-        data["trade"],
-      ].whereType<Object>().join(" "));
+      final name = firstNonEmpty([
+        data["name"],
+        data["teamName"],
+      ], fallback: "Team");
+      final haystack = normalizeSearch(
+        [
+          doc.id,
+          name,
+          data["description"],
+          data["trade"],
+        ].whereType<Object>().join(" "),
+      );
       if (!haystack.contains(normalizedQuery)) continue;
       results.add(
         _ForwardRecipient(
@@ -837,10 +865,12 @@ class _ChatScreenState extends State<ChatScreen> {
     if (recipient.existingChatId != null) return recipient.existingChatId!;
     if (recipient.role == "chat") return recipient.id;
 
-    final currentUserSnap =
-        await FirebaseFirestore.instance.collection("users").doc(uid).get();
-    final currentRole =
-        cleanText(currentUserSnap.data()?["role"]).toLowerCase();
+    final currentUserSnap = await FirebaseFirestore.instance
+        .collection("users")
+        .doc(uid)
+        .get();
+    final currentRole = cleanText(currentUserSnap.data()?["role"])
+        .toLowerCase();
 
     if (recipient.role == "team") {
       if (currentRole == "employer") {
@@ -854,8 +884,9 @@ class _ChatScreenState extends State<ChatScreen> {
       return ChatService.getOrCreateInternalTeamChat(
         teamId: recipient.id,
         teamName: recipient.name,
-        members:
-            recipient.memberIds.contains(uid) ? recipient.memberIds : [uid],
+        members: recipient.memberIds.contains(uid)
+            ? recipient.memberIds
+            : [uid],
       );
     }
 
@@ -869,7 +900,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> openForwardPicker(
-      Map<String, dynamic> source, String uid) async {
+    Map<String, dynamic> source,
+    String uid,
+  ) async {
     dismissKeyboard();
     await showModalBottomSheet<void>(
       context: context,
@@ -1012,19 +1045,27 @@ class _ChatScreenState extends State<ChatScreen> {
                       width: 40,
                       height: 40,
                       fit: BoxFit.cover,
-                      placeholder:
-                          Icon(recipient.icon, color: AppColors.greenDark),
-                      errorWidget:
-                          Icon(recipient.icon, color: AppColors.greenDark),
+                      placeholder: Icon(
+                        recipient.icon,
+                        color: AppColors.greenDark,
+                      ),
+                      errorWidget: Icon(
+                        recipient.icon,
+                        color: AppColors.greenDark,
+                      ),
                     ),
                   ),
           ),
-          title: Text(recipient.name,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(
+            recipient.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           subtitle: Text(
-            [recipient.subtitle, recipient.phone]
-                .where((item) => item.trim().isNotEmpty)
-                .join(" · "),
+            [
+              recipient.subtitle,
+              recipient.phone,
+            ].where((item) => item.trim().isNotEmpty).join(" · "),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1044,8 +1085,9 @@ class _ChatScreenState extends State<ChatScreen> {
   ) async {
     try {
       final targetChatId = await openOrCreateForwardChat(recipient, uid);
-      final targetChatRef =
-          FirebaseFirestore.instance.collection("chats").doc(targetChatId);
+      final targetChatRef = FirebaseFirestore.instance
+          .collection("chats")
+          .doc(targetChatId);
       final targetChat = await targetChatRef.get();
       final targetData = targetChat.data();
       if (targetData == null) throw StateError("Target chat not found.");
@@ -1073,15 +1115,16 @@ class _ChatScreenState extends State<ChatScreen> {
       final messageType = audioUrl.isNotEmpty && sourceType == "audio"
           ? "audio"
           : sourceAttachments.isEmpty
-              ? "text"
-              : sourceAttachments.length == 1 && attachmentType != "file"
-                  ? attachmentType
-                  : "attachments";
+          ? "text"
+          : sourceAttachments.length == 1 && attachmentType != "file"
+          ? attachmentType
+          : "attachments";
       final messageRef = targetChatRef.collection("messages").doc();
       final isWorker = uid == targetData["workerId"]?.toString();
       final unread = targetMembers.where((id) => id != uid).toList();
-      final originalSenderName = firstNonEmpty([source["senderName"]],
-          fallback: senderNameForMessage(source, uid));
+      final originalSenderName = firstNonEmpty([
+        source["senderName"],
+      ], fallback: senderNameForMessage(source, uid));
 
       await messageRef.set({
         "messageId": messageRef.id,
@@ -1110,8 +1153,8 @@ class _ChatScreenState extends State<ChatScreen> {
       final preview = text.isNotEmpty
           ? "Forwarded: $text"
           : audioUrl.isNotEmpty
-              ? "Forwarded: Voice message"
-              : "Forwarded: ${chatAttachmentPreview(sourceAttachments)}";
+          ? "Forwarded: Voice message"
+          : "Forwarded: ${chatAttachmentPreview(sourceAttachments)}";
       await targetChatRef.set({
         "lastMessage": preview,
         "lastMessageType": messageType,
@@ -1240,9 +1283,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (chatData == null || isChatInactive(chatData)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(mobileStrings(context).recipientDeleted),
-        ),
+        SnackBar(content: Text(mobileStrings(context).recipientDeleted)),
       );
       return;
     }
@@ -1274,13 +1315,13 @@ class _ChatScreenState extends State<ChatScreen> {
       final messageType = uploadedAttachments.isEmpty
           ? "text"
           : uploadedAttachments.length == 1 && attachmentType != "file"
-              ? attachmentType
-              : "attachments";
+          ? attachmentType
+          : "attachments";
       final preview = text.isNotEmpty
           ? text
           : uploadedAttachments.isNotEmpty
-              ? "Sent an attachment"
-              : "";
+          ? "Sent an attachment"
+          : "";
 
       debugPrint(
         "CHAT MESSAGE FIRESTORE WRITE START "
@@ -1310,8 +1351,9 @@ class _ChatScreenState extends State<ChatScreen> {
         if (activeReplyDraft != null) ...replyMetadata(activeReplyDraft),
       };
 
-      final chatRef =
-          FirebaseFirestore.instance.collection("chats").doc(widget.chatId);
+      final chatRef = FirebaseFirestore.instance
+          .collection("chats")
+          .doc(widget.chatId);
       final chatUpdate = <String, dynamic>{
         "lastMessage": preview,
         "lastMessageType": messageType,
@@ -1407,8 +1449,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Uri? normalizeUrl(String text) {
-    final match =
-        RegExp(r'(https?:\/\/[^\s]+|www\.[^\s]+)').firstMatch(text.trim());
+    final match = RegExp(r'(https?:\/\/[^\s]+|www\.[^\s]+)')
+        .firstMatch(text.trim());
     if (match == null) return null;
 
     final value = match.group(0)?.replaceAll(RegExp(r'[.,!?;:]+$'), '') ?? "";
@@ -1463,14 +1505,12 @@ class _ChatScreenState extends State<ChatScreen> {
     const types = {
       "pdf": "application/pdf",
       "doc": "application/msword",
-      "docx":
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "xls": "application/vnd.ms-excel",
       "xlsx":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "ppt": "application/vnd.ms-powerpoint",
-      "pptx":
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "txt": "text/plain",
       "csv": "text/csv",
       "zip": "application/zip",
@@ -1515,7 +1555,8 @@ class _ChatScreenState extends State<ChatScreen> {
       final storagePath =
           "chat_attachments/${widget.chatId}/$messageId/$senderId/${DateTime.now().microsecondsSinceEpoch}_$fileName";
       final ref = FirebaseStorage.instance.ref().child(storagePath);
-      final contentType = attachment.mimeType ??
+      final contentType =
+          attachment.mimeType ??
           (attachment.type == "file"
               ? fileContentType(extension)
               : mediaContentType(attachment.type, extension));
@@ -1587,20 +1628,20 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    await FirebaseFirestore.instance
-        .collection("chats")
-        .doc(widget.chatId)
-        .set({
-      "lastMessage": lastMessage,
-      "lastMessageType": lastMessageType,
-      "updatedAt": FieldValue.serverTimestamp(),
-      "unreadFor": FieldValue.arrayUnion(unreadRecipients(senderId)),
-      if (isWorker)
-        "unreadCount_employer": FieldValue.increment(1)
-      else
-        "unreadCount_worker": FieldValue.increment(1),
-      if (isWorker) "typing_worker": false else "typing_employer": false,
-    }, SetOptions(merge: true));
+    await FirebaseFirestore.instance.collection("chats").doc(widget.chatId).set(
+      {
+        "lastMessage": lastMessage,
+        "lastMessageType": lastMessageType,
+        "updatedAt": FieldValue.serverTimestamp(),
+        "unreadFor": FieldValue.arrayUnion(unreadRecipients(senderId)),
+        if (isWorker)
+          "unreadCount_employer": FieldValue.increment(1)
+        else
+          "unreadCount_worker": FieldValue.increment(1),
+        if (isWorker) "typing_worker": false else "typing_employer": false,
+      },
+      SetOptions(merge: true),
+    );
   }
 
   Future<void> sendPickedMedia({
@@ -1627,14 +1668,17 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    final extension =
-        extensionForPickedFile(picked, type == "video" ? "mp4" : "jpg");
+    final extension = extensionForPickedFile(
+      picked,
+      type == "video" ? "mp4" : "jpg",
+    );
 
     try {
       if (mounted) setState(() => isUploadingMedia = true);
 
       final ref = FirebaseStorage.instance.ref().child(
-          "chat_media/${widget.chatId}/${DateTime.now().millisecondsSinceEpoch}.$extension");
+        "chat_media/${widget.chatId}/${DateTime.now().millisecondsSinceEpoch}.$extension",
+      );
 
       await ref.putFile(
         file,
@@ -1650,15 +1694,15 @@ class _ChatScreenState extends State<ChatScreen> {
           .doc(widget.chatId)
           .collection("messages")
           .add({
-        "type": type,
-        "mediaUrl": url,
-        if (type == "image") "imageUrl": url,
-        if (type == "video") "videoUrl": url,
-        "fileName": fileName,
-        "senderId": user.uid,
-        "createdAt": FieldValue.serverTimestamp(),
-        "readBy": [user.uid],
-      });
+            "type": type,
+            "mediaUrl": url,
+            if (type == "image") "imageUrl": url,
+            if (type == "video") "videoUrl": url,
+            "fileName": fileName,
+            "senderId": user.uid,
+            "createdAt": FieldValue.serverTimestamp(),
+            "readBy": [user.uid],
+          });
 
       await updateChatAfterMedia(
         lastMessage: type == "video" ? "Video" : "Photo",
@@ -1671,9 +1715,8 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (e) {
       debugPrint("MEDIA ERROR: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Could not send $type")),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text("Could not send $type")));
       }
     } finally {
       if (mounted) setState(() => isUploadingMedia = false);
@@ -1742,10 +1785,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 path: item.path,
                 bytes: item.bytes,
                 size: item.size,
-                mimeType: mediaContentType(
-                  "video",
-                  item.extension ?? "mp4",
-                ),
+                mimeType: mediaContentType("video", item.extension ?? "mp4"),
               ),
             ),
       );
@@ -1824,9 +1864,7 @@ class _ChatScreenState extends State<ChatScreen> {
           "${dir.path}/voice_${widget.chatId}_${DateTime.now().millisecondsSinceEpoch}.m4a";
 
       await audioRecorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.aacLc,
-        ),
+        const RecordConfig(encoder: AudioEncoder.aacLc),
         path: path,
       );
 
@@ -1875,12 +1913,10 @@ class _ChatScreenState extends State<ChatScreen> {
       if (mounted) setState(() => isUploadingMedia = true);
 
       final ref = FirebaseStorage.instance.ref().child(
-          "chat_voice/${widget.chatId}/${DateTime.now().millisecondsSinceEpoch}.m4a");
-
-      await ref.putFile(
-        file,
-        SettableMetadata(contentType: "audio/mp4"),
+        "chat_voice/${widget.chatId}/${DateTime.now().millisecondsSinceEpoch}.m4a",
       );
+
+      await ref.putFile(file, SettableMetadata(contentType: "audio/mp4"));
       final url = await ref.getDownloadURL();
 
       final isWorker = user.uid == workerId;
@@ -1890,13 +1926,13 @@ class _ChatScreenState extends State<ChatScreen> {
           .doc(widget.chatId)
           .collection("messages")
           .add({
-        "type": "audio",
-        "audioUrl": url,
-        "mediaUrl": url,
-        "senderId": user.uid,
-        "createdAt": FieldValue.serverTimestamp(),
-        "readBy": [user.uid],
-      });
+            "type": "audio",
+            "audioUrl": url,
+            "mediaUrl": url,
+            "senderId": user.uid,
+            "createdAt": FieldValue.serverTimestamp(),
+            "readBy": [user.uid],
+          });
 
       await updateChatAfterMedia(
         lastMessage: "Voice message",
@@ -1982,8 +2018,11 @@ class _ChatScreenState extends State<ChatScreen> {
         .collection("chats")
         .doc(widget.chatId)
         .update({
-      if (isWorker) "typing_worker": isTyping else "typing_employer": isTyping,
-    });
+          if (isWorker)
+            "typing_worker": isTyping
+          else
+            "typing_employer": isTyping,
+        });
   }
 
   void handleTypingChanged(String value) {
@@ -2026,9 +2065,13 @@ class _ChatScreenState extends State<ChatScreen> {
     return "${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB";
   }
 
-  Widget buildAttachmentPreview(Map<String, dynamic> attachment,
-      List<Map<String, dynamic>> messageAttachments, int attachmentIndex,
-      {double imageWidth = 200, double imageHeight = 150}) {
+  Widget buildAttachmentPreview(
+    Map<String, dynamic> attachment,
+    List<Map<String, dynamic>> messageAttachments,
+    int attachmentIndex, {
+    double imageWidth = 200,
+    double imageHeight = 150,
+  }) {
     final type = attachment["type"]?.toString() ?? "file";
     final url = attachment["url"]?.toString() ?? "";
     final fileName = attachment["fileName"]?.toString() ?? "Attachment";
@@ -2289,9 +2332,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   String formatDateLabel(DateTime date) {
     final now = DateTime.now();
-    final diff = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(date.year, date.month, date.day))
-        .inDays;
+    final diff = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(date.year, date.month, date.day)).inDays;
 
     if (diff == 0) return mobileStrings(context).today;
     if (diff == 1) return mobileStrings(context).yesterday;
@@ -2309,10 +2354,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (phone.isEmpty) return;
       if (contacts.any((item) => item["phone"] == phone)) return;
 
-      contacts.add({
-        "label": label,
-        "phone": phone,
-      });
+      contacts.add({"label": label, "phone": phone});
     }
 
     addPhone("Main phone", userData["phone"]);
@@ -2360,9 +2402,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final phones = contactPhones(userData);
 
     if (phones.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(mobileStrings(context).noPhone)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(mobileStrings(context).noPhone)));
       return;
     }
 
@@ -2442,24 +2484,29 @@ class _ChatScreenState extends State<ChatScreen> {
         final isTeamChat =
             chatData["type"] == "team" || chatData["teamId"] != null;
         final isWorker = uid == chatData["workerId"];
-        final showTeamHeader = isInternalTeamChat ||
+        final showTeamHeader =
+            isInternalTeamChat ||
             (isTeamChat && uid == chatData["employerId"]?.toString());
         final otherUserId = showTeamHeader
             ? chatData["teamId"]
             : (isWorker
-                ? chatData["employerId"]
-                : chatData["workerId"] ?? otherParticipantId(chatData, uid));
-        final isGenericDirectChat = !isTeamChat &&
+                  ? chatData["employerId"]
+                  : chatData["workerId"] ?? otherParticipantId(chatData, uid));
+        final isGenericDirectChat =
+            !isTeamChat &&
             chatData["workerId"] == null &&
             chatData["employerId"] == null;
-        final isOnline =
-            showTeamHeader ? false : userData?["isOnline"] ?? false;
+        final isOnline = showTeamHeader
+            ? false
+            : userData?["isOnline"] ?? false;
         final lastSeenRaw = userData?["lastSeen"];
-        final Timestamp? lastSeen =
-            lastSeenRaw is Timestamp ? lastSeenRaw : null;
+        final Timestamp? lastSeen = lastSeenRaw is Timestamp
+            ? lastSeenRaw
+            : null;
         final typingWorker = chatData["typing_worker"] ?? false;
         final typingEmployer = chatData["typing_employer"] ?? false;
-        final isTyping = !isInternalTeamChat &&
+        final isTyping =
+            !isInternalTeamChat &&
             (isWorker ? typingEmployer : typingWorker) &&
             isOnline;
         final name = isGenericDirectChat
@@ -2499,8 +2546,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       isTyping
                           ? mobileStrings(context).typing
                           : isOnline
-                              ? mobileStrings(context).online
-                              : formatLastSeen(lastSeen),
+                          ? mobileStrings(context).online
+                          : formatLastSeen(lastSeen),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ],
@@ -2519,8 +2566,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   onPressed: () => ReportService.showReportDialog(
                     context,
                     type: "chat",
-                    againstUserId:
-                        isInternalTeamChat ? null : otherUserId?.toString(),
+                    againstUserId: isInternalTeamChat
+                        ? null
+                        : otherUserId?.toString(),
                     chatId: widget.chatId,
                     jobId: chatData["jobId"]?.toString(),
                   ),
@@ -2564,14 +2612,16 @@ class _ChatScreenState extends State<ChatScreen> {
                                     (prev["createdAt"] as Timestamp?)?.toDate();
 
                                 if (date != null && prevDate != null) {
-                                  showDate = date.day != prevDate.day ||
+                                  showDate =
+                                      date.day != prevDate.day ||
                                       date.month != prevDate.month ||
                                       date.year != prevDate.year;
                                 }
                               }
 
-                              final readBy =
-                                  List<String>.from(data["readBy"] ?? []);
+                              final readBy = List<String>.from(
+                                data["readBy"] ?? [],
+                              );
                               final isRead = readBy.length > 1;
 
                               return Column(
@@ -2581,7 +2631,18 @@ class _ChatScreenState extends State<ChatScreen> {
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 10,
                                       ),
-                                      child: Text(formatDateLabel(date)),
+                                      child: Text(
+                                        formatDateLabel(date),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          shadows: [
+                                            Shadow(
+                                              blurRadius: 3,
+                                              color: Colors.black,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   Align(
                                     alignment: isMe
@@ -2597,19 +2658,23 @@ class _ChatScreenState extends State<ChatScreen> {
                                         margin: const EdgeInsets.symmetric(
                                           vertical: 4,
                                         ),
-                                        padding: attachments.any(
-                                          ChatImageGallery.isPreviewableImage,
-                                        )
+                                        padding:
+                                            attachments.any(
+                                              ChatImageGallery
+                                                  .isPreviewableImage,
+                                            )
                                             ? const EdgeInsets.all(4)
                                             : const EdgeInsets.all(12),
-                                        constraints:
-                                            const BoxConstraints(maxWidth: 260),
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 260,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: isMe
                                               ? AppColors.surfaceAlt
                                               : Colors.grey.shade200,
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Column(
                                           crossAxisAlignment:
@@ -2636,8 +2701,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                                 media: attachments.isEmpty
                                                     ? null
                                                     : buildMessageAttachments(
-                                                        attachments),
-                                                text: text.trim().isEmpty ||
+                                                        attachments,
+                                                      ),
+                                                text:
+                                                    text.trim().isEmpty ||
                                                         type == "audio"
                                                     ? null
                                                     : _TextMessageContent(
@@ -2651,7 +2718,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                                 (data["audioUrl"] != null ||
                                                     data["mediaUrl"] != null))
                                               AudioMessageBubble(
-                                                url: data["audioUrl"] ??
+                                                url:
+                                                    data["audioUrl"] ??
                                                     data["mediaUrl"],
                                               ),
                                             if (!deletedForEveryone &&
@@ -2660,7 +2728,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                                     data["text"] != null))
                                               InkWell(
                                                 onTap: () async {
-                                                  final raw = data["url"] ??
+                                                  final raw =
+                                                      data["url"] ??
                                                       data["text"];
                                                   final uri = normalizeUrl(
                                                     raw.toString(),
@@ -2806,8 +2875,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   minLines: 1,
                                   maxLines: 6,
                                   decoration: InputDecoration(
-                                    hintText:
-                                        mobileStrings(context).typeMessage,
+                                    hintText: mobileStrings(context)
+                                        .typeMessage,
                                     filled: true,
                                     fillColor: Colors.white,
                                     contentPadding: const EdgeInsets.symmetric(
@@ -2820,8 +2889,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               IconButton(
                                 icon: Icon(
                                   isRecording ? Icons.stop_circle : Icons.mic,
-                                  color:
-                                      isRecording ? Colors.red : Colors.white,
+                                  color: isRecording
+                                      ? Colors.red
+                                      : Colors.white,
                                 ),
                                 onPressed: isUploadingMedia || inactive
                                     ? null
@@ -2857,7 +2927,8 @@ class _ChatScreenState extends State<ChatScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       return Scaffold(
-          body: Center(child: Text(mobileStrings(context).notLoggedIn)));
+        body: Center(child: Text(mobileStrings(context).notLoggedIn)),
+      );
     }
 
     final uid = user.uid;
@@ -2871,7 +2942,8 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (context, chatSnapshot) {
         if (!chatSnapshot.hasData || !chatSnapshot.data!.exists) {
           return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
         final chatData = chatSnapshot.data!.data() as Map<String, dynamic>;
@@ -2882,13 +2954,14 @@ class _ChatScreenState extends State<ChatScreen> {
         final isTeamChat =
             chatData["type"] == "team" || chatData["teamId"] != null;
         final isWorker = uid == chatData["workerId"];
-        final showTeamHeader = isInternalTeamChat ||
+        final showTeamHeader =
+            isInternalTeamChat ||
             (isTeamChat && uid == chatData["employerId"]?.toString());
         final otherUserId = showTeamHeader
             ? chatData["teamId"]
             : (isWorker
-                ? chatData["employerId"]
-                : chatData["workerId"] ?? otherParticipantId(chatData, uid));
+                  ? chatData["employerId"]
+                  : chatData["workerId"] ?? otherParticipantId(chatData, uid));
         final otherProfileId = otherUserId?.toString() ?? "__missing_profile__";
         final profileCollection = showTeamHeader ? "teams" : "public_profiles";
         final jobId = chatData["jobId"]?.toString();
@@ -2898,16 +2971,19 @@ class _ChatScreenState extends State<ChatScreen> {
           builder: (context, userSnapshot) {
             final userData = userSnapshot.data?.data() as Map<String, dynamic>?;
 
-            final isOnline =
-                showTeamHeader ? false : userData?["isOnline"] ?? false;
+            final isOnline = showTeamHeader
+                ? false
+                : userData?["isOnline"] ?? false;
 
             final lastSeenRaw = userData?["lastSeen"];
-            final Timestamp? lastSeen =
-                lastSeenRaw is Timestamp ? lastSeenRaw : null;
+            final Timestamp? lastSeen = lastSeenRaw is Timestamp
+                ? lastSeenRaw
+                : null;
 
             final typingWorker = chatData["typing_worker"] ?? false;
             final typingEmployer = chatData["typing_employer"] ?? false;
-            final isTyping = !isInternalTeamChat &&
+            final isTyping =
+                !isInternalTeamChat &&
                 (isWorker ? typingEmployer : typingWorker) &&
                 isOnline;
 
@@ -2918,7 +2994,8 @@ class _ChatScreenState extends State<ChatScreen> {
               builder: (context, jobSnapshot) {
                 final jobData =
                     jobSnapshot.data?.data() as Map<String, dynamic>?;
-                final isGenericDirectChat = !isTeamChat &&
+                final isGenericDirectChat =
+                    !isTeamChat &&
                     chatData["workerId"] == null &&
                     chatData["employerId"] == null;
                 final name = isGenericDirectChat
@@ -2955,8 +3032,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               isTyping
                                   ? mobileStrings(context).typing
                                   : isOnline
-                                      ? mobileStrings(context).online
-                                      : formatLastSeen(lastSeen),
+                                  ? mobileStrings(context).online
+                                  : formatLastSeen(lastSeen),
                               style: const TextStyle(fontSize: 12),
                             ),
                           ],
@@ -2993,15 +3070,18 @@ class _ChatScreenState extends State<ChatScreen> {
                               builder: (context, snapshot) {
                                 if (!snapshot.hasData) {
                                   return const Center(
-                                      child: CircularProgressIndicator());
+                                    child: CircularProgressIndicator(),
+                                  );
                                 }
 
-                                final messages =
-                                    snapshot.data!.docs.where((doc) {
+                                final messages = snapshot.data!.docs.where((
+                                  doc,
+                                ) {
                                   final data =
                                       doc.data() as Map<String, dynamic>;
                                   final hiddenFor = List<String>.from(
-                                      data["hiddenFor"] ?? []);
+                                    data["hiddenFor"] ?? [],
+                                  );
                                   return !hiddenFor.contains(uid);
                                 }).toList();
                                 preloadImages(messages);
@@ -3021,8 +3101,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                     final type = data["type"] ?? "text";
                                     final deletedForEveryone =
                                         data["deletedForEveryone"] == true;
-                                    final attachments =
-                                        attachmentsFromMessage(data);
+                                    final attachments = attachmentsFromMessage(
+                                      data,
+                                    );
                                     final text = data["text"]?.toString() ?? "";
                                     final editedAt = data["editedAt"];
                                     final isEdited =
@@ -3037,21 +3118,24 @@ class _ChatScreenState extends State<ChatScreen> {
 
                                     if (!showDate &&
                                         index < messages.length - 1) {
-                                      final prev = messages[index + 1].data()
-                                          as Map<String, dynamic>;
+                                      final prev =
+                                          messages[index + 1].data()
+                                              as Map<String, dynamic>;
                                       final prevDate =
                                           (prev["createdAt"] as Timestamp?)
                                               ?.toDate();
 
                                       if (date != null && prevDate != null) {
-                                        showDate = date.day != prevDate.day ||
+                                        showDate =
+                                            date.day != prevDate.day ||
                                             date.month != prevDate.month ||
                                             date.year != prevDate.year;
                                       }
                                     }
 
-                                    final readBy =
-                                        List<String>.from(data["readBy"] ?? []);
+                                    final readBy = List<String>.from(
+                                      data["readBy"] ?? [],
+                                    );
                                     final isRead = readBy.length > 1;
 
                                     return Column(
@@ -3059,8 +3143,20 @@ class _ChatScreenState extends State<ChatScreen> {
                                         if (showDate && date != null)
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
-                                                vertical: 10),
-                                            child: Text(formatDateLabel(date)),
+                                              vertical: 10,
+                                            ),
+                                            child: Text(
+                                              formatDateLabel(date),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                shadows: [
+                                                  Shadow(
+                                                    blurRadius: 3,
+                                                    color: Colors.black,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                         Align(
                                           alignment: isMe
@@ -3069,22 +3165,25 @@ class _ChatScreenState extends State<ChatScreen> {
                                           child: GestureDetector(
                                             onLongPress: () =>
                                                 showMessageActions(
-                                              message: doc,
-                                              data: data,
-                                              uid: uid,
-                                            ),
+                                                  message: doc,
+                                                  data: data,
+                                                  uid: uid,
+                                                ),
                                             child: Container(
                                               margin:
                                                   const EdgeInsets.symmetric(
-                                                      vertical: 4),
-                                              padding: attachments.any(
-                                                ChatImageGallery
-                                                    .isPreviewableImage,
-                                              )
+                                                    vertical: 4,
+                                                  ),
+                                              padding:
+                                                  attachments.any(
+                                                    ChatImageGallery
+                                                        .isPreviewableImage,
+                                                  )
                                                   ? const EdgeInsets.all(4)
                                                   : const EdgeInsets.all(12),
                                               constraints: const BoxConstraints(
-                                                  maxWidth: 260),
+                                                maxWidth: 260,
+                                              ),
                                               decoration: BoxDecoration(
                                                 color: isMe
                                                     ? AppColors.surfaceAlt
@@ -3120,10 +3219,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                                       media: attachments.isEmpty
                                                           ? null
                                                           : buildMessageAttachments(
-                                                              attachments),
-                                                      text: text
-                                                                  .trim()
-                                                                  .isEmpty ||
+                                                              attachments,
+                                                            ),
+                                                      text:
+                                                          text.trim().isEmpty ||
                                                               type == "audio"
                                                           ? null
                                                           : _TextMessageContent(
@@ -3139,7 +3238,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                                           data["mediaUrl"] !=
                                                               null))
                                                     AudioMessageBubble(
-                                                      url: data["audioUrl"] ??
+                                                      url:
+                                                          data["audioUrl"] ??
                                                           data["mediaUrl"],
                                                     ),
                                                   if (!deletedForEveryone &&
@@ -3150,10 +3250,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                                       onTap: () async {
                                                         final raw =
                                                             data["url"] ??
-                                                                data["text"];
+                                                            data["text"];
                                                         final uri =
                                                             normalizeUrl(
-                                                                raw.toString());
+                                                              raw.toString(),
+                                                            );
                                                         if (uri == null) return;
                                                         await launchUrl(
                                                           uri,
@@ -3165,18 +3266,19 @@ class _ChatScreenState extends State<ChatScreen> {
                                                         mainAxisSize:
                                                             MainAxisSize.min,
                                                         children: [
-                                                          const Icon(Icons.link,
-                                                              size: 18),
+                                                          const Icon(
+                                                            Icons.link,
+                                                            size: 18,
+                                                          ),
                                                           const SizedBox(
-                                                              width: 6),
+                                                            width: 6,
+                                                          ),
                                                           Flexible(
                                                             child: Text(
                                                               (data["url"] ??
-                                                                      data[
-                                                                          "text"])
+                                                                      data["text"])
                                                                   .toString(),
-                                                              style:
-                                                                  const TextStyle(
+                                                              style: const TextStyle(
                                                                 decoration:
                                                                     TextDecoration
                                                                         .underline,
@@ -3197,26 +3299,31 @@ class _ChatScreenState extends State<ChatScreen> {
                                                               .edited,
                                                           style:
                                                               const TextStyle(
-                                                            fontSize: 10,
-                                                            color: Colors.grey,
-                                                          ),
+                                                                fontSize: 10,
+                                                                color:
+                                                                    Colors.grey,
+                                                              ),
                                                         ),
                                                         const SizedBox(
-                                                            width: 4),
+                                                          width: 4,
+                                                        ),
                                                       ],
-                                                      Text(time,
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize:
-                                                                      10)),
+                                                      Text(
+                                                        time,
+                                                        style: const TextStyle(
+                                                          fontSize: 10,
+                                                        ),
+                                                      ),
                                                       const SizedBox(width: 4),
                                                       if (isMe)
-                                                        Icon(Icons.done_all,
-                                                            size: 16,
-                                                            color: isRead
-                                                                ? AppColors
+                                                        Icon(
+                                                          Icons.done_all,
+                                                          size: 16,
+                                                          color: isRead
+                                                              ? AppColors
                                                                     .greenDark
-                                                                : Colors.grey),
+                                                              : Colors.grey,
+                                                        ),
                                                     ],
                                                   ),
                                                 ],
@@ -3233,8 +3340,10 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                           if (isTyping)
                             Padding(
-                              padding:
-                                  const EdgeInsets.only(left: 12, bottom: 6),
+                              padding: const EdgeInsets.only(
+                                left: 12,
+                                bottom: 6,
+                              ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(mobileStrings(context).typing),
@@ -3249,12 +3358,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    AppColors.warning.withValues(alpha: 0.14),
+                                color: AppColors.warning.withValues(
+                                  alpha: 0.14,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color:
-                                      AppColors.warning.withValues(alpha: 0.4),
+                                  color: AppColors.warning.withValues(
+                                    alpha: 0.4,
+                                  ),
                                 ),
                               ),
                               child: Text(
@@ -3268,8 +3379,12 @@ class _ChatScreenState extends State<ChatScreen> {
                           SafeArea(
                             child: Container(
                               color: AppColors.navy,
-                              padding:
-                                  const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                              padding: const EdgeInsets.fromLTRB(
+                                10,
+                                10,
+                                10,
+                                10,
+                              ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -3310,9 +3425,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                             fillColor: Colors.white,
                                             contentPadding:
                                                 const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                              vertical: 12,
-                                            ),
+                                                  horizontal: 16,
+                                                  vertical: 12,
+                                                ),
                                           ),
                                         ),
                                       ),
@@ -3439,10 +3554,7 @@ class _TextMessageContent extends StatelessWidget {
   final String text;
   final Uri? Function(String text) normalizeUrl;
 
-  const _TextMessageContent({
-    required this.text,
-    required this.normalizeUrl,
-  });
+  const _TextMessageContent({required this.text, required this.normalizeUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -3471,10 +3583,7 @@ class _TextMessageContent extends StatelessWidget {
 class AudioMessageBubble extends StatefulWidget {
   final String url;
 
-  const AudioMessageBubble({
-    super.key,
-    required this.url,
-  });
+  const AudioMessageBubble({super.key, required this.url});
 
   @override
   State<AudioMessageBubble> createState() => _AudioMessageBubbleState();
@@ -3536,10 +3645,7 @@ class _AudioMessageBubbleState extends State<AudioMessageBubble> {
 class VideoMessagePreview extends StatefulWidget {
   final String url;
 
-  const VideoMessagePreview({
-    super.key,
-    required this.url,
-  });
+  const VideoMessagePreview({super.key, required this.url});
 
   @override
   State<VideoMessagePreview> createState() => _VideoMessagePreviewState();

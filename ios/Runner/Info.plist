@@ -84,6 +84,8 @@
 	<string>This app needs location to show nearby jobs</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app needs location to show nearby jobs</string>
+	<key>NSCameraUsageDescription</key>
+	<string>STROYKA uses the camera to take photos you choose to send in a chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>STROYKA uses the microphone for voice messages and voice job search.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

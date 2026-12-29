@@ -143,7 +143,19 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     await mark("provider", "archive");
     assert.equal((await getRow("provider")).archived, true);
     assert.equal((await getRow("worker")).archived, false);
+    await assert.rejects(mark("provider","request"),{code:"permission-denied"});
+    assert.equal((await getRow("provider")).classification,"client");
+    assert.equal((await chat.callContact(call("worker",{conversationId:id}))).phone,null);
+    assert.equal((await chat.callContact(call("provider",{conversationId:id}))).phone,null);
     await mark("provider", "restore");
+    await assert.rejects(mark("worker","client"),{code:"permission-denied"});
+    assert.equal((await getRow("provider")).classification, "client");
+    assert.equal((await getRow("provider")).archived, false);
+    await mark("provider", "request");
+    await mark("provider", "archive");
+    await mark("provider", "restore");
+    assert.equal((await getRow("provider")).classification, "request");
+    await mark("provider", "client");
     await chat.send(call("worker", {...first, nonce: nonce(2), serviceId: "site_training", text: "About the other service"}));
     assert.equal((await getRow("provider")).classification, "client");
     assert.equal((await getRow("provider")).service.name, "Site Training");
@@ -195,6 +207,28 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     assert.equal(await chat.deviceBelongsTo(db, token, "provider"), false);
     await assert.rejects(mark("worker","deleteForEveryone",{messageId:reply.id}),{code:"permission-denied"});
     await assert.rejects(mark("outsider","edit",{messageId:reply.id,text:"abuse"}),{code:"permission-denied"});
+    // The sender is a participant in both inboxes. Re-upload private bytes under the destination.
+    const destination=general.conversationId;
+    const document = (await chat.readAttachment(call("provider",media))).base64;
+    const photoBytes = (await chat.readAttachment(call("provider",photo))).base64;
+    const copy={conversationId:destination, nonce:nonce(91),text:"Forward with caption",forwarded:true,
+      attachments:[{name:"copy.png",base64:photoBytes},{name:"copy.pdf",base64:document}]};
+    await chat.send(call("provider",copy));
+    await chat.send(call("provider",copy));
+    const delivered=await db.collection("service_conversations/"+destination+"/messages").where("text","==",copy.text).get();
+    assert.equal(delivered.size,1);
+    const received=delivered.docs[0];
+    assert.equal(received.get("forwarded"),true);
+    for(const [index,item] of received.get("attachments").entries()){
+      const target={conversationId:destination,messageId:received.id,attachmentId:item.id};
+      assert.equal((await chat.readAttachment(call("employer",target))).base64,copy.attachments[index].base64);
+      await assert.rejects(chat.readAttachment(call("worker",target)),{code:"permission-denied"});
+    }
+    await assert.rejects(chat.callContact(call("outsider",{conversationId:id})),{code:"permission-denied"});
+    await assert.rejects(chat.send(call("outsider",copy)),{code:"permission-denied"});
+    const textCopy={conversationId:destination,text:"Plain text forward",nonce:nonce(96),forwarded:true};
+    await chat.send(call("provider",textCopy));
+    assert.equal((await db.collection("service_conversations/"+destination+"/messages").where("text","==",textCopy.text).get()).size,1);
     await mark("provider","edit",{messageId:reply.id,text:"Updated caption"});
     assert.equal((await reply.ref.get()).get("text"),"Updated caption");
     await mark("worker","deleteForMe",{messageId:reply.id});
@@ -202,8 +236,24 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
     assert.ok((await chat.readAttachment(call("provider",media))).base64);
     await mark("provider","deleteForEveryone",{messageId:reply.id});
     await assert.rejects(chat.readAttachment(call("provider",media)),{code:"permission-denied"});
+    await mark("provider","archive");
+    const pcm = Buffer.alloc(556);
+    pcm.write("RIFF",0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write("WAVEfmt ",8);pcm.writeUInt32LE(16,16);
+    pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(24000,24);
+    pcm.writeUInt32LE(48000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);
+    pcm.write("data",36);pcm.writeUInt32LE(pcm.length-44,40);
+    const voice={conversationId:destination,nonce:nonce(92),text:"",attachments:[{name:"voice.wav",base64:pcm.toString("base64")}]};
+    await assert.rejects(chat.send(call("provider",{...voice,attachments:[{name:"voice.wav",base64:"AAAA"}]})),{code:"invalid-argument"});
+    await chat.send(call("provider",voice));
+    const sound=(await db.collection("service_conversations/"+destination+"/messages").where("text","==","").get()).docs.find(doc=>doc.get("attachments")[0]?.name==="voice.wav");
+    const params={conversationId:destination,messageId:sound.id,attachmentId:sound.get("attachments")[0].id};
+    for(const user of ["employer","provider","employer"]){
+      assert.equal((await chat.readAttachment(call(user,params))).base64,voice.attachments[0].base64);
+    }
+    await assert.rejects(chat.readAttachment(call("worker",params)),{code:"permission-denied"});
     await mark("provider","hide");
     assert.equal((await getRow("provider")).hidden,true);
+    assert.equal((await getRow("provider")).unread,0);
     assert.equal((await getRow("worker")).hidden,false);
     await db.doc("users/worker").update({status: "suspended"});
     await assertFails(worker.firestore().doc(threadPath).get());

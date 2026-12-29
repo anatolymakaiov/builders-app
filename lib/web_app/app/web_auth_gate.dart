@@ -69,9 +69,7 @@ class _WebAuthGateState extends State<WebAuthGate> {
         _lastReadyUid = null;
         return WebPresentationDispatcher(
           desktop: const WebLoginPage(),
-          portrait: PortraitWebLanding(
-            homeBuilder: (_) => const WebAuthGate(),
-          ),
+          portrait: PortraitWebLanding(homeBuilder: (_) => const WebAuthGate()),
         );
       },
       resolved: (context, user, resolution, refresh) {
@@ -80,9 +78,11 @@ class _WebAuthGateState extends State<WebAuthGate> {
           case AuthSessionDestination.serviceProviderWorkspace:
             _lastReadyUid = null;
             return ServiceProviderWorkspaceView(
+              initialWorkspace: resolution.initialWorkspace,
               key: ValueKey('web-services:${user.uid}'),
               uid: user.uid,
-              resumeCreation: resolution.destination ==
+              resumeCreation:
+                  resolution.destination ==
                   AuthSessionDestination.serviceProviderStart,
               onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
             );
@@ -93,13 +93,15 @@ class _WebAuthGateState extends State<WebAuthGate> {
             );
           case AuthSessionDestination.registration:
             return WebPresentationDispatcher(
-              desktop: _frameAuthPage(LoginScreen(
-                key: ValueKey('web-registration:${user.uid}'),
-                initialRegistration: true,
-                resumeRegistration: true,
-                authPageBuilder: _frameAuthPage,
-                postRegistrationHomeBuilder: (_) => const WebAuthGate(),
-              )),
+              desktop: _frameAuthPage(
+                LoginScreen(
+                  key: ValueKey('web-registration:${user.uid}'),
+                  initialRegistration: true,
+                  resumeRegistration: true,
+                  authPageBuilder: _frameAuthPage,
+                  postRegistrationHomeBuilder: (_) => const WebAuthGate(),
+                ),
+              ),
               portrait: PortraitWebRegistration(
                 key: ValueKey('portrait-registration:${user.uid}'),
                 resume: true,
@@ -108,16 +110,20 @@ class _WebAuthGateState extends State<WebAuthGate> {
             );
           case AuthSessionDestination.legal:
             return WebPresentationDispatcher(
-              desktop: _frameAuthPage(LegalAcceptanceScreen(
-                role: resolution.role,
-                userId: user.uid,
-                onAccepted: (_) async => refresh(),
-              )),
-              portrait: portraitWebAuthPage(LegalAcceptanceScreen(
-                role: resolution.role,
-                userId: user.uid,
-                onAccepted: (_) async => refresh(),
-              )),
+              desktop: _frameAuthPage(
+                LegalAcceptanceScreen(
+                  role: resolution.role,
+                  userId: user.uid,
+                  onAccepted: (_) async => refresh(),
+                ),
+              ),
+              portrait: portraitWebAuthPage(
+                LegalAcceptanceScreen(
+                  role: resolution.role,
+                  userId: user.uid,
+                  onAccepted: (_) async => refresh(),
+                ),
+              ),
             );
           case AuthSessionDestination.profile:
             return WebPresentationDispatcher(
@@ -269,8 +275,9 @@ class _WebLoginPageState extends State<WebLoginPage> {
                             controller: emailController,
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
-                            decoration:
-                                const InputDecoration(labelText: 'Email'),
+                            decoration: const InputDecoration(
+                              labelText: 'Email',
+                            ),
                             onSubmitted: (_) => signIn(),
                           ),
                           const SizedBox(height: 14),
@@ -278,8 +285,9 @@ class _WebLoginPageState extends State<WebLoginPage> {
                             controller: passwordController,
                             obscureText: true,
                             autofillHints: const [AutofillHints.password],
-                            decoration:
-                                const InputDecoration(labelText: 'Password'),
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                            ),
                             onSubmitted: (_) => signIn(),
                           ),
                           if (error != null) ...[
@@ -301,7 +309,8 @@ class _WebLoginPageState extends State<WebLoginPage> {
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Text('Sign in'),
                           ),
@@ -313,10 +322,11 @@ class _WebLoginPageState extends State<WebLoginPage> {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
                                         builder: (_) => _frameAuthPage(
-                                            PasswordRecoveryScreen(
-                                          initialEmail: emailController.text,
-                                          webFramed: true,
-                                        )),
+                                          PasswordRecoveryScreen(
+                                            initialEmail: emailController.text,
+                                            webFramed: true,
+                                          ),
+                                        ),
                                       ),
                                     );
                                   },
@@ -330,13 +340,14 @@ class _WebLoginPageState extends State<WebLoginPage> {
                                     setState(() => error = null);
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
-                                        builder: (_) =>
-                                            _frameAuthPage(LoginScreen(
-                                          initialRegistration: true,
-                                          authPageBuilder: _frameAuthPage,
-                                          postRegistrationHomeBuilder: (_) =>
-                                              const WebAuthGate(),
-                                        )),
+                                        builder: (_) => _frameAuthPage(
+                                          LoginScreen(
+                                            initialRegistration: true,
+                                            authPageBuilder: _frameAuthPage,
+                                            postRegistrationHomeBuilder: (_) =>
+                                                const WebAuthGate(),
+                                          ),
+                                        ),
                                       ),
                                     );
                                   },
@@ -361,8 +372,6 @@ class _WebAuthLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

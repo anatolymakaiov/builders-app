@@ -194,7 +194,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get serviceChatMoveRequest => 'Перемістити до запитів';
 
   @override
-  String get serviceChatMoveClient => 'Перемістити до клієнтів';
+  String get serviceChatMoveClient => 'Прийняти';
 
   @override
   String get serviceChatUnread => 'Позначити як непрочитане';

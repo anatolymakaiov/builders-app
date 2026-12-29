@@ -57,7 +57,7 @@
   "serviceChatBackToInbox": "Wróć do rozmów",
   "serviceChatRestore": "Przywróć z archiwum",
   "serviceChatMoveRequest": "Przenieś do zapytań",
-  "serviceChatMoveClient": "Przenieś do klientów",
+  "serviceChatMoveClient": "Akceptuj",
   "serviceChatUnread": "Oznacz jako nieprzeczytane",
   "serviceChatRead": "Odczytano",
   "serviceChatBlock": "Zablokuj rozmowę",

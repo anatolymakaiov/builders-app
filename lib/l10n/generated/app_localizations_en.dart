@@ -194,7 +194,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceChatMoveRequest => 'Move to Requests';
 
   @override
-  String get serviceChatMoveClient => 'Move to Clients';
+  String get serviceChatMoveClient => 'Accept';
 
   @override
   String get serviceChatUnread => 'Mark as unread';

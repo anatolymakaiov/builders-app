@@ -27,17 +27,13 @@ import 'widgets/service_provider_workspace_view.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
@@ -90,9 +86,7 @@ class JobApp extends StatelessWidget {
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: StroykaBackground(
-            child: child ?? const SizedBox(),
-          ),
+          child: StroykaBackground(child: child ?? const SizedBox()),
         );
       },
       home: home ?? const AuthGate(),
@@ -163,13 +157,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (user == null || _lastReadyUid != user.uid) return;
 
     try {
-      await FirebaseFirestore.instance
-          .collection("users")
-          .doc(user.uid)
-          .update({
-        "isOnline": isOnline,
-        "lastSeen": FieldValue.serverTimestamp(),
-      });
+      await FirebaseFirestore.instance.collection("users").doc(user.uid).update(
+        {"isOnline": isOnline, "lastSeen": FieldValue.serverTimestamp()},
+      );
     } catch (_) {
       // New registrations may not have a Firestore profile document yet.
     }
@@ -198,16 +188,17 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       },
       resolved: (context, user, resolution, refresh) {
         final settings = resolution.profile['settings'];
-        final legacyChoice = (settings is Map ? settings['language'] : null) ??
+        final legacyChoice =
+            (settings is Map ? settings['language'] : null) ??
             resolution.profile['language'];
         final onboarding =
             resolution.destination == AuthSessionDestination.registration ||
-                resolution.destination == AuthSessionDestination.legal ||
-                resolution.destination ==
-                    AuthSessionDestination.serviceProviderStart ||
-                resolution.destination ==
-                    AuthSessionDestination.serviceProviderWorkspace ||
-                resolution.destination == AuthSessionDestination.profile;
+            resolution.destination == AuthSessionDestination.legal ||
+            resolution.destination ==
+                AuthSessionDestination.serviceProviderStart ||
+            resolution.destination ==
+                AuthSessionDestination.serviceProviderWorkspace ||
+            resolution.destination == AuthSessionDestination.profile;
         if (legacyChoice is String || onboarding) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -224,9 +215,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           case AuthSessionDestination.serviceProviderWorkspace:
             _lastReadyUid = null;
             return ServiceProviderWorkspaceView(
+              initialWorkspace: resolution.initialWorkspace,
               key: ValueKey('services:${user.uid}'),
               uid: user.uid,
-              resumeCreation: resolution.destination ==
+              resumeCreation:
+                  resolution.destination ==
                   AuthSessionDestination.serviceProviderStart,
               onSignOut: widget.signOut ?? FirebaseAuth.instance.signOut,
             );
@@ -251,8 +244,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           case AuthSessionDestination.profile:
             return ProfileScreen(
               onProfileSaved: () async {
-                await postRegistrationRefresh
-                    .refreshAfterRegistration(user.uid);
+                await postRegistrationRefresh.refreshAfterRegistration(
+                  user.uid,
+                );
                 refresh();
               },
             );
@@ -268,9 +262,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                 MultiAccountState.markShellRefreshed(user.uid);
                 MultiAccountService()
                     .completePendingNewAccountLink()
-                    .catchError((error) => debugPrint(
-                          'Pending account link could not be completed: $error',
-                        ));
+                    .catchError(
+                      (error) => debugPrint(
+                        'Pending account link could not be completed: $error',
+                      ),
+                    );
               });
             }
             return HomeScreen(key: ValueKey('home:${user.uid}'));

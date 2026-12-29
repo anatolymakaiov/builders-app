@@ -57,7 +57,7 @@
   "serviceChatBackToInbox": "Back to inbox",
   "serviceChatRestore": "Restore from archive",
   "serviceChatMoveRequest": "Move to Requests",
-  "serviceChatMoveClient": "Move to Clients",
+  "serviceChatMoveClient": "Accept",
   "serviceChatUnread": "Mark as unread",
   "serviceChatRead": "Read",
   "serviceChatBlock": "Block conversation",

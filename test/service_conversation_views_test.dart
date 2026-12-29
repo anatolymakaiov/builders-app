@@ -39,6 +39,7 @@ class _Repository extends ServiceConversationRepository {
     String? serviceId,
     required String text,
     required String nonce,
+    bool forwarded = false,
     List<WebPendingChatAttachment> attachments = const [],
   }) async {
     sends.add({

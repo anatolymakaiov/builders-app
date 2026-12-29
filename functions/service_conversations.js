@@ -71,6 +71,8 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
       const bytes = Buffer.from(encoded, "base64");
       size += bytes.length;
       if (!bytes.length || size > LIMIT) invalid();
+      if (ext === "wav" && (bytes.length<44 || bytes.toString("ascii",0,4)!=="RIFF" ||
+          bytes.toString("ascii",8,12)!=="WAVE" || bytes.readUInt32LE(4)!==bytes.length-8)) invalid();
       // Inline previews are limited to raster images with matching file signatures.
       const magic = (ext === "jpg" || ext === "jpeg") ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 :
         ext === "png" ? bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) :
@@ -78,7 +80,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         ext === "webp" && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
       if (Object.hasOwn(imageMime, ext) && !magic) invalid();
       return {id: randomBytes(16).toString("hex"), name, type: magic ? "image" : "file",
-        mime: magic ? imageMime[ext] : "application/octet-stream", size: bytes.length, bytes};
+        mime: magic ? imageMime[ext] : ext === "wav" ? "audio/wav" : "application/octet-stream", size: bytes.length, bytes};
     });
   }
 
@@ -100,8 +102,9 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     if (typeof data.nonce !== "string" || !NONCE.test(data.nonce) ||
       (data.text != null && (typeof data.text !== "string" || data.text.length > 5000))) invalid();
     const text = (data.text || "").trim();
+    if (data.forwarded != null && typeof data.forwarded !== "boolean") invalid();
     const files = parseAttachments(data.attachments);
-    if (!text && !files.length || (!direct && !text)) invalid();
+    if (!text && !files.length) invalid();
     const id = direct ? data.conversationId : conversationId(data.providerId, uid);
     const ref = db.doc(`${ROOT}/${id}`);
     const messageId = digest(`${id}:${uid}:${data.nonce}`);
@@ -118,7 +121,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     if (!direct) {
       const viewer = await directory.viewer(request);
       if (viewer.uid !== customer || !isCustomer(people[1].data())) denied();
-      listing = await directory.visibleProfile(db, provider, now(), uid);
+      listing = await directory.visibleProfile(db, provider, now(), uid, viewer.flag);
       if (!listing) denied();
       if (data.serviceId != null) {
         const entry = listing.services.find((item) => item.id === data.serviceId);
@@ -184,7 +187,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
         tx.set(ref, {type: "service", providerId: provider, customerId: customer, service, providerLogo,
           blockedBy: thread?.blockedBy || [], updatedAt: at, lastMessageId: messageId,
           ...(!thread ? {createdAt: at} : {})}, {merge: true});
-        tx.create(message, {senderId: uid, text, service, ...(data.replyTo ? {replyTo:data.replyTo} : {}), attachments: attachmentRefs, sentAt: at});
+        tx.create(message, {senderId: uid, text, service, ...(data.forwarded === true ? {forwarded:true} : {}), ...(data.replyTo ? {replyTo:data.replyTo} : {}), attachments: attachmentRefs, sentAt: at});
         for (const [owner, peer, ownerRef, snapshot] of [[uid, receiver, ownInbox, ownDoc],
           [receiver, uid, otherInbox, otherDoc]]) {
           tx.set(ownerRef, {conversationId: id, peerId: peer, peerName: names[peer], type: "service",
@@ -281,7 +284,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
       } else if (operation === "archive" || operation === "restore") {
         tx.update(own, {archived: operation === "archive"});
       } else if (operation === "client" || operation === "request") {
-        if (row.get("archived") === true) tx.update(own, {archived:false});
+        if (row.get("archived") === true) denied();
         if (row.get("classification") !== operation) {
           const day = operation === "client" ? dayOf(time) : row.get("classifiedDay");
           if (day) stat(tx, db, uid, day, {clients: operation === "client" ? 1 : -1});
@@ -332,6 +335,22 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
     const [bytes] = await file.download(attachment.size > chunk ? {start, end: next - 1} : {});
     if (bytes.length !== next - start) throw error("data-loss", "Attachment size mismatch.");
     return {base64: bytes.toString("base64"), ...(next < attachment.size ? {next} : {})};
+  }
+
+  async function callContact(request) {
+    const uid = actor(request);
+    const id = request.data?.conversationId;
+    if (typeof id !== "string" || !HASH.test(id)) invalid();
+    const db = getDb();
+    const thread = (await db.doc(`${ROOT}/${id}`).get()).data();
+    if (!member(thread, uid) || thread.blockedBy?.length) denied();
+    const people = await identities(db, thread.providerId, thread.customerId);
+    requireParticipants(people);
+    // Only disclose a currently published contact, never the private users record.
+    if (uid === thread.providerId) return {phone:null};
+    const viewer = await directory.viewer(request);
+    const card = await directory.visibleProfile(db, thread.providerId, now(), viewer.uid, viewer.flag);
+    return {phone: card?.profile?.contacts?.telephone ?? null};
   }
 
   async function readAvatar(request) {
@@ -402,7 +421,7 @@ function createServiceConversations({db: getDb, bucket, directory, error, active
       tx.delete(own);
     });
   }
-  return {send, action, readAttachment, readAvatar, bindDevice, deviceBelongsTo, boundDevices, removeDevice};
+  return {send, action, readAttachment, callContact, readAvatar, bindDevice, deviceBelongsTo, boundDevices, removeDevice};
 }
 
 module.exports = {createServiceConversations, conversationId};

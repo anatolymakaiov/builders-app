@@ -196,7 +196,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serviceChatMoveRequest => 'Переместить в запросы';
 
   @override
-  String get serviceChatMoveClient => 'Переместить в клиенты';
+  String get serviceChatMoveClient => 'Принять';
 
   @override
   String get serviceChatUnread => 'Отметить как непрочитанное';

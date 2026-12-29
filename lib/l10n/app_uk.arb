@@ -57,7 +57,7 @@
   "serviceChatBackToInbox": "Повернутися до листувань",
   "serviceChatRestore": "Відновити з архіву",
   "serviceChatMoveRequest": "Перемістити до запитів",
-  "serviceChatMoveClient": "Перемістити до клієнтів",
+  "serviceChatMoveClient": "Прийняти",
   "serviceChatUnread": "Позначити як непрочитане",
   "serviceChatRead": "Прочитано",
   "serviceChatBlock": "Заблокувати листування",

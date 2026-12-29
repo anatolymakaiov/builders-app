@@ -26,12 +26,14 @@ class AuthSessionResolution {
     required this.role,
     required this.profile,
     this.hasDraft = false,
+    this.initialWorkspace,
   });
 
   final AuthSessionDestination destination;
   final String role;
   final Map<String, dynamic> profile;
   final bool hasDraft;
+  final ProviderWorkspace? initialWorkspace;
 }
 
 class AuthSessionResolver {
@@ -149,7 +151,28 @@ class AuthSessionResolver {
         if (route.destination == AuthSessionDestination.deleted) return route;
         var enabled = false;
         try {
-          enabled = await ServiceProviderWorkspaceRepository().available();
+          final repo = ServiceProviderWorkspaceRepository(ownerUid: user.uid);
+          // get() already validates availability, account ownership and feature gates.
+          if (!ModerationHoldService.isProfileHeld(profile) &&
+              profile['active'] != false) {
+            try {
+              final workspace = await repo.get().timeout(
+                const Duration(seconds: 10),
+              );
+              if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+                throw StateError('Session changed');
+              }
+              return AuthSessionResolution(
+                destination: AuthSessionDestination.serviceProviderWorkspace,
+                role: serviceProviderRole,
+                profile: profile,
+                initialWorkspace: workspace,
+              );
+            } catch (_) {
+              // Incomplete registrations can still require the creation flow.
+            }
+          }
+          enabled = await repo.available().timeout(const Duration(seconds: 6));
         } catch (_) {
           // A server outage must never fall back to employment.
         }

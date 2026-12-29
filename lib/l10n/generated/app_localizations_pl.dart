@@ -197,7 +197,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serviceChatMoveRequest => 'Przenieś do zapytań';
 
   @override
-  String get serviceChatMoveClient => 'Przenieś do klientów';
+  String get serviceChatMoveClient => 'Akceptuj';
 
   @override
   String get serviceChatUnread => 'Oznacz jako nieprzeczytane';

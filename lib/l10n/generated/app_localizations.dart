@@ -453,7 +453,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceChatMoveClient.
   ///
   /// In en, this message translates to:
-  /// **'Move to Clients'**
+  /// **'Accept'**
   String get serviceChatMoveClient;
 
   /// No description provided for @serviceChatUnread.

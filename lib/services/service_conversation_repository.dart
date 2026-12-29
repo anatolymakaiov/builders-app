@@ -141,6 +141,7 @@ class ServiceConversationRepository {
     String? serviceId,
     required String text,
     required String nonce,
+    bool forwarded = false,
     List<WebPendingChatAttachment> attachments = const [],
   }) async =>
       (await _call('sendServiceConversationMessage', {
@@ -150,6 +151,7 @@ class ServiceConversationRepository {
             'text': text,
             if (replyTo != null) 'replyTo': replyTo,
             'nonce': nonce,
+            if (forwarded) 'forwarded': true,
             if (attachments.isNotEmpty)
               'attachments': [
                 for (final item in attachments)
@@ -268,6 +270,13 @@ class ServiceConversationRepository {
         throw const FormatException();
       }
     }
+  }
+
+  Future<String?> callNumber(String id) async {
+    final result = await _call('getServiceConversationContact', {
+      'conversationId': id,
+    });
+    return result['phone'] as String?;
   }
 
   Future<Uint8List?> avatar(String id) async {

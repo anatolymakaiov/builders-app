@@ -125,7 +125,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       person.get("profileHold") !== true && person.get("accountOnHold") !== true &&
       directoryEnabled(flag);
     if (!allowed && !availability) throw error("permission-denied", "Directory unavailable.");
-    return {uid, db, allowed};
+    return {uid, db, allowed, flag};
   }
   async function availability(request) {
     return {enabled: (await viewer(request, true)).allowed};
@@ -207,11 +207,10 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     });
   }
 
-  async function details(db, ids, now, viewerUid) {
-    const flags = await db.doc(FLAGS).get();
+  async function details(db, ids, now, viewerUid, flag) {
     const collections = ["users", PRIVATE, ENTITLEMENTS,
       "service_provider_review_summaries", "service_provider_public_media"];
-    const snapshots = await getDocs(db, ids.flatMap((id) => collections.map((name) => db.collection(name).doc(id))));
+    const [flags, snapshots] = await Promise.all([flag ?? db.doc(FLAGS).get(), getDocs(db, ids.flatMap((id) => collections.map((name) => db.collection(name).doc(id))))]);
     const rows = [];
     for (let i = 0; i < ids.length; i++) {
       const docs = snapshots.slice(i * collections.length, (i + 1) * collections.length);
@@ -234,7 +233,7 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     ...(item.officialCode ? {code: item.officialCode} : {})});
 
   async function search(request) {
-    const {db, uid} = await viewer(request);
+    const {db, uid, flag} = await viewer(request);
     const input = request.data || {};
     const {categoryId, subcategoryId, serviceId, cursor, mode, origin, radius,
       sort = "distance"} = input;
@@ -273,11 +272,12 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     if (terms.length > 30) throw error("resource-exhausted", "Refine the service search.");
     const termIds = new Set(terms.map((doc) => doc.id));
     const wanted = [...new Set([scope, ...serviceIds, ...termIds].filter(Boolean))];
-    const previous = [];
+    const aliases = [];
     for (let i = 0; i < wanted.length; i += 30) {
-      previous.push(...(await db.collection(COLLECTION).where("replacementId", "in", wanted.slice(i, i + 30))
-        .limit(61).select().get()).docs);
+      aliases.push(db.collection(COLLECTION).where("replacementId", "in", wanted.slice(i, i + 30))
+        .limit(61).select().get());
     }
+    const previous = (await Promise.all(aliases)).flatMap(page => page.docs);
     if (previous.length > 60) throw error("resource-exhausted", "Refine the service search.");
     const keys = serviceIds.length ? serviceIds.map((id) => "service:" + id) : scope ? ["service:" + scope] : query
       ? ["name:" + query, ...terms.map((doc) => "service:" + doc.id)] : ["all"];
@@ -312,9 +312,11 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
         within.set(id, miles(origin, row.area));
       }
     }
-    const rows = await details(db, [...within.keys()], now, uid);
-    const catalogue = await loadTaxonomy(db, serviceId ? [serviceId, ...previous.map((row) => row.id)] :
-      rows.flatMap(({profile}) => profile.serviceIds));
+    const ids = [...within.keys()];
+    const providers = details(db, ids, now, uid, flag);
+    const [rows, catalogue] = await Promise.all([providers,
+      serviceId && ids.length ? loadTaxonomy(db, [serviceId, ...previous.map((row) => row.id)]) :
+        providers.then(list => loadTaxonomy(db, list.flatMap(({profile}) => profile.serviceIds)))]);
     const results = [];
     const availableLanguages = new Set();
     for (const {profile, grant, rating, count, media, approvals} of rows) {
@@ -360,28 +362,27 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     }), nextCursor: page.length > 20 ? page[19].id : null};
   }
   async function listReviews(request) {
-    const {db, uid} = await viewer(request);
+    const {db, uid, flag} = await viewer(request);
     const {providerId, cursor} = request.data || {};
     if (!validProvider(providerId)) invalid();
-    if (!await visibleProfile(db, providerId, clock(), uid)) {
+    if (!await visibleProfile(db, providerId, clock(), uid, flag)) {
       throw error("not-found", "Profile unavailable.");
     }
     return reviewPage(db, providerId, cursor);
   }
-  async function visibleProfile(db, id, now, viewerUid) {
-    const [row] = await details(db, [id], now, viewerUid);
+  async function visibleProfile(db, id, now, viewerUid, flag) {
+    const [row] = await details(db, [id], now, viewerUid, flag);
     if (!row) return null;
     const catalogue = await loadTaxonomy(db, row.profile.serviceIds);
     const services = matchedServices(row.profile, catalogue, {}, new Set(), row.approvals, now).map(brief);
     return services.length ? {...row, services} : null;
   }
   async function profile(request, onView) {
-    const {db, uid} = await viewer(request);
+    const {db, uid, flag} = await viewer(request);
     const id = request.data?.providerId;
     if (!validProvider(id)) invalid();
-    const row = await visibleProfile(db, id, clock(), uid);
+    const [row, reviews] = await Promise.all([visibleProfile(db, id, clock(), uid, flag), reviewPage(db, id)]);
     if (!row) throw error("not-found", "Profile unavailable.");
-    const reviews = await reviewPage(db, id);
     if (onView) await onView(db, uid, id, "view").catch(() => {});
     const {displayName, bio, location, spokenLanguages, online, inPerson, contacts,
       providerType, professionalInfo, professionalDetails, professionalDocuments} = row.profile;
@@ -394,10 +395,10 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
       media: row.media, reviews: reviews.items, reviewCursor: reviews.nextCursor};
   }
   async function image(request) {
-    const {db, uid} = await viewer(request);
+    const {db, uid, flag} = await viewer(request);
     const {providerId, id} = request.data || {};
     if (!validProvider(providerId) || typeof id !== "string" || !MEDIA_ID.test(id)) invalid();
-    const row = await visibleProfile(db, providerId, clock(), uid);
+    const row = await visibleProfile(db, providerId, clock(), uid, flag);
     if (!row || ![row.media.logo, row.media.cover, ...row.media.gallery].includes(id)) {
       throw error("not-found", "Image unavailable.");
     }
@@ -414,11 +415,11 @@ function createDirectory({db: getDb, error, clock = Date.now, timestamp,
     return {jpegBase64: bytes.toString("base64")};
   }
   async function report(request) {
-    const {db, uid} = await viewer(request);
+    const {db, uid, flag} = await viewer(request);
     const {providerId, reason, note} = request.data || {};
     if (!validProvider(providerId) || !REASONS.has(reason) ||
         (note != null && (typeof note !== "string" || note.length > 600))) invalid();
-    if (!await visibleProfile(db, providerId, clock(), uid)) throw error("not-found", "Profile unavailable.");
+    if (!await visibleProfile(db, providerId, clock(), uid, flag)) throw error("not-found", "Profile unavailable.");
     const day = new Date(clock()).toISOString().slice(0, 10);
     const limit = db.collection("service_provider_report_limits").doc(hash(uid));
     const ref = db.collection("service_provider_reports").doc(hash([uid, providerId, reason, day].join("|")));

@@ -48,6 +48,7 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
     required this.uid,
     required this.onSignOut,
     this.resumeCreation = false,
+    this.initialWorkspace,
     this.repository,
     this.catalogue,
     this.billingRepository,
@@ -57,6 +58,7 @@ class ServiceProviderWorkspaceView extends StatefulWidget {
   final String uid;
   final Future<void> Function() onSignOut;
   final bool resumeCreation;
+  final ProviderWorkspace? initialWorkspace;
   final ServiceProviderWorkspaceRepository? repository;
   final ServiceTaxonomyRepository? catalogue;
   final ServiceBillingRepository? billingRepository;
@@ -218,7 +220,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           unawaited(_catalogue.preload().catchError((Object _) {}));
         }
       }
-      final loaded = await _repo.get().timeout(const Duration(seconds: 10));
+      final loaded = _workspace == null && widget.initialWorkspace != null
+          ? widget.initialWorkspace!
+          : await _repo.get().timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (loaded.completed && widget.repository == null) {
         if (!kIsWeb) unawaited(NotificationService().saveToken(widget.uid));
@@ -1379,6 +1383,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         });
         return;
       }
+      FocusManager.instance.primaryFocus?.unfocus();
       _visited.add(index);
       if (index == 3) {
         _openProfile();

@@ -1,4 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data' show BytesBuilder;
+
+import 'package:record/record.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'private_chat_media.dart';
+import '../services/service_forward_targets.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
@@ -152,7 +160,14 @@ class UnifiedServiceChatTile extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       padding: EdgeInsets.zero,
       child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.handshake_outlined)),
+        leading: _ChatAvatar(
+          row: row,
+          bytes: row['isProvider'] == true
+              ? null
+              : ServiceConversationRepository(uid)
+                    .avatar(doc.id)
+                    .onError((_, __) => null),
+        ),
         title: Text(
           _label(row, 'peerName'),
           maxLines: 1,
@@ -208,9 +223,9 @@ class _InboxState extends State<ServiceConversationInbox> {
               ),
               onTap: () => Navigator.pop(ctx, _archive ? 'restore' : 'archive'),
             ),
-            if (widget.provider)
+            if (widget.provider && !_archive)
               ListTile(
-                leading: const Icon(Icons.swap_horiz),
+                leading: const Icon(Icons.person_add_alt),
                 title: Text(
                   data['classification'] == 'client'
                       ? s.serviceChatMoveRequest
@@ -509,11 +524,11 @@ class _InboxState extends State<ServiceConversationInbox> {
                           key: ValueKey('service-${widget.uid}:${doc.id}'),
                           direction: DismissDirection.endToStart,
                           background: Container(
-                            color: Colors.red,
+                            color: const Color(0xff163b56),
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 20),
                             child: const Icon(
-                              Icons.delete_outline,
+                              Icons.more_horiz,
                               color: Colors.white,
                             ),
                           ),
@@ -525,6 +540,7 @@ class _InboxState extends State<ServiceConversationInbox> {
                             clipBehavior: Clip.antiAlias,
                             child: ListTile(
                               selected: split && _selected == doc.id,
+                              onLongPress: () => _swipe(doc.id, row),
                               onTap: () => split
                                   ? setState(() => _selected = doc.id)
                                   : openServiceConversation(
@@ -643,11 +659,11 @@ class _ChatAvatar extends StatelessWidget {
       future: bytes,
       builder: (context, snapshot) => snapshot.hasData
           ? CircleAvatar(
-              radius: 19,
+              radius: 26,
               backgroundImage: MemoryImage(snapshot.data!),
             )
           : StroykaAvatar(
-              size: 38,
+              size: 52,
               imageUrl: _label(row, 'peerAvatar'),
               fallbackIcon: row['isProvider'] == true
                   ? Icons.person_outline
@@ -659,6 +675,8 @@ class _ChatAvatar extends StatelessWidget {
         : IconButton(
             tooltip: mobileStrings(context).profile,
             onPressed: onTap,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 52, height: 52),
             icon: avatar,
           );
   }
@@ -689,6 +707,13 @@ class ServiceConversationPage extends StatefulWidget {
 class _ConversationState extends State<ServiceConversationPage> {
   final _composer = TextEditingController();
   void _onSessionSwitch() {
+    if (MultiAccountState.switchTargetUid.value != null && _recording) {
+      _micStream?.cancel();
+      _micBytes = null;
+      _recorder.cancel();
+      _recording = false;
+    }
+
     if (MultiAccountState.pendingSwitchTargetUid != null) {
       _releaseInput();
       ServiceConversationRepository.clearAttachments();
@@ -762,13 +787,183 @@ class _ConversationState extends State<ServiceConversationPage> {
     _images.clear();
     _history.clear();
     _files.clear();
+    _micStream?.cancel();
+    _micBytes = null;
+    _device?.dispose();
     _composer.dispose();
     super.dispose();
   }
 
+  AudioRecorder? _device;
+  AudioRecorder get _recorder => _device ??= AudioRecorder();
+  bool _recording = false, _recordBusy = false;
+  StreamSubscription<Uint8List>? _micStream;
+  BytesBuilder? _micBytes;
+  bool _tooLarge = false;
+  Future<void> _record({bool cancel = false}) async {
+    if (_recordBusy || _busy) return;
+    final s = mobileStrings(context);
+    final id = _id;
+    setState(() => _recordBusy = true);
+    try {
+      if (_recording) {
+        await _recorder.stop().timeout(const Duration(seconds: 6));
+        await _micStream?.cancel();
+        _micStream = null;
+        final bytes = _micBytes?.takeBytes();
+        if (!mounted) return;
+        setState(() => _recording = false);
+        if (cancel ||
+            id != _id ||
+            MultiAccountState.switchTargetUid.value != null)
+          return;
+        if (bytes == null || bytes.length < 512 || _tooLarge) {
+          setState(
+            () => _error = _tooLarge
+                ? s.serviceChatFileLimit
+                : s.recordingInvalid,
+          );
+          return;
+        }
+        _files.add(
+          WebPendingChatAttachment(
+            type: 'audio',
+            fileName: 'voice_${ServiceConversationRepository.nonce()}.wav',
+            bytes: voiceWave(bytes),
+            mimeType: 'audio/wav',
+          ),
+        );
+        _nonce = null;
+        await _send();
+      } else {
+        _releaseInput();
+        if (!await _recorder.hasPermission()) {
+          if (mounted) setState(() => _error = s.microphoneRequired);
+          return;
+        }
+        if (!mounted ||
+            id != _id ||
+            MultiAccountState.switchTargetUid.value != null)
+          return;
+        final stream = await _recorder.startStream(
+          const RecordConfig(
+            encoder: AudioEncoder.pcm16bits,
+            sampleRate: 24000,
+            numChannels: 1,
+          ),
+        );
+        if (!mounted ||
+            MultiAccountState.switchTargetUid.value != null ||
+            id != _id) {
+          await _recorder.cancel();
+          return;
+        }
+        if (!mounted ||
+            id != _id ||
+            MultiAccountState.switchTargetUid.value != null) {
+          await _recorder.cancel();
+          return;
+        }
+        _micBytes = BytesBuilder(copy: false);
+        _tooLarge = false;
+        _micStream = stream.listen(
+          (chunk) {
+            if ((_micBytes?.length ?? 0) + chunk.length >
+                ServiceConversationRepository.maxBytes) {
+              _tooLarge = true;
+              unawaited(_record());
+            } else {
+              _micBytes?.add(chunk);
+            }
+          },
+          onError: (Object e) {
+            _tooLarge = true;
+            unawaited(_record(cancel: true));
+          },
+        );
+        setState(() {
+          _recording = true;
+          _error = null;
+        });
+      }
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _recording = false;
+          _error = s.couldNotSendVoice;
+        });
+    } finally {
+      if (mounted) setState(() => _recordBusy = false);
+    }
+  }
+
+  Future<void> _callPeer() async {
+    final s = mobileStrings(context);
+    try {
+      final phone = await _repo
+          .callNumber(_id!)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid)
+        return;
+      if (phone == null ||
+          !await launchUrl(
+            Uri(scheme: 'tel', path: phone.replaceAll(RegExp('[^+0-9]'), '')),
+          )) {
+        if (mounted)
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(s.noPhone)));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = s.serviceChatError);
+    }
+  }
+
   Future<void> _pick() async {
     try {
-      final source = await WebChatMediaService().pickFiles();
+      final s = mobileStrings(context);
+      final kind = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in [
+                ('camera', Icons.camera_alt_outlined, s.addPhoto),
+                ('photos', Icons.photo_library_outlined, s.photos),
+                ('files', Icons.insert_drive_file_outlined, s.files),
+              ])
+                ListTile(
+                  leading: Icon(item.$2),
+                  title: Text(item.$3),
+                  onTap: () => Navigator.pop(ctx, item.$1),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (kind == null || !mounted) return;
+      final media = WebChatMediaService();
+      final source = <WebPendingChatAttachment>[];
+      if (kind == 'camera') {
+        final picture = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1920,
+          maxHeight: 1920,
+          imageQuality: 86,
+        );
+        if (picture != null)
+          source.add(
+            WebPendingChatAttachment(
+              type: 'image',
+              fileName: picture.name,
+              bytes: await picture.readAsBytes(),
+            ),
+          );
+      } else {
+        source.addAll(
+          await (kind == 'photos' ? media.pickImages() : media.pickFiles()),
+        );
+      }
       if (!mounted || source.isEmpty) return;
       if (source.length + _files.length > 4) {
         setState(() => _error = mobileStrings(context).serviceChatFileLimit);
@@ -823,10 +1018,10 @@ class _ConversationState extends State<ServiceConversationPage> {
   }
 
   Future<void> _send() async {
-    if (_busy) return;
+    if (_busy || _recording) return;
     _releaseInput();
     final text = _composer.text.trim();
-    if (text.isEmpty && (_files.isEmpty || _id == null || _contextPending)) {
+    if (text.isEmpty && _files.isEmpty) {
       return;
     }
     final s = mobileStrings(context);
@@ -947,6 +1142,63 @@ class _ConversationState extends State<ServiceConversationPage> {
     );
   }
 
+  Future<void> _gallery(ServiceConversationDoc message, String file) async {
+    final id = _id;
+    if (id == null) return;
+    final choices = <(ServiceConversationDoc, _Row)>[];
+    for (final item in _history.values) {
+      final data = item.data();
+      if (data['deletedForEveryone'] == true ||
+          (data['hiddenFor'] as List? ?? []).contains(widget.uid))
+        continue;
+      for (final a in (data['attachments'] as List? ?? []).whereType<Map>()) {
+        if (a['type'] == 'image' && a['id'] is String)
+          choices.add((item, _Row.from(a)));
+      }
+    }
+    choices.sort(
+      (a, b) =>
+          ((a.$1.data()['sentAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0)
+              .compareTo(
+                (b.$1.data()['sentAt'] as Timestamp?)?.millisecondsSinceEpoch ??
+                    0,
+              ),
+    );
+    final start = choices.indexWhere(
+      (pair) => pair.$1.id == message.id && pair.$2['id'] == file,
+    );
+    if (start < 0) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => StreamBuilder<bool>(
+          stream: _repo.ownsSession(),
+          builder: (ctx, session) {
+            if (session.data != true || !mounted || _id != id) {
+              if (session.data == false)
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (ctx.mounted && ModalRoute.of(ctx)?.isCurrent == true)
+                    Navigator.pop(ctx);
+                });
+              return const ColoredBox(color: Colors.black);
+            }
+            return ChatPhotoViewer(
+              start: start,
+              photos: [
+                for (final pair in choices)
+                  (retry) =>
+                      _image(pair.$1.id, pair.$2['id'] as String, retry: retry),
+              ],
+              save: (index) =>
+                  _download(choices[index].$1.id, choices[index].$2),
+              forward: (index) => _forwardMessage(choices[index].$1),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _download(String msg, _Row file) async {
     final s = mobileStrings(context);
     try {
@@ -963,6 +1215,7 @@ class _ConversationState extends State<ServiceConversationPage> {
 
   Future<void> _forwardMessage(ServiceConversationDoc message) async {
     final s = mobileStrings(context);
+    _releaseInput();
     final source = _id;
     if (source == null || _busy) return;
     setState(() => _busy = true);
@@ -972,16 +1225,19 @@ class _ConversationState extends State<ServiceConversationPage> {
           .firstWhere((snap) => !snap.metadata.isFromCache)
           .timeout(const Duration(seconds: 10));
       if (!mounted || _id != source) return;
-      final choices = threads.docs.where(
-        (doc) =>
-            doc.id != source &&
-            doc.data()['hidden'] != true &&
-            doc.data()['archived'] != true,
+      final choices = threads.docs
+          .where((doc) => doc.data()['hidden'] != true)
+          .toList();
+      choices.sort(
+        (a, b) => a.id == b.id
+            ? 0
+            : a.id == source
+            ? 1
+            : b.id == source
+            ? -1
+            : 0,
       );
-      if (choices.isEmpty) {
-        setState(() => _error = s.nothingToForward);
-        return;
-      }
+      final normal = ServiceForwardTargets(widget.uid);
       final target = await showModalBottomSheet<String>(
         context: context,
         builder: (ctx) => SafeArea(
@@ -989,17 +1245,56 @@ class _ConversationState extends State<ServiceConversationPage> {
             shrinkWrap: true,
             children: [
               ListTile(title: Text(s.forward)),
+              if (choices.isEmpty) ListTile(title: Text(s.noChats)),
+              if (choices.isNotEmpty &&
+                  choices.first.data()['isProvider'] != true)
+                FutureBuilder<List<(String, String)>>(
+                  future: normal.targets,
+                  builder: (ctx, snap) {
+                    if (snap.hasError)
+                      return ListTile(
+                        title: Text(s.serviceChatError),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.refresh),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      );
+                    if (!snap.hasData) return const LinearProgressIndicator();
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (snap.requireData.isNotEmpty)
+                          ListTile(title: Text(s.messagesChats)),
+                        for (final to in snap.requireData)
+                          ListTile(
+                            leading: const Icon(Icons.chat_outlined),
+                            title: Text(to.$2),
+                            onTap: () => Navigator.pop(ctx, 'chat:' + to.$1),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               for (final thread in choices)
                 ListTile(
                   title: Text(_label(thread.data(), 'peerName')),
-                  subtitle: Text(_service(thread.data())),
+                  leading: Icon(
+                    thread.id == source ? Icons.reply : Icons.forward,
+                  ),
+                  subtitle: Text(
+                    thread.id == source ? s.chat : _service(thread.data()),
+                  ),
                   onTap: () => Navigator.pop(ctx, thread.id),
                 ),
             ],
           ),
         ),
       );
-      if (target == null || !mounted || source != _id) return;
+      if (target == null ||
+          !mounted ||
+          source != _id ||
+          MultiAccountState.switchTargetUid.value != null)
+        return;
       final data = message.data();
       final files = <WebPendingChatAttachment>[];
       for (final file
@@ -1013,6 +1308,7 @@ class _ConversationState extends State<ServiceConversationPage> {
           WebPendingChatAttachment(
             type: file['type'] as String,
             fileName: file['name'] as String,
+            mimeType: file['mime'] as String?,
             bytes: bytes,
           ),
         );
@@ -1022,12 +1318,17 @@ class _ConversationState extends State<ServiceConversationPage> {
           FirebaseAuth.instance.currentUser?.uid != widget.uid) {
         return;
       }
-      await _repo.send(
-        id: target,
-        text: _label(data, 'text'),
-        attachments: files,
-        nonce: ServiceConversationRepository.nonce(),
-      );
+      if (target.startsWith('chat:')) {
+        await normal.deliver(target.substring(5), _label(data, 'text'), files);
+      } else {
+        await _repo.send(
+          id: target,
+          forwarded: true,
+          text: _label(data, 'text'),
+          attachments: files,
+          nonce: ServiceConversationRepository.nonce(),
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.messageForwarded)));
@@ -1216,38 +1517,12 @@ class _ConversationState extends State<ServiceConversationPage> {
                           if (snapshot.hasData) {
                             return ConstrainedBox(
                               constraints: const BoxConstraints(
-                                maxHeight: 200,
+                                maxHeight: 240,
                                 maxWidth: 260,
                               ),
                               child: InkWell(
-                                onTap: () => showDialog<void>(
-                                  context: context,
-                                  builder: (ctx) => Dialog.fullscreen(
-                                    child: Scaffold(
-                                      appBar: AppBar(
-                                        actions: [
-                                          IconButton(
-                                            icon: const Icon(Icons.download),
-                                            tooltip: s.save,
-                                            onPressed: () => _download(
-                                              message.id,
-                                              _Row.from(raw),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      body: Center(
-                                        child: InteractiveViewer(
-                                          maxScale: 6,
-                                          child: Image.memory(
-                                            snapshot.data!,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                onTap: () =>
+                                    _gallery(message, raw['id'] as String),
                                 child: Image.memory(
                                   snapshot.data!,
                                   cacheWidth: 520,
@@ -1280,16 +1555,29 @@ class _ConversationState extends State<ServiceConversationPage> {
                           }
                           return const LinearProgressIndicator();
                         },
+                      )
+                    else if (_label(
+                      _Row.from(raw),
+                      'name',
+                    ).toLowerCase().endsWith('.wav'))
+                      PrivateVoiceMessage(
+                        key: ValueKey(raw['id']),
+                        read: (retry) => _image(
+                          message.id,
+                          raw['id'] as String,
+                          retry: retry,
+                        ),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () => _download(message.id, _Row.from(raw)),
+                        icon: const Icon(Icons.description_outlined),
+                        label: Text(
+                          raw['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    TextButton.icon(
-                      onPressed: () => _download(message.id, _Row.from(raw)),
-                      icon: const Icon(Icons.download_outlined),
-                      label: Text(
-                        raw['name'] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
                   ],
                   MobileChatMediaThenText(
                     text: _label(row, 'text').isEmpty
@@ -1299,6 +1587,11 @@ class _ConversationState extends State<ServiceConversationPage> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (row['forwarded'] == true)
+                        Tooltip(
+                          message: s.forwarded,
+                          child: const Icon(Icons.forward, size: 16),
+                        ),
                       if (row['editedAt'] != null) Text('${s.edited} '),
                       Text(
                         _when(context, row['sentAt']),
@@ -1480,40 +1773,61 @@ class _ConversationState extends State<ServiceConversationPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (_id != null)
-                    IconButton(
-                      tooltip: s.attachFiles,
-                      onPressed: _busy ? null : _pick,
-                      icon: const Icon(
-                        Icons.attach_file,
-                        color: Color(0xFF174E72),
-                        size: 26,
-                      ),
+                  IconButton.filled(
+                    tooltip: s.attachFiles,
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xff22855b),
+                      foregroundColor: Colors.white,
                     ),
+                    onPressed: _busy || _recording || _recordBusy
+                        ? null
+                        : _pick,
+                    icon: const Icon(Icons.add),
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _composer,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
                       focusNode: _inputFocus,
                       onTapOutside: (_) => _releaseInput(),
-                      enabled: !_busy,
+                      enabled: !_busy && !_recording,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 5000,
-                      onChanged: (_) => _nonce = null,
+                      onChanged: (_) => setState(() => _nonce = null),
                       decoration: InputDecoration(
-                        hintText: s.message,
+                        hintText: _recording ? s.voiceMessage : s.typeMessage,
                         counterText: '',
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: s.send,
-                    onPressed: _busy ? null : _send,
-                    icon: const Icon(
-                      Icons.send_outlined,
-                      color: Color(0xFF174E72),
-                      size: 26,
+                  if (_files.isEmpty &&
+                      (_recording || _composer.text.trim().isEmpty))
+                    IconButton.filled(
+                      tooltip: _recording ? s.cancelRecording : s.voiceMessage,
+                      style: IconButton.styleFrom(
+                        backgroundColor: _recording
+                            ? Colors.red.shade700
+                            : const Color(0xff11334d),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: _busy || _recordBusy
+                          ? null
+                          : () => _record(cancel: _recording),
+                      icon: Icon(_recording ? Icons.close : Icons.mic),
                     ),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white70,
+                      foregroundColor: const Color(0xff11334d),
+                      side: const BorderSide(color: Colors.blueGrey),
+                    ),
+                    tooltip: s.send,
+                    onPressed: _busy || _recordBusy
+                        ? null
+                        : () => _recording ? _record() : _send(),
+                    icon: const Icon(Icons.send),
                   ),
                 ],
               ),
@@ -1530,11 +1844,25 @@ class _ConversationState extends State<ServiceConversationPage> {
         ? _label(row, 'peerName')
         : widget.providerName ?? s.serviceChatLabel;
     final actions = <Widget>[
+      if (_id != null &&
+          row.isNotEmpty &&
+          (thread['blockedBy'] as List?)?.isNotEmpty != true)
+        IconButton(
+          tooltip: s.call,
+          icon: const Icon(Icons.call),
+          onPressed: _callPeer,
+        ),
+      if (_id != null && row.isNotEmpty)
+        IconButton(
+          tooltip: s.serviceChatReport,
+          icon: const Icon(Icons.flag_outlined),
+          onPressed: () => _action('report'),
+        ),
       if (_id != null && row.isNotEmpty)
         PopupMenuButton<String>(
           onSelected: _action,
           itemBuilder: (_) => [
-            if (row['isProvider'] == true)
+            if (row['isProvider'] == true && row['archived'] != true)
               PopupMenuItem(
                 value: row['classification'] == 'client' ? 'request' : 'client',
                 child: Text(
@@ -1553,7 +1881,6 @@ class _ConversationState extends State<ServiceConversationPage> {
             PopupMenuItem(value: 'unread', child: Text(s.serviceChatUnread)),
             if ((thread['blockedBy'] as List?)?.isEmpty != false)
               PopupMenuItem(value: 'block', child: Text(s.serviceChatBlock)),
-            PopupMenuItem(value: 'report', child: Text(s.serviceChatReport)),
           ],
         ),
     ];

@@ -158,6 +158,7 @@ exports.sendServiceConversationMessage = onCall(serviceMessageResources, (reques
 exports.manageServiceConversation = onCall(serviceResources(), serviceConversations.action);
 exports.readServiceConversationAttachment = onCall(serviceMessageResources, serviceConversations.readAttachment);
 exports.readServiceConversationAvatar = onCall(serviceMessageResources, serviceConversations.readAvatar);
+exports.getServiceConversationContact = serviceCall(serviceConversations.callContact);
 exports.bindServiceConversationDevice = onCall(serviceResources(), serviceConversations.bindDevice);
 const serviceReviewError = (code, message) => new HttpsError(code, message);
 const serviceReviewStamp = (time) => Timestamp.fromMillis(time);
