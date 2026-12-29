@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -15,33 +17,78 @@ class ServiceForwardTargets {
       throw StateError('Session changed');
   }
 
+  // Match the legacy membership fields recognized by Firestore and Storage.
   static List<String> members(Map row) => <String>{
     for (final key in ['participants', 'participantIds', 'members', 'userIds'])
-      ...(row[key] as List? ?? const []).whereType<String>(),
-    for (final key in ['workerId', 'employerId'])
+      if (row[key] is List)
+        ...(row[key] as List).whereType<String>()
+      else if (row[key] is Map)
+        ...(row[key] as Map).keys.whereType<String>(),
+    for (final key in [
+      'workerId',
+      'employerId',
+      'senderId',
+      'receiverId',
+      'targetProfileId',
+    ])
       if (row[key] is String) row[key] as String,
   }.where((v) => v.isNotEmpty).toList();
 
   Future<List<(String, String)>> _load() async {
     _guard();
-    if ((await _db
-                .doc('users/$uid')
-                .get(const GetOptions(source: Source.server)))
-            .data()?['role'] ==
-        'service_provider')
+    final profile = await _db
+        .doc('users/$uid')
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
+    _guard();
+    if (profile.data()?['role'] == 'service_provider') {
       return [];
+    }
     final unique = <(String, String)>[];
     final seen = <String>{};
-    final pages = await Future.wait([
-      for (final field in ['participants', 'participantIds'])
-        _db
-            .collection('chats')
-            .where(field, arrayContains: uid)
-            .limit(30)
-            .get(const GetOptions(source: Source.server)),
+    final chats = _db.collection('chats');
+    final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    int errors = 0;
+    const fields = [
+      'participants',
+      'participantIds',
+      'members',
+      'userIds',
+      'workerId',
+      'employerId',
+      'senderId',
+      'receiverId',
+      'targetProfileId',
+    ];
+    await Future.wait([
+      for (final field in fields)
+        () async {
+          try {
+            final array = [
+              'participants',
+              'participantIds',
+              'members',
+              'userIds',
+            ].contains(field);
+            final query = array
+                ? chats.where(field, arrayContains: uid)
+                : chats.where(field, isEqualTo: uid);
+            final result = await query
+                .get(const GetOptions(source: Source.server))
+                .timeout(const Duration(seconds: 10));
+            docs.addAll(result.docs);
+          } on FirebaseException {
+            errors++;
+          } on TimeoutException {
+            errors++;
+          }
+        }(),
     ]);
     _guard();
-    for (final doc in pages.expand((page) => page.docs)) {
+    if (errors == fields.length && docs.isEmpty) {
+      throw StateError('Chat lookup failed');
+    }
+    for (final doc in docs) {
       final row = doc.data();
       if (!seen.add(doc.id) || !_available(row)) continue;
       final title = [
@@ -52,19 +99,29 @@ class ServiceForwardTargets {
         row['name'],
         row['jobTitle'],
       ].whereType<String>().where((v) => v.trim().isNotEmpty).firstOrNull;
-      if (title != null) unique.add((doc.id, title));
+      final peer = members(row).where((id) => id != uid).first;
+      final label = title ?? peer;
+      unique.add((doc.id, label));
     }
+    unique.sort((a, b) => a.$2.toLowerCase().compareTo(b.$2.toLowerCase()));
     return unique;
   }
 
-  bool _available(Map row) =>
+  bool _available(Map row) => available(row, uid);
+  static bool available(Map row, String uid) =>
+      row['canSendMessages'] != false &&
+      row['active'] != false &&
+      row['chatStatus'] != 'inactive' &&
       members(row).contains(uid) &&
       members(row).any((id) => id != uid) &&
       row['blocked'] != true &&
       row['deleted'] != true &&
       row['closed'] != true &&
       (row['blockedBy'] is! List || (row['blockedBy'] as List).isEmpty) &&
-      !(row['deletedFor'] as List? ?? const []).contains(uid);
+      !excluded(row['deletedFor'], uid) &&
+      !excluded(row['hiddenFor'], uid);
+  static bool excluded(dynamic list, String uid) =>
+      list is List && list.contains(uid);
 
   Future<void> deliver(
     String id,

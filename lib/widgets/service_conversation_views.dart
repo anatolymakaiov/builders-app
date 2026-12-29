@@ -70,8 +70,10 @@ class ServiceConversationInbox extends StatefulWidget {
     super.key,
     required this.uid,
     this.provider = false,
+    this.repository,
   });
 
+  final ServiceConversationRepository? repository;
   final String uid;
   final bool provider;
 
@@ -194,8 +196,152 @@ class UnifiedServiceChatTile extends StatelessWidget {
   }
 }
 
+typedef ConversationAction = (String, IconData, String);
+_Row projectConversation(_Row row, String? op) => switch (op) {
+  'client' || 'request' => {...row, 'classification': op},
+  'archive' || 'restore' => {...row, 'archived': op == 'archive'},
+  'hide' => {...row, 'hidden': true, 'unread': 0},
+  _ => row,
+};
+
+List<ConversationAction> conversationActions(
+  BuildContext context,
+  _Row row,
+  bool provider,
+) {
+  final s = mobileStrings(context);
+  final archived = row['archived'] == true;
+  final client = row['classification'] == 'client';
+  return [
+    if (provider && !archived)
+      client
+          ? ('request', Icons.person_remove_outlined, s.serviceChatMoveRequest)
+          : ('client', Icons.person_add_alt, s.serviceChatMoveClient),
+    if (archived)
+      ('restore', Icons.unarchive_outlined, s.serviceChatRestore)
+    else
+      ('archive', Icons.archive_outlined, s.serviceChatArchive),
+    ('hide', Icons.delete_outline, s.deleteForMe),
+  ];
+}
+
+class ConversationSwipeCard extends StatefulWidget {
+  const ConversationSwipeCard({
+    super.key,
+    required this.actions,
+    required this.onAction,
+    required this.child,
+  });
+  final List<ConversationAction> actions;
+  final ValueChanged<String> onAction;
+  final Widget child;
+  @override
+  State<ConversationSwipeCard> createState() => _ConversationSwipeCardState();
+}
+
+class _ConversationSwipeCardState extends State<ConversationSwipeCard> {
+  double offset = 0;
+  bool dragging = false;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (ctx, box) {
+      final width = (box.maxWidth - 36).clamp(
+        0.0,
+        widget.actions.length * 96.0,
+      );
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) => setState(() => dragging = true),
+        onHorizontalDragUpdate: (d) => setState(
+          () => offset = (offset - (d.primaryDelta ?? 0)).clamp(0.0, width),
+        ),
+        onHorizontalDragCancel: () => setState(() {
+          dragging = false;
+          offset = 0;
+        }),
+        onHorizontalDragEnd: (e) => setState(() {
+          final velocity = e.primaryVelocity ?? 0;
+          dragging = false;
+          offset = velocity < -240 || (velocity < 240 && offset > width * .2)
+              ? width
+              : 0;
+        }),
+        child: ClipRect(
+          child: Stack(
+            children: [
+              if (offset > 0)
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(
+                      width: width,
+                      height: double.infinity,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final a in widget.actions)
+                            Expanded(
+                              child: Material(
+                                color: switch (a.$1) {
+                                  'hide' => const Color(0xffa22e37),
+                                  'archive' => const Color(0xff244965),
+                                  _ => const Color(0xff00695c),
+                                },
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() => offset = 0);
+                                    widget.onAction(a.$1);
+                                  },
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(a.$2, color: Colors.white),
+                                      Flexible(
+                                        child: Text(
+                                          a.$3,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              AnimatedContainer(
+                duration: dragging
+                    ? Duration.zero
+                    : const Duration(milliseconds: 145),
+                transform: Matrix4.translationValues(-offset, 0, 0),
+                child: offset == 0
+                    ? widget.child
+                    : GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => offset = 0),
+                        child: IgnorePointer(child: widget.child),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _InboxState extends State<ServiceConversationInbox> {
-  late final _repo = ServiceConversationRepository(widget.uid);
+  late final _repo =
+      widget.repository ?? ServiceConversationRepository(widget.uid);
   int _limit = 50;
   late var _stream = widget.provider ? _repo.allThreads() : _repo.inbox(_limit);
   String _tab = 'request';
@@ -205,47 +351,36 @@ class _InboxState extends State<ServiceConversationInbox> {
   bool _archive = false;
   bool _searchOpen = false;
   String? _selected;
-  Future<bool> _swipe(String id, _Row data) async {
+  final _pending = <String, String>{};
+  _Row _effective(ServiceConversationDoc doc) =>
+      projectConversation(doc.data(), _pending[doc.id]);
+  Future<void> _swipe(String id, _Row data, [String? action]) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final s = mobileStrings(context);
-    final op = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                _archive ? Icons.unarchive_outlined : Icons.archive_outlined,
-              ),
-              title: Text(
-                _archive ? s.serviceChatRestore : s.serviceChatArchive,
-              ),
-              onTap: () => Navigator.pop(ctx, _archive ? 'restore' : 'archive'),
+    if (_pending.containsKey(id)) return;
+    final op =
+        action ??
+        await showModalBottomSheet<String>(
+          context: context,
+          builder: (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final a in conversationActions(
+                  context,
+                  data,
+                  widget.provider,
+                ))
+                  ListTile(
+                    leading: Icon(a.$2),
+                    title: Text(a.$3),
+                    onTap: () => Navigator.pop(ctx, a.$1),
+                  ),
+              ],
             ),
-            if (widget.provider && !_archive)
-              ListTile(
-                leading: const Icon(Icons.person_add_alt),
-                title: Text(
-                  data['classification'] == 'client'
-                      ? s.serviceChatMoveRequest
-                      : s.serviceChatMoveClient,
-                ),
-                onTap: () => Navigator.pop(
-                  ctx,
-                  data['classification'] == 'client' ? 'request' : 'client',
-                ),
-              ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(s.deleteForMe),
-              onTap: () => Navigator.pop(ctx, 'hide'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || op == null) return false;
+          ),
+        );
+    if (!mounted || op == null || _pending.containsKey(id)) return;
     if (op == 'hide' &&
         await showDialog<bool>(
               context: context,
@@ -265,19 +400,44 @@ class _InboxState extends State<ServiceConversationInbox> {
               ),
             ) !=
             true) {
-      return false;
+      return;
     }
-    if (!mounted) return false;
+    if (!mounted || _pending.containsKey(id)) return;
+    setState(() {
+      _pending[id] = op;
+      if (_selected == id) _selected = null;
+    });
     try {
       await _repo.manage(id, op);
-      if (mounted && _selected == id) setState(() => _selected = null);
+      if (!mounted) return;
+      await _repo
+          .preview(id)
+          .firstWhere((doc) {
+            final current = doc.data();
+            return !doc.metadata.isFromCache &&
+                current != null &&
+                switch (op) {
+                  'hide' => current['hidden'] == true,
+                  'restore' || 'archive' =>
+                    (current['archived'] == true) == (op == 'archive'),
+                  _ => current['classification'] == op,
+                };
+          })
+          .timeout(const Duration(seconds: 6));
+    } on TimeoutException {
+      if (mounted)
+        setState(
+          () => _stream = widget.provider
+              ? _repo.allThreads()
+              : _repo.inbox(_limit, query: _query),
+        );
     } catch (_) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(s.serviceChatError)));
-      }
+    } finally {
+      if (mounted) setState(() => _pending.remove(id));
     }
-    return false;
   }
 
   final _avatars = <String, Future<Uint8List?>>{};
@@ -339,13 +499,15 @@ class _InboxState extends State<ServiceConversationInbox> {
             snapshot.connectionState == ConnectionState.waiting;
         final docs = loading ? const <ServiceConversationDoc>[] : data.docs;
         final visible = docs.where((doc) {
-          final row = doc.data();
+          final row = _effective(doc);
           return row['hidden'] != true &&
               (!widget.provider ||
                   _query.isEmpty ||
                   (row['searchTerms'] as List? ?? []).contains(_query)) &&
               (row['archived'] == true) == _archive &&
-              (_archive || !widget.provider || row['classification'] == _tab);
+              (_archive ||
+                  !widget.provider ||
+                  (row['classification'] ?? 'request') == _tab);
         }).toList();
         return LayoutBuilder(
           builder: (context, box) {
@@ -405,7 +567,7 @@ class _InboxState extends State<ServiceConversationInbox> {
                             Builder(
                               builder: (context) {
                                 int count(String category) => docs.where((doc) {
-                                  final item = doc.data();
+                                  final item = _effective(doc);
                                   return item['hidden'] != true &&
                                       (item['archived'] == true
                                               ? 'archive'
@@ -518,21 +680,16 @@ class _InboxState extends State<ServiceConversationInbox> {
                           );
                         }
                         final doc = visible[index];
-                        final row = doc.data();
+                        final row = _effective(doc);
                         final unread = _unread(row);
-                        return Dismissible(
-                          key: ValueKey('service-${widget.uid}:${doc.id}'),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            color: const Color(0xff163b56),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            child: const Icon(
-                              Icons.more_horiz,
-                              color: Colors.white,
-                            ),
+                        return ConversationSwipeCard(
+                          key: ValueKey('service-' + widget.uid + ':' + doc.id),
+                          actions: conversationActions(
+                            context,
+                            row,
+                            widget.provider,
                           ),
-                          confirmDismiss: (_) => _swipe(doc.id, row),
+                          onAction: (value) => _swipe(doc.id, row, value),
                           child: Card(
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
@@ -583,22 +740,32 @@ class _InboxState extends State<ServiceConversationInbox> {
                                   ),
                                 ],
                               ),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    _when(context, row['updatedAt']),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall,
-                                  ),
-                                  if (unread > 0)
-                                    Badge(
-                                      label: Text(
-                                        unread > 99 ? '99+' : '$unread',
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        _when(context, row['updatedAt']),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall,
                                       ),
-                                    ),
+                                      if (unread > 0)
+                                        Badge(
+                                          label: Text(
+                                            unread > 99 ? '99+' : '$unread',
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  IconButton(
+                                    tooltip: s.actions,
+                                    icon: const Icon(Icons.more_vert),
+                                    onPressed: () => _swipe(doc.id, row),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1220,14 +1387,11 @@ class _ConversationState extends State<ServiceConversationPage> {
     if (source == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final threads = await _repo
-          .allThreads()
-          .firstWhere((snap) => !snap.metadata.isFromCache)
-          .timeout(const Duration(seconds: 10));
+      if (message.data()['deletedForEveryone'] == true ||
+          (message.data()['hiddenFor'] as List? ?? []).contains(widget.uid))
+        throw StateError('Source unavailable');
+      final choices = await _repo.forwardThreads();
       if (!mounted || _id != source) return;
-      final choices = threads.docs
-          .where((doc) => doc.data()['hidden'] != true)
-          .toList();
       choices.sort(
         (a, b) => a.id == b.id
             ? 0
@@ -1245,41 +1409,45 @@ class _ConversationState extends State<ServiceConversationPage> {
             shrinkWrap: true,
             children: [
               ListTile(title: Text(s.forward)),
-              if (choices.isEmpty) ListTile(title: Text(s.noChats)),
-              if (choices.isNotEmpty &&
-                  choices.first.data()['isProvider'] != true)
-                FutureBuilder<List<(String, String)>>(
-                  future: normal.targets,
-                  builder: (ctx, snap) {
-                    if (snap.hasError)
-                      return ListTile(
-                        title: Text(s.serviceChatError),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.refresh),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      );
-                    if (!snap.hasData) return const LinearProgressIndicator();
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (snap.requireData.isNotEmpty)
-                          ListTile(title: Text(s.messagesChats)),
-                        for (final to in snap.requireData)
-                          ListTile(
-                            leading: const Icon(Icons.chat_outlined),
-                            title: Text(to.$2),
-                            onTap: () => Navigator.pop(ctx, 'chat:' + to.$1),
-                          ),
-                      ],
+
+              FutureBuilder<List<(String, String)>>(
+                future: normal.targets,
+                builder: (ctx, snap) {
+                  if (snap.hasError)
+                    return ListTile(
+                      title: Text(s.serviceChatError),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
                     );
-                  },
-                ),
+                  if (!snap.hasData) return const LinearProgressIndicator();
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (choices.isEmpty && snap.requireData.isEmpty)
+                        ListTile(title: Text(s.noChats)),
+                      if (snap.requireData.isNotEmpty)
+                        ListTile(title: Text(s.messagesChats)),
+                      for (final to in snap.requireData)
+                        ListTile(
+                          leading: const Icon(Icons.chat_outlined),
+                          title: Text(to.$2),
+                          onTap: () => Navigator.pop(ctx, 'chat:' + to.$1),
+                        ),
+                    ],
+                  );
+                },
+              ),
               for (final thread in choices)
                 ListTile(
-                  title: Text(_label(thread.data(), 'peerName')),
+                  title: Text(
+                    _label(thread.data(), 'peerName').isEmpty
+                        ? s.serviceChatLabel
+                        : _label(thread.data(), 'peerName'),
+                  ),
                   leading: Icon(
-                    thread.id == source ? Icons.reply : Icons.forward,
+                    thread.id == source ? Icons.chat_outlined : Icons.forward,
                   ),
                   subtitle: Text(
                     thread.id == source ? s.chat : _service(thread.data()),
@@ -1295,7 +1463,8 @@ class _ConversationState extends State<ServiceConversationPage> {
           source != _id ||
           MultiAccountState.switchTargetUid.value != null)
         return;
-      final data = message.data();
+      final data = await _repo.messageForForward(source, message.id);
+      if (!mounted || source != _id) return;
       final files = <WebPendingChatAttachment>[];
       for (final file
           in (data['attachments'] as List? ?? []).whereType<Map>()) {

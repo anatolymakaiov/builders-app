@@ -136,6 +136,11 @@ test("enquiries, replies, classification, receipts, push ownership and attachmen
       await assertFails(getMetadata(ref(outsider.storage(bucketUrl), path)));
       await assertFails(getMetadata(ref(worker.storage(bucketUrl), path)));
     }
+    await mark("provider","archive");
+    await assertSucceeds(provider.firestore().doc(inboxPath("provider")+"/"+id).get());
+    assert.equal((await getRow("provider")).archived,true);
+    await mark("provider","restore");
+    assert.equal((await getRow("provider")).classification,"request");
     await mark("provider", "client");
     await mark("provider", "client");
     assert.equal((await getRow("provider")).classification, "client");

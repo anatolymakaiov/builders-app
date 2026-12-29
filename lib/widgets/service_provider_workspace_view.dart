@@ -1630,7 +1630,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                       ),
                     Expanded(
                       child: GestureDetector(
-                        onHorizontalDragEnd: !complete || _editingProfile
+                        onHorizontalDragEnd: !complete || _editingProfile || _tab == 0
                             ? null
                             : (event) {
                                 final v = event.primaryVelocity ?? 0;

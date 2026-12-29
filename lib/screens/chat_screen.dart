@@ -1,3 +1,7 @@
+import '../services/service_conversation_repository.dart';
+import '../services/service_forward_targets.dart';
+import '../web_app/services/web_chat_media_service.dart'
+    show WebPendingChatAttachment;
 import '../l10n/mobile_strings.dart';
 
 import 'package:flutter/material.dart';
@@ -7,7 +11,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:audioplayers/audioplayers.dart' hide Source;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -679,56 +683,60 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<List<_ForwardRecipient>> loadRecentForwardChats(String uid) async {
-    final seen = <String>{};
+    final s = mobileStrings(context);
     final results = <_ForwardRecipient>[];
-
-    Future<void> addFromQuery(QuerySnapshot<Map<String, dynamic>> snap) async {
-      for (final doc in snap.docs) {
-        if (!seen.add(doc.id)) continue;
-        final data = doc.data();
-        if (!chatRecipientIdsFromData(data).contains(uid)) continue;
-        final isTeam =
-            data["type"] == "team" ||
-            data["type"] == "internal_team" ||
-            data["teamId"] != null;
-        final title = isTeam
-            ? firstNonEmpty([data["teamName"], data["name"]], fallback: "Team")
-            : firstNonEmpty([
-                data["companyName"],
-                data["employerName"],
-                data["workerName"],
-                data["displayName"],
-                data["name"],
-              ], fallback: "Chat");
-        final subtitle = firstNonEmpty([
-          data["jobTitle"],
-          data["lastMessage"],
-          data["type"],
-        ]);
-        results.add(
-          _ForwardRecipient(
-            id: doc.id,
-            name: title,
-            subtitle: subtitle.isEmpty
-                ? mobileStrings(context).recentChat
-                : subtitle,
-            role: isTeam ? "team" : "chat",
-            existingChatId: doc.id,
-            icon: isTeam ? Icons.group : Icons.chat_bubble_outline,
-          ),
-        );
-      }
-    }
-
-    final chats = FirebaseFirestore.instance.collection("chats");
-    await addFromQuery(
-      await chats.where("participants", arrayContains: uid).limit(30).get(),
-    );
-    if (results.length < 10) {
-      await addFromQuery(
-        await chats.where("participantIds", arrayContains: uid).limit(30).get(),
-      );
-    }
+    var failed = 0;
+    await Future.wait([
+      () async {
+        try {
+          final threads = await ServiceConversationRepository(uid)
+              .forwardThreads();
+          for (final doc in threads) {
+            final row = doc.data();
+            final label = row['peerName']?.toString().trim() ?? '';
+            results.add(
+              _ForwardRecipient(
+                id: doc.id,
+                name: label.isEmpty ? s.serviceChatLabel : label,
+                subtitle: s.serviceChatLabel,
+                role: 'service',
+                existingChatId: doc.id,
+                icon: Icons.handshake_outlined,
+              ),
+            );
+          }
+        } on FirebaseException {
+          failed++;
+        } on TimeoutException {
+          failed++;
+        }
+      }(),
+      () async {
+        try {
+          for (final to in await ServiceForwardTargets(uid).targets) {
+            results.add(
+              _ForwardRecipient(
+                id: to.$1,
+                name: to.$2,
+                subtitle: s.chat,
+                role: 'chat',
+                existingChatId: to.$1,
+                icon: Icons.chat_outlined,
+              ),
+            );
+          }
+        } on FirebaseException {
+          failed++;
+        } on TimeoutException {
+          failed++;
+        } on StateError {
+          failed++;
+        }
+      }(),
+    ]);
+    if (FirebaseAuth.instance.currentUser?.uid != uid ||
+        (failed > 0 && results.isEmpty))
+      throw StateError('Chat lookup failed');
     return results;
   }
 
@@ -755,7 +763,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final data = doc.data();
       if (isInactiveProfile(data)) continue;
       final role = cleanText(data["role"]).toLowerCase();
-      if (role == "admin") continue;
+      if (role == "admin" || role == "service_provider") continue;
       final firstName = cleanText(data["firstName"]);
       final lastName = cleanText(data["lastName"]);
       final name = role == "employer"
@@ -912,6 +920,7 @@ class _ChatScreenState extends State<ChatScreen> {
         var query = "";
         var searching = false;
         var searchResults = <_ForwardRecipient>[];
+        final recent = loadRecentForwardChats(uid);
         Timer? debounce;
 
         Future<void> runSearch(
@@ -934,8 +943,20 @@ class _ChatScreenState extends State<ChatScreen> {
               searching = true;
             });
             try {
-              final results = await searchForwardRecipients(trimmed, uid);
-              if (!mounted) return;
+              final existing = await recent;
+              if (!sheetContext.mounted || query != trimmed) return;
+              final results = [
+                ...existing.where(
+                  (r) => r.name.toLowerCase().contains(trimmed.toLowerCase()),
+                ),
+                ...await searchForwardRecipients(trimmed, uid).catchError((
+                  Object e,
+                ) {
+                  if (existing.isEmpty) throw e;
+                  return <_ForwardRecipient>[];
+                }),
+              ];
+              if (!mounted || !sheetContext.mounted || query != trimmed) return;
               setSheetState(() {
                 searchResults = results;
                 searching = false;
@@ -989,8 +1010,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       Expanded(
                         child: query.isEmpty
                             ? FutureBuilder<List<_ForwardRecipient>>(
-                                future: loadRecentForwardChats(uid),
+                                future: recent,
                                 builder: (context, snapshot) {
+                                  if (snapshot.hasError)
+                                    return Center(
+                                      child: Text(
+                                        mobileStrings(context).serviceChatError,
+                                      ),
+                                    );
                                   if (!snapshot.hasData) {
                                     return const Center(
                                       child: CircularProgressIndicator(),
@@ -1084,6 +1111,79 @@ class _ChatScreenState extends State<ChatScreen> {
     String uid,
   ) async {
     try {
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      if (recipient.role == 'service') {
+        // Re-read at selection time and copy only files readable in this source chat.
+        final repo = ServiceConversationRepository(uid);
+        final msg = await FirebaseFirestore.instance
+            .collection('chats')
+            .doc(widget.chatId)
+            .collection('messages')
+            .doc(source['messageId'] as String)
+            .get(const GetOptions(source: Source.server));
+        final row = msg.data();
+        if (row == null ||
+            row['deletedForEveryone'] == true ||
+            (row['hiddenFor'] as List? ?? []).contains(uid))
+          throw StateError('Source unavailable');
+        final files = <WebPendingChatAttachment>[];
+        final originals = attachmentsFromMessage(row);
+        if (originals.length > 4 ||
+            (row['attachments'] is List &&
+                originals.length != (row['attachments'] as List).length))
+          throw StateError('Invalid file count');
+        int remaining = ServiceConversationRepository.maxBytes;
+        for (final item in originals) {
+          final path = item['storagePath'];
+          final storage = FirebaseStorage.instance;
+          final ref = path is String && path.isNotEmpty
+              ? storage.ref(path)
+              : storage.refFromURL(item['url'] as String);
+          if (ref.bucket != storage.ref().bucket ||
+              !['chat_attachments/', 'chat_media/', 'chat_voice/'].any(
+                (prefix) =>
+                    ref.fullPath.startsWith(prefix + widget.chatId + '/'),
+              ) ||
+              remaining <= 0)
+            throw StateError('Invalid source');
+          final bytes = await ref.getData(remaining);
+          if (bytes == null || bytes.isEmpty) throw StateError('Missing file');
+          remaining -= bytes.length;
+          var name = item['fileName'].toString();
+          if (!name.contains('.')) name = ref.name;
+          if (!name.contains('.') && item['type'] == 'image') {
+            name = bytes.first == 0x89
+                ? 'photo.png'
+                : bytes.first == 0xff
+                ? 'photo.jpg'
+                : bytes.first == 0x47
+                ? 'photo.gif'
+                : 'photo.webp';
+          }
+          files.add(
+            WebPendingChatAttachment(
+              type: item['type'] as String,
+              fileName: name,
+              bytes: bytes,
+              mimeType: item['mimeType'] as String?,
+            ),
+          );
+        }
+        if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+        await repo.send(
+          id: recipient.id,
+          nonce: ServiceConversationRepository.nonce(),
+          text: row['text']?.toString() ?? '',
+          attachments: files,
+          forwarded: true,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(mobileStrings(context).messageForwarded)),
+          );
+        }
+        return;
+      }
       final targetChatId = await openOrCreateForwardChat(recipient, uid);
       final targetChatRef = FirebaseFirestore.instance
           .collection("chats")
@@ -1092,7 +1192,9 @@ class _ChatScreenState extends State<ChatScreen> {
       final targetData = targetChat.data();
       if (targetData == null) throw StateError("Target chat not found.");
       final targetMembers = chatRecipientIdsFromData(targetData);
-      if (!targetMembers.contains(uid)) {
+      if (!targetMembers.contains(uid) ||
+          isChatInactive(targetData) ||
+          FirebaseAuth.instance.currentUser?.uid != uid) {
         throw StateError("Current user is not a participant of target chat.");
       }
 

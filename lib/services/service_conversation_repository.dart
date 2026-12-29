@@ -52,6 +52,40 @@ class ServiceConversationRepository {
       .orderBy('updatedAt', descending: true)
       .snapshots(includeMetadataChanges: true);
 
+  Future<Map<String, dynamic>> messageForForward(
+    String id,
+    String messageId,
+  ) async {
+    _checkAccount();
+    final doc = await _thread(id)
+        .collection('messages')
+        .doc(messageId)
+        .get(const GetOptions(source: Source.server));
+    _checkAccount();
+    final row = doc.data();
+    if (row == null ||
+        row['deletedForEveryone'] == true ||
+        (row['hiddenFor'] as List? ?? []).contains(uid))
+      throw StateError('Message unavailable');
+    return row;
+  }
+
+  Future<List<ServiceConversationDoc>> forwardThreads() async {
+    _checkAccount();
+    final page = await _inbox
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
+    _checkAccount();
+    return page.docs
+        .where(
+          (doc) =>
+              doc.data()['hidden'] != true &&
+              doc.data()['peerId'] != uid &&
+              doc.data()['blocked'] != true,
+        )
+        .toList();
+  }
+
   Query<Map<String, dynamic>> unread() =>
       _inbox.where('unread', isGreaterThan: 0);
 
