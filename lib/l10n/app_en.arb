@@ -273,6 +273,7 @@
   "serviceReviewEmptyQueue": "No cases awaiting moderation",
   "serviceReviewDismiss": "Dismiss report",
   "serviceReviewStale": "The reported version is no longer public.",
+  "serviceReviewSent": "Review sent to the provider",
   "serviceReviewSubmitted": "Submitted for moderation",
   "serviceReviewReviewError": "Could not complete the review action. Check your account and try again.",
   "serviceReviewStats": "Profile statistics",

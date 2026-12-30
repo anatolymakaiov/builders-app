@@ -871,6 +871,9 @@ class AppLocalizationsUk extends AppLocalizations {
       'Версія, на яку поскаржилися, більше не видима.';
 
   @override
+  String get serviceReviewSent => 'Відгук надіслано надавачу послуг';
+
+  @override
   String get serviceReviewSubmitted => 'Надіслано на модерацію';
 
   @override

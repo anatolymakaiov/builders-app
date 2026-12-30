@@ -1,6 +1,8 @@
 "use strict";
 
 const templates = {
+  received: ["New review: publish or decline", "Новый отзыв: опубликуйте или отклоните",
+    "Новий відгук: опублікуйте або відхиліть", "Nowa opinia: opublikuj lub odrzuć"],
   submitted: ["Service review submitted", "Отзыв об услуге отправлен", "Відгук про послугу надіслано", "Przesłano opinię o usłudze"],
   published: ["Service review published", "Отзыв об услуге опубликован", "Відгук про послугу опубліковано", "Opublikowano opinię o usłudze"],
   rejected: ["Service review not approved", "Отзыв об услуге не одобрен", "Відгук про послугу не схвалено", "Nie zatwierdzono opinii o usłudze"],

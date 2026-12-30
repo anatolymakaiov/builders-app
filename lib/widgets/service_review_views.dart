@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart'
     show FirebaseFunctionsException;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -132,7 +134,7 @@ class _PublicReviewsState extends State<ServicePublicReviews> {
         await _operation(
           context,
           () => _repo.submit(id, draft),
-          s.serviceReviewSubmitted,
+          s.serviceReviewSent,
           widget.onChanged,
         );
       }
@@ -410,6 +412,7 @@ class _Rating extends StatelessWidget {
 
 class _PublicReviewCard extends StatelessWidget {
   const _PublicReviewCard({
+    super.key,
     required this.row,
     this.service,
     this.actions = const [],
@@ -576,12 +579,71 @@ class _InputState extends State<_ReviewInput> {
   }
 }
 
+// The inbox dialog and Reviews tab can be open at the same time.
+final _reviewChanges = ValueNotifier<int>(0);
+
+class _ReviewDecision extends StatefulWidget {
+  const _ReviewDecision(this.repo, this.row, {this.closeDialog = false});
+  final ServiceReviewRepository repo;
+  final Map row;
+  final bool closeDialog;
+
+  @override
+  State<_ReviewDecision> createState() => _DecisionState();
+}
+
+class _DecisionState extends State<_ReviewDecision> {
+  bool _saving = false;
+
+  Future<void> _decide(bool publish) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final s = mobileStrings(context);
+    try {
+      await _operation(
+        context,
+        () => widget.repo.decide(
+          widget.row['reviewId'] as String,
+          widget.row['revision'] as int,
+          publish ? 'publish' : 'decline',
+        ),
+        publish ? s.servicesPublished : s.rejected,
+        () {
+          _reviewChanges.value++;
+          if (widget.closeDialog && mounted) Navigator.pop(context);
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = mobileStrings(context);
+    return Wrap(
+      spacing: 8,
+      children: [
+        OutlinedButton(
+          onPressed: _saving ? null : () => _decide(true),
+          child: Text(s.serviceReviewPublish),
+        ),
+        TextButton(
+          onPressed: _saving ? null : () => _decide(false),
+          child: Text(s.decline),
+        ),
+      ],
+    );
+  }
+}
+
 class ServiceProviderReviewsPanel extends StatelessWidget {
-  const ServiceProviderReviewsPanel({super.key, this.repository});
+  const ServiceProviderReviewsPanel({super.key, this.repository, this.uid});
+  final String? uid;
   final ServiceReviewRepository? repository;
   @override
   Widget build(BuildContext context) =>
-      _ReviewFeed(repository: repository, moderating: false);
+      _ReviewFeed(key: ValueKey(uid), repository: repository, moderating: false, uid: uid);
 }
 
 class ServiceReviewModerationPanel extends StatelessWidget {
@@ -607,6 +669,8 @@ class ServiceReviewModerationPanel extends StatelessWidget {
 
 class _ReviewFeed extends StatefulWidget {
   const _ReviewFeed({
+    super.key,
+    this.uid,
     required this.repository,
     required this.moderating,
     this.initialFilter = 'pending',
@@ -614,11 +678,13 @@ class _ReviewFeed extends StatefulWidget {
   final ServiceReviewRepository? repository;
   final bool moderating;
   final String initialFilter;
+  final String? uid;
   @override
   State<_ReviewFeed> createState() => _FeedState();
 }
 
 class _FeedState extends State<_ReviewFeed> {
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _incoming;
   late final _repo = widget.repository ?? ServiceReviewRepository();
   final _rows = <Map<String, dynamic>>[];
   String? _cursor;
@@ -629,7 +695,37 @@ class _FeedState extends State<_ReviewFeed> {
   @override
   void initState() {
     super.initState();
+    if (!widget.moderating) _reviewChanges.addListener(_reload);
+    final uid = widget.uid;
+    if (uid != null && !widget.moderating) {
+      // Reuse the inbox index. Always fetch the private draft through the callable.
+      _incoming = FirebaseFirestore.instance.collection('users').doc(uid)
+          .collection('notifications')
+          .where('targetType', isEqualTo: 'service_review')
+          .orderBy('createdAt', descending: true).limit(1)
+          .snapshots().listen((snapshot) {
+            if (mounted && snapshot.docChanges.isNotEmpty) _reload();
+          }, onError: (Object _) {
+            // A failed listener must not disable the normal list request.
+          });
+    }
     _load();
+  }
+
+  @override
+  void dispose() {
+    _incoming?.cancel();
+    _reviewChanges.removeListener(_reload);
+    super.dispose();
+  }
+
+  bool _refreshQueued = false;
+  void _reload() {
+    if (_busy) {
+      _refreshQueued = true;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load({bool append = false}) async {
@@ -658,7 +754,13 @@ class _FeedState extends State<_ReviewFeed> {
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_refreshQueued) {
+          _refreshQueued = false;
+          _load();
+        }
+      }
     }
   }
 
@@ -829,6 +931,13 @@ class _FeedState extends State<_ReviewFeed> {
                   ],
                 ),
               ),
+            )
+          else if (row['canDecide'] == true)
+            _PublicReviewCard(
+              key: ValueKey((row['reviewId'], row['revision'])),
+              row: row,
+              service: _value(row, 'serviceName'),
+              actions: [Text(s.pending), _ReviewDecision(_repo, row)],
             )
           else ...[
             _PublicReviewCard(
@@ -1001,7 +1110,13 @@ Future<void> showServiceReviewNotice(
                 spacing: 8,
                 children: [
                   if (row['status'] != null) Text(_status(s, row)),
+                  if (row['canDecide'] == true) ...[
+                    Text(_value(row, 'serviceName')),
+                    Text("${row['rating']} / 5"),
+                  ],
                   Text(_value(row, 'text')),
+                  if (row['canDecide'] == true)
+                    _ReviewDecision(repo, row, closeDialog: true),
                   if (_value(row, 'note').isNotEmpty) Text(_value(row, 'note')),
                   if (row['response'] case final Map response) ...[
                     Text(
@@ -1029,7 +1144,7 @@ Future<void> showServiceReviewNotice(
                           await _operation(
                             root,
                             () => repo.submit(_value(row, 'providerId'), input),
-                            s.serviceReviewSubmitted,
+                            s.serviceReviewSent,
                             () {},
                           );
                         }
@@ -1084,7 +1199,7 @@ class ServiceReviewInboxButton extends StatelessWidget {
             )
             .orderBy('createdAt', descending: true)
             .limit(30);
-        final future = query.get();
+        final updates = query.snapshots();
         showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
@@ -1092,8 +1207,8 @@ class ServiceReviewInboxButton extends StatelessWidget {
             scrollable: true,
             content: SizedBox(
               width: 480,
-              child: FutureBuilder(
-                future: future,
+              child: StreamBuilder(
+                stream: updates,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Text(s.serviceReviewReviewError);

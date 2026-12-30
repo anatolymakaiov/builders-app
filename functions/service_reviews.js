@@ -50,8 +50,12 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
   const admin = (person) => active(person.data()) && person.get("role") === "admin" &&
     person.get("profileHold") !== true && person.get("accountOnHold") !== true;
   const accountEmail = (value) => text(value, 3, 254)?.toLowerCase();
+  const noticeKey = (id, event, revision, recipient) =>
+    "services-" + hash([id, event, revision, recipient].join("|"));
+  const receipt = (db, id, revision, uid) =>
+    user(db, uid).collection("notifications").doc(noticeKey(id, "received", revision, uid));
   const say = (tx, recipient, event, providerId, id, revision, person) =>
-    notify(tx, recipient, "services-" + hash([id, event, revision, recipient].join("|")),
+    notify(tx, recipient, noticeKey(id, event, revision, recipient),
       reviewNotice(event, providerId, id, person));
   const today = () => new Date(now()).toISOString().slice(0, 10);
   const quota = (db, identity, kind) =>
@@ -74,7 +78,16 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       ...(data.visible && typeof data.published?.response === "string" ?
         {response: {status: "published", text: data.published.response}} : {})};
   }
+  const waiting = (data) => data.status === "pending" && !data.needsClarification;
+  const addressed = (doc, uid) => doc.get("providerId") === uid &&
+    doc.get("authorUid") !== uid && doc.id === hash(uid + "|" + doc.get("authorUid"));
+
   function providerView(doc) {
+    if (waiting(doc.data())) {
+      const {serviceId, serviceName, rating, text} = doc.get("draft");
+      return {reviewId: doc.id, status: "pending", canDecide: true,
+        revision: doc.get("revision"), serviceId, serviceName, rating, text};
+    }
     const data = doc.data();
     return {reviewId: doc.id, ...data.published,
       response: data.response ? {text: data.response.text, status: data.response.status,
@@ -140,6 +153,11 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       }
       if ((revision ?? null) !== (previous.get("revision") ?? null)) conflict();
       if (previous.get("status") === "removed") denied();
+      if (previous.exists && waiting(previous.data()) && previous.get("draft.text") === body &&
+          previous.get("draft.rating") === rating && previous.get("draft.serviceId") === serviceId) conflict();
+      const prior = previous.exists && waiting(previous.data()) ?
+        await tx.get(receipt(db, id, revision, providerId)) : null;
+      if (prior?.exists) tx.update(prior.ref, {read: true});
       const at = stamp(now());
       const draft = {serviceId, serviceName: service.get("name") || "", rating, text: body};
       const next = (revision || 0) + 1;
@@ -151,7 +169,10 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
         draft, confirmedExperience: true, noIncentive: true,
         transactionVerification: "not_verified", note: "", needsClarification: false,
         updatedAt: at, ...(previous.exists ? {} : {createdAt: at})}, {merge: true});
-      tx.set(caseRef(db, subjectId(id, "review")), pending(id, {providerId}, "review", next, at));
+      tx.set(caseRef(db, subjectId(id, "review")), {
+        ...pending(id, {providerId}, "review", next, at), state: "awaiting_provider",
+      });
+      await say(tx, providerId, "received", providerId, id, next, owner.data());
       await say(tx, uid, "submitted", providerId, id, next, viewer.data());
     });
     return {reviewId: id};
@@ -178,12 +199,21 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
     if (!provider(person, account)) denied();
     if (!enabled(flags)) return {items: [], count: 0, nextCursor: null};
     let query = db.collection(REVIEWS).where("providerId", "==", uid)
-      .where("visible", "==", true).orderBy("__name__").limit(21);
+      .orderBy("__name__").limit(21);
     if (cursor) query = query.startAfter(cursor);
-    const rows = (await query.get()).docs;
+    const page = (await query.get()).docs;
+    const rows = page.slice(0, 20).filter((doc) => addressed(doc, uid) &&
+      (doc.get("visible") || waiting(doc.data())));
+    if (rows.length) {
+      const [self, ...authors] = await db.getAll(link(db, uid),
+        ...rows.map((doc) => link(db, doc.get("authorUid"))));
+      for (let i = rows.length - 1; i >= 0; --i) {
+        if (sameGroup(self, authors[i])) rows.splice(i, 1);
+      }
+    }
     return {items: rows.slice(0, 20).map(providerView),
       count: summary.get("publishedCount") ?? 0, rating: summary.get("publishedRating") ?? null,
-      nextCursor: rows.length > 20 ? rows[19].id : null};
+      nextCursor: page.length > 20 ? page[19].id : null};
   }
 
   async function respond(request) {
@@ -320,34 +350,77 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       }
       return {review: {...authorView(doc), services}};
     }
-    if (provider(person, account) && doc.get("providerId") === uid && doc.get("visible")) {
+    if (provider(person, account) && addressed(doc, uid) && (doc.get("visible") || waiting(doc.data()))) {
+      const [mine, theirs] = await db.getAll(link(db, uid), link(db, doc.get("authorUid")));
+      if (sameGroup(mine, theirs)) missing();
       return {review: providerView(doc)};
     }
     missing();
   }
 
-  async function moderate(request) {
+  // Internal one-time repair: claim only an unresolved legacy submission, once per revision.
+  async function reroutePending(id) {
+    if (!idPattern.test(id)) invalid();
+    const db = getDb();
+    return db.runTransaction(async (tx) => {
+      const [doc, task] = await tx.getAll(review(db, id), caseRef(db, subjectId(id, "review")));
+      if (!doc.exists || !waiting(doc.data()) || task.get("state") !== "open" ||
+          task.get("kind") !== "submission" || task.get("subject") !== "review" ||
+          task.get("reviewId") !== id || task.get("revision") !== doc.get("revision")) return false;
+      const {providerId, authorUid, revision} = doc.data();
+      if (!addressed(doc, providerId) || task.get("providerId") !== providerId) denied();
+      const [author, owner, account, a, b, flags, existing] = await tx.getAll(user(db, authorUid),
+        user(db, providerId), profile(db, providerId), link(db, authorUid), link(db, providerId),
+        flag(db), receipt(db, id, revision, providerId));
+      if (!customer(author) || !provider(owner, account) || !enabled(flags) || sameGroup(a, b) ||
+          (accountEmail(author.get("email")) &&
+           accountEmail(author.get("email")) === accountEmail(owner.get("email")))) denied();
+      tx.update(task.ref, {state: "awaiting_provider"});
+      if (!existing.exists) await say(tx, providerId, "received", providerId, id, revision, owner.data());
+      return true;
+    });
+  }
+
+  function decide(request) {
+    const {reviewId, revision, decision} = request.data || {};
+    if (!idPattern.test(reviewId ?? "") || !["publish", "decline"].includes(decision)) invalid();
+    return adjudicate({auth: request.auth, data: {caseId: subjectId(reviewId, "review"),
+      revision, action: decision === "publish" ? "approve" : "reject"}}, true);
+  }
+
+  function moderate(request) {
+    return adjudicate(request, false);
+  }
+
+  async function adjudicate(request, byProvider) {
     const uid = auth(request);
     const db = getDb();
     const {caseId, revision, action, reason, proactive, subject} = request.data || {};
     const note = text(request.data?.note ?? "", 0, 600);
     if (!idPattern.test(caseId ?? "") || !Number.isSafeInteger(revision) ||
         !allowedAction.includes(action) || note == null ||
-        (["reject", "remove"].includes(action) && !rulesReasons.has(reason)) ||
-        (["reject", "remove"].includes(action) && note.length < 5) ||
+        (!byProvider && ["reject", "remove"].includes(action) && !rulesReasons.has(reason)) ||
+        (!byProvider && ["reject", "remove"].includes(action) && note.length < 5) ||
         (action === "clarify" && note.length < 5) ||
         (proactive === true && (action !== "remove" || !["review", "response"].includes(subject)))) invalid();
     return db.runTransaction(async (tx) => {
       const proactiveRemoval = proactive === true;
       const [moderator, record] = await tx.getAll(user(db, uid),
         proactiveRemoval ? review(db, caseId) : caseRef(db, caseId));
-      if (!admin(moderator)) denied();
-      if (!record.exists || (!proactiveRemoval && record.get("state") !== "open")) missing();
+      if (!byProvider && !admin(moderator)) denied();
+      const expected = byProvider ? "awaiting_provider" : "open";
+      if (!record.exists || (!proactiveRemoval && record.get("state") !== expected)) missing();
       const data = proactiveRemoval ? {reviewId: record.id, kind: "report", subject, revision} : record.data();
       const rec = proactiveRemoval ? record : await tx.get(review(db, data.reviewId));
       const entry = rec.data();
       if (!entry) missing();
-      if ([entry.authorUid, entry.providerId, data.reporterUid].includes(uid)) denied();
+      if (byProvider) {
+        if (data.kind !== "submission" || data.subject !== "review" || data.providerId !== uid ||
+            !addressed(rec, uid) || !waiting(entry)) denied();
+      } else {
+        if ([entry.authorUid, entry.providerId, data.reporterUid].includes(uid)) denied();
+        if (data.kind === "submission" && data.subject === "review" && action !== "clarify") denied();
+      }
       if (data.revision !== revision) conflict();
       const isResponse = data.subject === "response";
       const isReport = data.kind === "report";
@@ -360,6 +433,14 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       const [author, owner, account, myLink, theirLink, aggregate] = await tx.getAll(user(db, entry.authorUid),
         user(db, entry.providerId), profile(db, entry.providerId), link(db, entry.authorUid),
         link(db, entry.providerId), summaryRef);
+      let received;
+      if (byProvider) {
+        const [flags, incoming] = await tx.getAll(flag(db), receipt(db, rec.id, revision, uid));
+        if (!enabled(flags) || !provider(owner, account) || !customer(author) ||
+            sameGroup(myLink, theirLink) || (accountEmail(author.get("email")) &&
+            accountEmail(author.get("email")) === accountEmail(owner.get("email")))) denied();
+        received = incoming;
+      }
       if (action === "approve" && (!customer(author) || !provider(owner, account) ||
           sameGroup(myLink, theirLink) || (isResponse && !entry.visible))) denied();
       if (action === "approve" && !isResponse) {
@@ -376,6 +457,7 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       const at = stamp(now());
       const status = {approve: "published", reject: "rejected", remove: "removed",
         clarify: "pending", dismiss: "dismissed"}[action];
+      if (received?.exists) tx.update(received.ref, {read: true});
       const audit = db.collection("service_review_audit").doc();
       tx.create(audit, {caseId, reviewId: rec.id, moderatorUid: uid, revision,
         action, subject: data.subject, ...(reason ? {reason} : {}), note, createdAt: at,
@@ -435,14 +517,14 @@ function createServiceReviews({db: getDb, error, active, notify, identityEmail,
       const event = (isResponse ? "response_" : "") + (action === "clarify" ? "clarification" : status);
       const recipient = isResponse ? owner : author;
       await say(tx, recipient.id, event, entry.providerId, rec.id, audit.id, recipient.data());
-      if (action === "approve") {
+      if (isResponse && action === "approve") {
         const other = isResponse ? author : owner;
         await say(tx, other.id, event, entry.providerId, rec.id, audit.id, other.data());
       }
       return {status};
     });
   }
-  return {submit, mine, owned, respond, report, queue, moderate, notice};
+  return {decide, reroutePending, submit, mine, owned, respond, report, queue, moderate, notice};
 }
 
 module.exports = {createServiceReviews};

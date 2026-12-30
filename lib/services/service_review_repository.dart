@@ -61,6 +61,11 @@ class ServiceReviewRepository {
   Future<Map<String, dynamic>> owned([String? cursor]) => _call(
       'listProviderServiceReviews', {if (cursor != null) 'cursor': cursor});
 
+  Future<void> decide(String id, int revision, String decision) async => _call(
+    'decideServiceReview',
+    {'reviewId': id, 'revision': revision, 'decision': decision},
+  );
+
   Future<void> respond(String id, int revision, String text) async => _call(
       'respondToServiceReview',
       {'reviewId': id, 'revision': revision, 'text': text});

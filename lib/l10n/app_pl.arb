@@ -273,6 +273,7 @@
   "serviceReviewEmptyQueue": "Brak spraw do moderacji",
   "serviceReviewDismiss": "Oddal zgłoszenie",
   "serviceReviewStale": "Zgłoszona wersja nie jest już publiczna.",
+  "serviceReviewSent": "Wysłano opinię do usługodawcy",
   "serviceReviewSubmitted": "Przesłano do moderacji",
   "serviceReviewReviewError": "Nie udało się wykonać działania. Sprawdź konto i spróbuj ponownie.",
   "serviceReviewStats": "Statystyki profilu",

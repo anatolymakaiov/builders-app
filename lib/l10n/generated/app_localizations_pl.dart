@@ -873,6 +873,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serviceReviewStale => 'Zgłoszona wersja nie jest już publiczna.';
 
   @override
+  String get serviceReviewSent => 'Wysłano opinię do usługodawcy';
+
+  @override
   String get serviceReviewSubmitted => 'Przesłano do moderacji';
 
   @override

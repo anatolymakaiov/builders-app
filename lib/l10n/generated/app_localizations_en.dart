@@ -867,6 +867,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceReviewStale => 'The reported version is no longer public.';
 
   @override
+  String get serviceReviewSent => 'Review sent to the provider';
+
+  @override
   String get serviceReviewSubmitted => 'Submitted for moderation';
 
   @override

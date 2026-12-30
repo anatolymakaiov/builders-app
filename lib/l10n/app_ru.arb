@@ -273,6 +273,7 @@
   "serviceReviewEmptyQueue": "Нет дел на модерации",
   "serviceReviewDismiss": "Отклонить жалобу",
   "serviceReviewStale": "Версия, на которую пожаловались, больше не видна.",
+  "serviceReviewSent": "Отзыв отправлен поставщику услуг",
   "serviceReviewSubmitted": "Отправлено на модерацию",
   "serviceReviewReviewError": "Не удалось выполнить действие с отзывом. Проверьте аккаунт и попробуйте снова.",
   "serviceReviewStats": "Статистика профиля",

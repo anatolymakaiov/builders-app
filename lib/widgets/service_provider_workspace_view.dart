@@ -1217,7 +1217,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
           _photoGrid(s, editing: true),
         ]),
         reviews: widget.repository == null
-            ? const ServiceProviderReviewsPanel()
+            ? ServiceProviderReviewsPanel(uid: widget.uid)
             : const SizedBox.shrink(),
       ),
       if (_pendingPhotos.values.any((photo) => photo.failed)) ...[
@@ -1352,7 +1352,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             owner: workspace.data,
           ),
           photos: _photoGrid(s, editing: false),
-          reviews: const ServiceProviderReviewsPanel(),
+          reviews: ServiceProviderReviewsPanel(uid: widget.uid),
         ),
       ),
     ]);
@@ -1467,7 +1467,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             : !complete
             ? _onboarding(s, workspace.step)
             : switch (page) {
-                1 => const ServiceProviderReviewsPanel(),
+                1 => ServiceProviderReviewsPanel(uid: widget.uid),
                 2 => _column([
                   ServiceBillingPanel(
                     active: _tab == 2,

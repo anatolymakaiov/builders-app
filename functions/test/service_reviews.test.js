@@ -43,6 +43,12 @@ test("Services review moderation and aggregate-only statistics", {
     return {caseId: match.caseId, revision: match.revision};
   };
   async function decision(subject, action, extra = {}, report = false) {
+    if (subject === "review" && !report) {
+      const row = (await reviews.owned(request("provider"))).items.find((item) => item.canDecide);
+      assert.ok(row);
+      return reviews.decide(request("provider", {reviewId: row.reviewId, revision: row.revision,
+        decision: action === "approve" ? "publish" : "decline"}));
+    }
     return reviews.moderate(request("admin", {...await queueCase(subject, report), action, ...extra}));
   }
   try {
@@ -95,15 +101,37 @@ test("Services review moderation and aggregate-only statistics", {
     const initial = await publicProfile();
     assert.equal(initial.rating, null);
     assert.deepEqual(initial.reviews, []);
-    const pending = await queueCase("review");
-    await assert.rejects(reviews.moderate(request("provider", {...pending, action: "approve"})),
-      {code: "permission-denied"});
-    await decision("review", "clarify", {note: "What was the course format?"});
-    assert.equal((await reviews.notice(request("worker", {reviewId}))).review.needsClarification, true);
+    const incoming = db.collection("users/provider/notifications");
+    const received = await incoming.where("type", "==", "service_review_received").get();
+    assert.equal(received.size, 1);
+    assert.equal(received.docs[0].get("targetId"), reviewId);
+    assert.equal(notices.docs[0].get("type"), "service_review_submitted");
+    const reviewCase = (await db.collection("service_review_moderation_cases")
+      .where("reviewId", "==", reviewId).get()).docs[0];
+    await reviewCase.ref.update({state: "open"});
+    await received.docs[0].ref.delete();
+    assert.equal(await reviews.reroutePending(reviewId), true);
+    assert.equal(await reviews.reroutePending(reviewId), false);
+    assert.equal((await incoming.get()).size, 1);
+    assert.equal((await reviews.queue(request("admin"))).items.length, 0);
+    const attempt = {reviewId, revision: 1, decision: "publish"};
+    assert.equal((await reviews.notice(request("provider", {reviewId}))).review.canDecide, true);
+    assert.equal((await reviews.notice(request("worker", {reviewId}))).review.canDecide, undefined);
+    for (const role of ["worker", "linked", "other", "admin"]) {
+      await assert.rejects(reviews.decide(request(role, attempt)), {code: "permission-denied"});
+    }
+    await db.doc("account_link_members/provider").set({groupId: "group"});
+    await assert.rejects(reviews.decide(request("provider", attempt)), {code: "permission-denied"});
+    await db.doc("account_link_members/provider").delete();
     await assert.rejects(reviews.notice(request("other", {reviewId})), {code: "not-found"});
     await reviews.submit(request("worker", {...contents, revision: 1,
       text: "It was an online course and it did not match the syllabus."}));
+    await assert.rejects(reviews.decide(request("provider", attempt)), {code: "aborted"});
     await decision("review", "approve");
+    await assert.rejects(reviews.decide(request("provider", {...attempt, revision: 2})));
+    assert.equal((await reviews.owned(request("provider"))).count, 1);
+    assert.equal((await db.collection("users/worker/notifications")
+      .where("type", "==", "service_review_published").get()).size, 1);
     const first = await publicProfile();
     assert.equal(first.rating, 1);
     assert.equal(first.reviewCount, 1);

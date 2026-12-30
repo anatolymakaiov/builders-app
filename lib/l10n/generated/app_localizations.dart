@@ -1746,6 +1746,12 @@ abstract class AppLocalizations {
   /// **'The reported version is no longer public.'**
   String get serviceReviewStale;
 
+  /// No description provided for @serviceReviewSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Review sent to the provider'**
+  String get serviceReviewSent;
+
   /// No description provided for @serviceReviewSubmitted.
   ///
   /// In en, this message translates to:

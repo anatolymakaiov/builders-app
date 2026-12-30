@@ -23,6 +23,31 @@ const publicProfile = {
 };
 
 void main() {
+  for (final choice in ['Publish', 'Decline']) {
+    testWidgets('pending provider review: $choice and refresh', (tester) async {
+      var decided = false;
+      final repo = ServiceReviewRepository(call: (name, data) async {
+        if (name == 'decideServiceReview') {
+          expect(data, {'reviewId': 'review', 'revision': 2, 'decision': choice.toLowerCase()});
+          decided = true;
+          return {};
+        }
+        expect(name, 'listProviderServiceReviews');
+        return {'count': 0, 'items': [
+          if (!decided) {'reviewId':'review', 'revision':2, 'canDecide':true,
+            'rating':4, 'serviceName':'Tax Refund', 'text':'Helpful advice.'},
+        ]};
+      });
+      await tester.pumpWidget(app(SingleChildScrollView(
+        child: ServiceProviderReviewsPanel(repository: repo))));
+      await tester.pumpAndSettle();
+      expect(find.text('Helpful advice.'), findsOneWidget);
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(decided, isTrue);
+      expect(find.text('Helpful advice.'), findsNothing);
+    });
+  }
   testWidgets('linked account cannot open the review form', (tester) async {
     final repo = ServiceReviewRepository(
       verify: () => Future.value(true),

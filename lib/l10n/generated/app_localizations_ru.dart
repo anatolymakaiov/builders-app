@@ -872,6 +872,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Версия, на которую пожаловались, больше не видна.';
 
   @override
+  String get serviceReviewSent => 'Отзыв отправлен поставщику услуг';
+
+  @override
   String get serviceReviewSubmitted => 'Отправлено на модерацию';
 
   @override

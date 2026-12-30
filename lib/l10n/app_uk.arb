@@ -273,6 +273,7 @@
   "serviceReviewEmptyQueue": "Немає справ на модерації",
   "serviceReviewDismiss": "Відхилити скаргу",
   "serviceReviewStale": "Версія, на яку поскаржилися, більше не видима.",
+  "serviceReviewSent": "Відгук надіслано надавачу послуг",
   "serviceReviewSubmitted": "Надіслано на модерацію",
   "serviceReviewReviewError": "Не вдалося виконати дію з відгуком. Перевірте обліковий запис і спробуйте знову.",
   "serviceReviewStats": "Статистика профілю",

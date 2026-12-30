@@ -192,6 +192,7 @@ const serviceReviews = createServiceReviews({
 exports.submitServiceReview = serviceCall(serviceReviews.submit);
 exports.getOwnServiceReview = serviceCall(serviceReviews.mine);
 exports.getServiceReviewNotice = serviceCall(serviceReviews.notice);
+exports.decideServiceReview = serviceCall(serviceReviews.decide);
 exports.listProviderServiceReviews = serviceCall(serviceReviews.owned);
 exports.respondToServiceReview = serviceCall(serviceReviews.respond);
 exports.reportServiceReview = serviceCall(serviceReviews.report);
@@ -5022,7 +5023,10 @@ exports.sendUserNotificationPush = onDocumentCreated(
 
     if (prefs.enabled === false || prefs[categoryKey] === false) return;
 
-    const serviceMessage = notification.targetType === "service_conversation";
+    const reviewEvent = notification.targetType === "service_review";
+    if (reviewEvent && (notification.userId !== userId ||
+        (notification.type === "service_review_received" && notification.serviceProviderId !== userId))) return;
+    const serviceMessage = notification.targetType === "service_conversation" || reviewEvent;
     const tokens = serviceMessage ? await serviceConversations.boundDevices(getFirestore(), userId) :
       await userTokenList(userId, user);
     if (tokens.length === 0) return;
