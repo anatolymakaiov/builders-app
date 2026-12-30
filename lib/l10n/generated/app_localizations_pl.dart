@@ -785,6 +785,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serviceReviewRating => 'Ocena';
 
   @override
+  String get serviceReviewDuplicate =>
+      'Istnieje już opinia o tym usługodawcy z tego konta lub o tej treści.';
+
+  @override
+  String get serviceReviewRestricted =>
+      'Opinie mogą dodawać klienci opublikowanego profilu. Nie można oceniać własnego ani powiązanego konta.';
+
+  @override
+  String get serviceReviewInvalid =>
+      'Sprawdź dostępność usługi, ocenę i treść opinii (15–1200 znaków).';
+
+  @override
+  String get serviceReviewConflict => 'Opinia uległa zmianie. Odśwież stronę.';
+
+  @override
+  String get serviceReviewQuota => 'Osiągnięto dzienny limit opinii.';
+
+  @override
   String get serviceReviewText => 'Treść opinii';
 
   @override

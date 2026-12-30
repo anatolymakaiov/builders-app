@@ -779,6 +779,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceReviewRating => 'Rating';
 
   @override
+  String get serviceReviewDuplicate =>
+      'This account or text already has a review for this provider.';
+
+  @override
+  String get serviceReviewRestricted =>
+      'Only customers can review a listed provider. You cannot review your own or a linked account.';
+
+  @override
+  String get serviceReviewInvalid =>
+      'Check the service is still offered, your rating and the review (15–1200 characters).';
+
+  @override
+  String get serviceReviewConflict => 'This review changed. Refresh and retry.';
+
+  @override
+  String get serviceReviewQuota => 'Daily review limit reached.';
+
+  @override
   String get serviceReviewText => 'Written review';
 
   @override

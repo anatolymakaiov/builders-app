@@ -1,3 +1,5 @@
+import '../web_app/widgets/web_panel.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -170,7 +172,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
         widget.infoEditor == null &&
         widget.ownerStatus == null &&
         widget.privateDetails == null) {
-      Widget section(String title, Widget child) => StroykaSurface(
+      Widget section(String title, Widget child) => WebPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [heading(title), child],
@@ -178,10 +180,10 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
       );
       final main = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
+        spacing: 18,
         children: [
           if (rating is num && count is num && count > 0)
-            StroykaSurface(
+            WebPanel(
               child: Row(
                 children: [
                   const Icon(Icons.star, color: Colors.amber),
@@ -207,9 +209,9 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: main),
-                  const SizedBox(width: 16),
-                  SizedBox(width: 320, child: side),
+                  Expanded(flex: 7, child: main),
+                  const SizedBox(width: 22),
+                  Expanded(flex: 3, child: side),
                 ],
               )
             : Column(

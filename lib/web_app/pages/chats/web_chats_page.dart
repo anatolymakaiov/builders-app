@@ -1,3 +1,5 @@
+import '../../../l10n/mobile_strings.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,9 +140,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
         if ((state == null || state.loading) && chats.isEmpty) {
           return const Column(
             children: [
-              Expanded(
-                child: WebLoadingState(label: 'Loading conversations'),
-              ),
+              Expanded(child: WebLoadingState(label: 'Loading conversations')),
             ],
           );
         }
@@ -807,85 +807,115 @@ class _ChatList extends StatelessWidget {
       itemBuilder: (context, index) {
         final row = rows[index];
         if (row.service) {
+          final doc = services[row.index];
+          final data = doc.data();
           return UnifiedServiceChatTile(
-            key: ValueKey('service:${row.id}'),
+            key: ValueKey('service:' + row.id),
             uid: userId,
-            doc: services[row.index],
-          );
-        }
-        final chat = chats[row.index];
-        final selected = chat.id == selectedChatId;
-        return InkWell(
-          onTap: () => onSelected(chat.id),
-          borderRadius: BorderRadius.circular(WebRadii.card),
-          child: Container(
-            padding: portraitWeb
-                ? const EdgeInsets.all(12)
-                : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? WebTheme.selected : WebTheme.surface,
-              borderRadius: BorderRadius.circular(WebRadii.card),
-              border: Border.all(
-                color: selected ? WebTheme.accent : WebTheme.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                ChatListAvatarTarget(
-                  key: Key('chat-avatar-${chat.id}'),
-                  onOpenProfile: () => onOpenProfile(chat),
-                  child: WebCircleImage(
-                    url: chat.avatarFor(userId),
-                    size: 50,
-                    fallbackIcon: chat.data['type'] == 'team'
-                        ? Icons.groups_2_outlined
-                        : Icons.person_outline,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        chat.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      SizedBox(height: portraitWeb ? 4 : WebSpacing.xxs),
-                      Text(
-                        chat.lastMessage,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: WebTheme.muted),
-                      ),
+            doc: doc,
+            frame: (avatar, name, preview, when, unread, open) =>
+                _WebConversationCard(
+                  portraitWeb: portraitWeb,
+                  selected: false,
+                  avatar: avatar,
+                  title: name,
+                  preview: preview,
+                  time: when,
+                  unread: unread,
+                  open: open,
+                  menu: PopupMenuButton<String>(
+                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                    onSelected: (action) async {
+                      if (action == 'hide' &&
+                          await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: Text(name),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: Text(
+                                        MaterialLocalizations.of(ctx)
+                                            .cancelButtonLabel,
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: Text(
+                                        conversationActions(
+                                          ctx,
+                                          data,
+                                          data['isProvider'] == true,
+                                        ).last.$3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ) !=
+                              true)
+                        return;
+                      try {
+                        await ServiceConversationRepository(userId)
+                            .manage(doc.id, action);
+                      } catch (_) {
+                        if (context.mounted)
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                mobileStrings(context).serviceChatError,
+                              ),
+                            ),
+                          );
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      for (final a in conversationActions(
+                        context,
+                        data,
+                        data['isProvider'] == true,
+                      ))
+                        PopupMenuItem(value: a.$1, child: Text(a.$3)),
                     ],
                   ),
                 ),
-                if (chat.unreadFor(userId))
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: WebTheme.accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                PopupMenuButton<String>(
-                  tooltip: 'Conversation actions',
-                  onSelected: (action) {
-                    if (action == 'delete') onDelete(chat.id);
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete conversation'),
-                    ),
-                  ],
-                ),
-              ],
+          );
+        }
+        final chat = chats[row.index];
+        final time = chat.updatedAt?.toDate().toLocal();
+        return _WebConversationCard(
+          portraitWeb: portraitWeb,
+          selected: chat.id == selectedChatId,
+          title: chat.title,
+          preview: chat.lastMessage,
+          unread: chat.unreadFor(userId),
+          open: () => onSelected(chat.id),
+          time: time == null
+              ? ''
+              : MaterialLocalizations.of(context)
+                    .formatTimeOfDay(TimeOfDay.fromDateTime(time)),
+          avatar: ChatListAvatarTarget(
+            key: Key('chat-avatar-${chat.id}'),
+            onOpenProfile: () => onOpenProfile(chat),
+            child: WebCircleImage(
+              url: chat.avatarFor(userId),
+              size: 50,
+              fallbackIcon: chat.data['type'] == 'team'
+                  ? Icons.groups_2_outlined
+                  : Icons.person_outline,
             ),
+          ),
+          menu: PopupMenuButton<String>(
+            tooltip: 'Conversation actions',
+            onSelected: (action) {
+              if (action == 'delete') onDelete(chat.id);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('Delete conversation'),
+              ),
+            ],
           ),
         );
       },
@@ -1614,6 +1644,84 @@ class _ErrorBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(message),
+    );
+  }
+}
+
+class _WebConversationCard extends StatelessWidget {
+  const _WebConversationCard({
+    required this.portraitWeb,
+    required this.selected,
+    required this.title,
+    required this.preview,
+    required this.time,
+    required this.unread,
+    required this.open,
+    required this.avatar,
+    required this.menu,
+  });
+  final bool portraitWeb, selected, unread;
+  final String title, preview, time;
+  final Widget avatar, menu;
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: open,
+      borderRadius: BorderRadius.circular(WebRadii.card),
+      child: Container(
+        padding: portraitWeb
+            ? const EdgeInsets.all(12)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? WebTheme.selected : WebTheme.surface,
+          borderRadius: BorderRadius.circular(WebRadii.card),
+          border: Border.all(
+            color: selected ? WebTheme.accent : WebTheme.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox.square(dimension: 50, child: Center(child: avatar)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  SizedBox(height: portraitWeb ? 4 : WebSpacing.xxs),
+                  Text(
+                    preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: WebTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (unread)
+              Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  color: WebTheme.accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            if (time.isNotEmpty)
+              Text(
+                time,
+                style: const TextStyle(color: WebTheme.muted, fontSize: 12),
+              ),
+            menu,
+          ],
+        ),
+      ),
     );
   }
 }

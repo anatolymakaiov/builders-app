@@ -192,4 +192,54 @@ async function linkedProviderAvatar(db, bucket, uid) {
   return Buffer.from(jpeg.encode({data, width: size, height: size}, 75).data).toString("base64");
 }
 
-module.exports = {createProviderMedia, sanitizedImage, linkedProviderAvatar};
+// Legacy onboarding saved sanitised profile pictures before a listing existed.
+// Never merge into an existing selection: it may have been moderated or cleared.
+async function seedPublishedPhotos(db, bucket, uid) {
+  const {publicProviderProjection} = require("./service_provider_profiles");
+  const {listing} = require("./service_directory");
+  const manifest = db.doc("service_provider_public_media/" + uid);
+  if (!(await db.doc("service_provider_directory_index/" + uid).get()).exists ||
+      (await manifest.get()).exists) return;
+  const refs = ["users", PRIVATE, "service_provider_entitlements", "service_provider_directory_index"]
+    .map((name) => db.collection(name).doc(uid));
+  const eligible = ([user, account, grant, entry]) => entry.exists && grant.exists &&
+    publicProviderProjection(uid, user.data(), account.data()) && listing(grant.data(), Date.now());
+  if (!eligible(await db.getAll(...refs))) return;
+  const query = db.collection("service_provider_media").doc(uid).collection("items")
+    .where("kind", "in", ["logo", "cover", "gallery"]).limit(83);
+  const items = (await query.get()).docs;
+  if (!items.length || items.length > MAX_GALLERY + 2) return;
+  const value = {publicationState:"published",logo:null,cover:null,gallery:[],sourceById:{}};
+  const files = [];
+  try {
+    for (const item of items.sort((a,b)=>(b.get("createdAt")?.toMillis() || 0)-(a.get("createdAt")?.toMillis() || 0))) {
+      const kind = item.get("kind");
+      if (item.get("blocked") || item.get("hidden") || item.get("removed") || item.get("private") ||
+          item.get("publicPhoto") === false || item.get("moderationStatus") || !mediaId.test(item.id) || (kind === "gallery" ? value.gallery.length >= 24 : value[kind])) continue;
+      const [bytes] = await bucket.file("service_provider_private_media/"+uid+"/"+item.id).download({validation:"crc32c"});
+      if (bytes.length > 2*1024*1024 || createHash("sha256").update(bytes).digest("hex") !== item.get("digest") ||
+          !sanitizedImage(bytes.toString("base64"))) continue;
+      const key=randomBytes(16).toString("hex");
+      const copy=bucket.file(publicPath(uid,key));
+      files.push(copy);
+      await copy.save(bytes,{resumable:false,preconditionOpts:{ifGenerationMatch:0},metadata:{contentType:"image/jpeg",cacheControl:"private, no-store"}});
+      value.sourceById[key]=item.id;
+      if (kind === "gallery") value.gallery.push(key);
+      else value[kind]=key;
+    }
+    if (!files.length) return;
+    await db.runTransaction(async tx=>{
+      const [previous,...live]=await tx.getAll(manifest,...refs);
+      if(previous.exists || !eligible(live))return;
+      const current=await tx.get(query);
+      if(current.size!==items.length || items.some(item=>!current.docs.some(d=>d.id===item.id && item.updateTime.isEqual(d.updateTime)))) return;
+      tx.create(manifest,value);
+    });
+  } finally {
+    const live=await manifest.get();
+    await Promise.all(files.filter(f=>!live.data()?.["sourceById"]?.[f.name.split("/").pop()])
+      .map(f=>f.delete({ignoreNotFound:true})));
+  }
+}
+
+module.exports = {seedPublishedPhotos, createProviderMedia, sanitizedImage, linkedProviderAvatar};

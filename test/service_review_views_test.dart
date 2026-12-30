@@ -17,7 +17,7 @@ const publicProfile = {
   'providerId': 'provider',
   'displayName': 'Example Provider',
   'services': [
-    {'id': 'course', 'name': 'Test course'},
+    {'id': 'cis_tax_refunds', 'name': 'CIS Tax Refunds'},
   ],
   'reviews': [],
 };
@@ -76,10 +76,15 @@ void main() {
         of: dialog,
         matching: find.widgetWithText(OutlinedButton, 'Save'),
       );
-      expect(tester.widget<OutlinedButton>(save).onPressed, isNull);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('15–1200'), findsOneWidget);
+      expect(calls,isEmpty);
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Test course').last);
+      await tester.tap(find.text('CIS Tax Refunds').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('1/5'));
       await tester.enterText(
@@ -96,7 +101,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.single, {
         'providerId': 'provider',
-        'serviceId': 'course',
+        'serviceId': 'cis_tax_refunds',
         'rating': 1,
         'confirmed': true,
         'noIncentive': true,

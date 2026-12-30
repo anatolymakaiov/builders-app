@@ -31,7 +31,7 @@ test("Services review moderation and aggregate-only statistics", {
     notify: (tx, uid, id, payload) => tx.set(db.doc("users/" + uid + "/notifications/" + id), payload)});
   const request = (uid, data = {}, email = uid + "@example.test", verified = true) =>
     ({auth: uid ? {uid, token: {email, email_verified: verified}} : null, data});
-  const contents = {providerId: "provider", serviceId: "test_course", rating: 1,
+  const contents = {providerId: "provider", serviceId: "cis_tax_refunds", rating: 1,
     text: "The course did not match the description.", confirmed: true, noIncentive: true};
   const grant = (plan) => ({listing: true, status: "active", plan,
     listingExpiresAt: options.stamp(date + 40 * 86400000)});
@@ -56,10 +56,10 @@ test("Services review moderation and aggregate-only statistics", {
       db.doc("users/admin").set({role: "admin"}),
       db.doc("users/provider").set({role: "service_provider"}),
       db.doc("users/basic").set({role: "service_provider"}),
-      db.doc("service_taxonomy/test_course").set({active: true, name: "Test course", type: "course"}),
+      db.doc("service_taxonomy/cis_tax_refunds").set({active: true, name: "CIS Tax Refunds", type: "service"}),
       ...["provider", "basic"].map((id) => db.doc("service_provider_accounts/" + id).set({
         providerId: id, providerType: "sole_trader", displayName: "Training",
-        publicationState: "published", serviceIds: ["test_course"], online: true,
+        publicationState: "published", serviceIds: ["cis_tax_refunds"], online: true,
         publishTelephone: true, telephone: "0121 123 4567",
         businessEmail: "private@example.test", publishEmail: false,
         publishWebsite: true, website: "https://example.test",

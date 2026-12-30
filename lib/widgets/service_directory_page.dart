@@ -1,9 +1,12 @@
+import '../web_app/widgets/web_page_container.dart';
+import '../web_app/widgets/web_panel.dart';
+import '../web_app/theme/web_breakpoints.dart';
 import '../web_app/widgets/web_design_components.dart' show WebPageHeader;
 import 'service_chat_document.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 
-import '../web_app/theme/web_theme.dart' show WebToolbar;
+import '../web_app/theme/web_theme.dart' show WebToolbar, WebTheme;
 
 import 'dart:async';
 
@@ -82,7 +85,7 @@ class _EntryState extends State<ServiceDirectoryEntry> {
       final name = mobileStrings(context).servicesDirectory;
       void open() => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _hostPage(
+          builder: (_) => directoryHostPage(
             context,
             _DirectoryAccount(
               uid: widget.uid,
@@ -133,7 +136,7 @@ class DirectoryWebHost extends InheritedWidget {
       header != oldWidget.header;
 }
 
-Widget _hostPage(BuildContext origin, Widget child) {
+Widget directoryHostPage(BuildContext origin, Widget child) {
   final host = origin.getInheritedWidgetOfExactType<DirectoryWebHost>();
   if (!kIsWeb || host == null) return child;
   return DirectoryWebHost(
@@ -542,7 +545,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
             initialOnline: _online,
             initialRatingOrder: _ratingOrder,
           );
-          return _hostPage(
+          return directoryHostPage(
             context,
             uid == null || ids == null
                 ? page
@@ -603,7 +606,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           );
           final uid = widget.uid;
           final ids = widget.authIds;
-          return _hostPage(
+          return directoryHostPage(
             context,
             uid == null || ids == null
                 ? page
@@ -1186,7 +1189,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                           );
                           final uid = widget.uid;
                           final ids = widget.authIds;
-                          return _hostPage(
+                          return directoryHostPage(
                             context,
                             uid == null || ids == null
                                 ? profile
@@ -1467,205 +1470,208 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
             final scope = services
                 .where((item) => item['id'] == widget.serviceId)
                 .firstOrNull;
-            return Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: kIsWeb ? 1240 : 960),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (kIsWeb)
-                      WebPageHeader(
-                        title: s.serviceProviderRole,
-                        leading: IconButton.outlined(
-                          tooltip: s.back,
-                          onPressed: () => Navigator.maybePop(context),
-                          icon: const Icon(Icons.arrow_back),
-                        ),
-                        actions: [
-                          SizedBox(
-                            height: WebToolbar.controlHeight,
-                            child: FilledButton.icon(
-                              style: WebToolbar.primaryActionStyle,
-                              onPressed: () => _message(
-                                row,
-                                serviceId: scope?['id'] as String?,
-                                serviceName: scope?['name'] as String?,
-                              ),
-                              icon: const Icon(Icons.chat_outlined),
-                              label: Text(s.message),
-                            ),
-                          ),
-                          SizedBox(
-                            height: WebToolbar.controlHeight,
-                            child: OutlinedButton.icon(
-                              onPressed: _report,
-                              icon: const Icon(Icons.flag_outlined),
-                              label: Text(s.servicesDirectoryReport),
-                            ),
-                          ),
-                        ],
-                      ),
-                    if (kIsWeb) const SizedBox(height: 12),
-                    FutureBuilder<Uint8List>(
-                      future: _image(media['logo']),
-                      builder: (_, logo) => FutureBuilder<Uint8List>(
-                        future: _image(media['cover']),
-                        builder: (_, cover) => StroykaProfileHeader(
-                          avatarSize: kIsWeb ? 104 : 88,
-                          title: _text(row, 'displayName'),
-                          subtitle: row['providerType'] == null
-                              ? _text(row, 'townCity')
-                              : providerTypeLabel(s, row['providerType']),
-                          fallbackIcon: Icons.business,
-                          margin: EdgeInsets.zero,
-                          leftBottomAction: kIsWeb
-                              ? null
-                              : IconButton.filledTonal(
-                                  iconSize: 16,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 32,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.standard,
-                                  tooltip: s.message,
-                                  onPressed: () => _message(
-                                    row,
-                                    serviceId: scope?['id'] as String?,
-                                    serviceName: scope?['name'] as String?,
-                                  ),
-                                  icon: const Icon(Icons.chat_bubble_outline),
-                                ),
-                          rightBottomAction: kIsWeb
-                              ? null
-                              : IconButton.filledTonal(
-                                  iconSize: 16,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 32,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.standard,
-                                  tooltip: s.servicesDirectoryReport,
-                                  onPressed: _report,
-                                  icon: const Icon(Icons.flag_outlined),
-                                ),
-                          privateAvatar: logo.hasData
-                              ? MemoryImage(logo.data!)
-                              : null,
-                          privateCover: cover.hasData
-                              ? MemoryImage(cover.data!)
-                              : null,
-                        ),
-                      ),
+            Widget frame({required Widget child}) => kIsWeb
+                ? WebPageContainer(child: child)
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 960),
+                      child: child,
                     ),
-                    const SizedBox(height: 12),
-                    ServiceProviderProfileContent(
-                      data: row,
-                      services: directoryList(row['services'])
-                          .map(_service)
-                          .toList(),
-                      contacts: ServiceProviderContacts(
-                        data: row,
-                        onOpen: _open,
-                      ),
-                      onAddress: contacts[DirectoryContact.address] == null
-                          ? null
-                          : () => _open(
-                              DirectoryContact.address,
-                              contacts[DirectoryContact.address]!,
+                  );
+            return frame(
+              child: ListView(
+                padding: kIsWeb ? EdgeInsets.zero : const EdgeInsets.all(16),
+                children: [
+                  FutureBuilder<Uint8List>(
+                    future: _image(media['logo']),
+                    builder: (_, logo) => FutureBuilder<Uint8List>(
+                      future: _image(media['cover']),
+                      builder: (_, cover) => kIsWeb
+                          ? _PublicWebCover(
+                              name: _text(row, 'displayName'),
+                              type: row['providerType'] == null
+                                  ? _text(row, 'townCity')
+                                  : providerTypeLabel(s, row['providerType']),
+                              logo: logo.data,
+                              cover: cover.data,
+                              actions: [
+                                SizedBox(
+                                  height: WebToolbar.controlHeight,
+                                  child: FilledButton.icon(
+                                    style: WebToolbar.primaryActionStyle,
+                                    onPressed: () => _message(
+                                      row,
+                                      serviceId: scope?['id'] as String?,
+                                      serviceName: scope?['name'] as String?,
+                                    ),
+                                    icon: const Icon(Icons.chat_outlined),
+                                    label: Text(s.message),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: WebToolbar.controlHeight,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _report,
+                                    icon: const Icon(Icons.flag_outlined),
+                                    label: Text(s.servicesDirectoryReport),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : StroykaProfileHeader(
+                              avatarSize: kIsWeb ? 104 : 88,
+                              title: _text(row, 'displayName'),
+                              subtitle: row['providerType'] == null
+                                  ? _text(row, 'townCity')
+                                  : providerTypeLabel(s, row['providerType']),
+                              fallbackIcon: Icons.business,
+                              margin: EdgeInsets.zero,
+                              leftBottomAction: kIsWeb
+                                  ? null
+                                  : IconButton.filledTonal(
+                                      iconSize: 16,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 32,
+                                            height: 32,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.standard,
+                                      tooltip: s.message,
+                                      onPressed: () => _message(
+                                        row,
+                                        serviceId: scope?['id'] as String?,
+                                        serviceName: scope?['name'] as String?,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.chat_bubble_outline,
+                                      ),
+                                    ),
+                              rightBottomAction: kIsWeb
+                                  ? null
+                                  : IconButton.filledTonal(
+                                      iconSize: 16,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 32,
+                                            height: 32,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.standard,
+                                      tooltip: s.servicesDirectoryReport,
+                                      onPressed: _report,
+                                      icon: const Icon(Icons.flag_outlined),
+                                    ),
+                              privateAvatar: logo.hasData
+                                  ? MemoryImage(logo.data!)
+                                  : null,
+                              privateCover: cover.hasData
+                                  ? MemoryImage(cover.data!)
+                                  : null,
                             ),
-                      photos: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (gallery.isEmpty) Text(s.noWorkPhotos),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final id in gallery.take(_galleryLimit))
-                                SizedBox.square(
-                                  dimension: kIsWeb ? 132 : 96,
-                                  child: FutureBuilder<Uint8List>(
-                                    future: _image(id),
-                                    builder: (_, snapshot) {
-                                      if (snapshot.hasError) {
-                                        return IconButton(
-                                          tooltip: s.retry,
-                                          icon: const Icon(Icons.refresh),
-                                          onPressed: () => setState(
-                                            () => _images.remove(id),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ServiceProviderProfileContent(
+                    data: row,
+                    services: directoryList(row['services'])
+                        .map(_service)
+                        .toList(),
+                    contacts: ServiceProviderContacts(data: row, onOpen: _open),
+                    onAddress: contacts[DirectoryContact.address] == null
+                        ? null
+                        : () => _open(
+                            DirectoryContact.address,
+                            contacts[DirectoryContact.address]!,
+                          ),
+                    photos: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (gallery.isEmpty) Text(s.noWorkPhotos),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final id in gallery.take(_galleryLimit))
+                              SizedBox.square(
+                                dimension: kIsWeb ? 132 : 96,
+                                child: FutureBuilder<Uint8List>(
+                                  future: _image(id),
+                                  builder: (_, snapshot) {
+                                    if (snapshot.hasError) {
+                                      return IconButton(
+                                        tooltip: s.retry,
+                                        icon: const Icon(Icons.refresh),
+                                        onPressed: () =>
+                                            setState(() => _images.remove(id)),
+                                      );
+                                    }
+                                    final bytes = snapshot.data;
+                                    if (bytes == null) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
+                                      );
+                                    }
+                                    return InkWell(
+                                      onTap: () {
+                                        final photos = gallery.toList();
+                                        Navigator.push<void>(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChatPhotoViewer(
+                                              photos: [
+                                                for (final photo in photos)
+                                                  (retry) {
+                                                    if (retry)
+                                                      _images.remove(photo);
+                                                    return _image(photo)!;
+                                                  },
+                                              ],
+                                              start: photos.indexOf(id),
+                                              save: (i) async {
+                                                final data = await _image(
+                                                  photos[i],
+                                                )!;
+                                                if (mounted) {
+                                                  await saveChatFile(
+                                                    data,
+                                                    'photo-' +
+                                                        (i + 1).toString() +
+                                                        '.jpg',
+                                                    'image/jpeg',
+                                                  );
+                                                }
+                                              },
+                                            ),
                                           ),
                                         );
-                                      }
-                                      final bytes = snapshot.data;
-                                      if (bytes == null) {
-                                        return const Center(
-                                          child: CircularProgressIndicator(),
-                                        );
-                                      }
-                                      return InkWell(
-                                        onTap: () {
-                                          final photos = gallery.toList();
-                                          Navigator.push<void>(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) => ChatPhotoViewer(
-                                                photos: [
-                                                  for (final photo in photos)
-                                                    (retry) {
-                                                      if (retry)
-                                                        _images.remove(photo);
-                                                      return _image(photo)!;
-                                                    },
-                                                ],
-                                                start: photos.indexOf(id),
-                                                save: (i) async {
-                                                  final data = await _image(
-                                                    photos[i],
-                                                  )!;
-                                                  if (mounted) {
-                                                    await saveChatFile(
-                                                      data,
-                                                      'photo-' +
-                                                          (i + 1).toString() +
-                                                          '.jpg',
-                                                      'image/jpeg',
-                                                    );
-                                                  }
-                                                },
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        child: Image.memory(
-                                          bytes,
-                                          fit: BoxFit.cover,
-                                        ),
-                                      );
-                                    },
-                                  ),
+                                      },
+                                      child: Image.memory(
+                                        bytes,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    );
+                                  },
                                 ),
-                            ],
+                              ),
+                          ],
+                        ),
+                        if (gallery.length > _galleryLimit)
+                          TextButton(
+                            onPressed: () => setState(() => _galleryLimit += 6),
+                            child: Text(s.servicesMore),
                           ),
-                          if (gallery.length > _galleryLimit)
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _galleryLimit += 6),
-                              child: Text(s.servicesMore),
-                            ),
-                        ],
-                      ),
-                      reviews: ServicePublicReviews(
-                        profile: row,
-                        repository: widget.reviews,
-                        onChanged: () {
-                          setState(() => _profile = _readProfile());
-                        },
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                    reviews: ServicePublicReviews(
+                      profile: row,
+                      repository: widget.reviews,
+                      onChanged: () {
+                        setState(() => _profile = _readProfile());
+                      },
+                    ),
+                  ),
+                ],
               ),
             );
           },
@@ -1747,6 +1753,126 @@ class _ReportState extends State<_ReportDialog> {
           child: Text(s.servicesDirectorySend),
         ),
       ],
+    );
+  }
+}
+
+class _PublicWebCover extends StatelessWidget {
+  const _PublicWebCover({
+    required this.name,
+    required this.type,
+    required this.logo,
+    required this.cover,
+    required this.actions,
+  });
+  final String name, type;
+  final Uint8List? logo, cover;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) {
+    final small = MediaQuery.sizeOf(context).width < WebBreakpoints.narrow;
+    final size = small ? 112.0 : 150.0;
+    return WebPanel(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: small ? 280 : 320,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (cover != null)
+              Image.memory(cover!, fit: BoxFit.cover)
+            else
+              const ColoredBox(color: WebTheme.deep),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    WebTheme.deep.withValues(alpha: 0.1),
+                    WebTheme.deep.withValues(alpha: 0.72),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 22,
+              left: 22,
+              right: 22,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: mobileStrings(context).back,
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 10,
+                      runSpacing: 6,
+                      children: actions,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: small ? 16 : 30,
+              bottom: small ? 20 : 28,
+              right: 16,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  CircleAvatar(
+                    radius: size / 2,
+                    backgroundColor: Colors.white,
+                    child: CircleAvatar(
+                      radius: size / 2 - 4,
+                      backgroundImage: logo == null ? null : MemoryImage(logo!),
+                      child: logo == null
+                          ? const Icon(Icons.business, size: 42)
+                          : null,
+                    ),
+                  ),
+                  SizedBox(width: small ? 16 : 24),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: small ? 26 : 34,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          type,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

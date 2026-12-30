@@ -84,10 +84,13 @@ class _WebShellState extends State<WebShell> {
   void initState() {
     super.initState();
     liveProfile = Map<String, dynamic>.from(widget.profile);
-    badgesStream = WebAccountDataService().badges(
-      uid: widget.user.uid,
-      role: widget.role,
-    );
+    badgesStream = WebAccountDataService()
+        .badges(uid: widget.user.uid, role: widget.role)
+        .asBroadcastStream(
+          onCancel: (subscription) {
+            subscription.cancel();
+          },
+        );
   }
 
   @override
@@ -128,10 +131,13 @@ class _WebShellState extends State<WebShell> {
       workforceRequestId = 0;
       workforceTalentRequest = null;
       talentRequestId = 0;
-      badgesStream = WebAccountDataService().badges(
-        uid: widget.user.uid,
-        role: widget.role,
-      );
+      badgesStream = WebAccountDataService()
+          .badges(uid: widget.user.uid, role: widget.role)
+          .asBroadcastStream(
+            onCancel: (subscription) {
+              subscription.cancel();
+            },
+          );
     }
   }
 

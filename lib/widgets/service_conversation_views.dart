@@ -154,13 +154,39 @@ class UnifiedServiceChatTile extends StatelessWidget {
     super.key,
     required this.uid,
     required this.doc,
+    this.frame,
   });
+  final Widget Function(Widget, String, String, String, bool, VoidCallback)?
+  frame;
   final String uid;
   final ServiceConversationDoc doc;
   @override
   Widget build(BuildContext context) {
     final row = doc.data();
     final s = mobileStrings(context);
+    if (frame != null)
+      return frame!(
+        SizedBox.square(
+          dimension: 50,
+          child: FittedBox(
+            child: _ChatAvatar(
+              row: row,
+              bytes: row['isProvider'] == true
+                  ? null
+                  : ServiceConversationRepository(uid)
+                        .avatar(doc.id)
+                        .onError((_, __) => null),
+            ),
+          ),
+        ),
+        _label(row, 'peerName'),
+        _label(row, 'lastMessage').isEmpty
+            ? _service(row)
+            : _label(row, 'lastMessage'),
+        _when(context, row['updatedAt']),
+        _unread(row) > 0,
+        () => openServiceConversation(context, uid, doc.id),
+      );
     return StroykaSurface(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       padding: EdgeInsets.zero,
@@ -808,9 +834,12 @@ void _openProvider(BuildContext context, String providerId) {
   if (providerId.isEmpty) return;
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ServiceDirectoryProfilePage(
-        repository: ServiceDirectoryRepository(),
-        providerId: providerId,
+      builder: (_) => directoryHostPage(
+        context,
+        ServiceDirectoryProfilePage(
+          repository: ServiceDirectoryRepository(),
+          providerId: providerId,
+        ),
       ),
     ),
   );

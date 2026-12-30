@@ -564,6 +564,7 @@ exports.syncSafeProfileProjections = onDocumentWritten("users/{userId}", async (
 async function syncProviderListing(id) {
   await providerWorkspace.reconcile(id);
   await Promise.all([syncProviderProjection(getFirestore(), id), serviceDirectory.sync(id)]);
+  await require("./service_provider_media").seedPublishedPhotos(getFirestore(), getStorage().bucket(), id);
 }
 
 exports.syncPublicServiceProviderProfile = onDocumentWritten(

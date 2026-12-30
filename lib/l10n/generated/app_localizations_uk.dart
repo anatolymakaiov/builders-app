@@ -782,6 +782,24 @@ class AppLocalizationsUk extends AppLocalizations {
   String get serviceReviewRating => 'Оцінка';
 
   @override
+  String get serviceReviewDuplicate =>
+      'Для цього постачальника вже є відгук від цього акаунта або з таким текстом.';
+
+  @override
+  String get serviceReviewRestricted =>
+      'Відгуки доступні клієнтам опублікованого профілю. Не можна оцінювати власний або пов’язаний акаунт.';
+
+  @override
+  String get serviceReviewInvalid =>
+      'Перевірте доступність послуги, оцінку й текст відгуку (15–1200 символів).';
+
+  @override
+  String get serviceReviewConflict => 'Відгук змінено. Оновіть сторінку.';
+
+  @override
+  String get serviceReviewQuota => 'Досягнуто денного ліміту відгуків.';
+
+  @override
   String get serviceReviewText => 'Текст відгуку';
 
   @override

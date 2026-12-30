@@ -1584,6 +1584,36 @@ abstract class AppLocalizations {
   /// **'Rating'**
   String get serviceReviewRating;
 
+  /// No description provided for @serviceReviewDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This account or text already has a review for this provider.'**
+  String get serviceReviewDuplicate;
+
+  /// No description provided for @serviceReviewRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Only customers can review a listed provider. You cannot review your own or a linked account.'**
+  String get serviceReviewRestricted;
+
+  /// No description provided for @serviceReviewInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the service is still offered, your rating and the review (15–1200 characters).'**
+  String get serviceReviewInvalid;
+
+  /// No description provided for @serviceReviewConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This review changed. Refresh and retry.'**
+  String get serviceReviewConflict;
+
+  /// No description provided for @serviceReviewQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily review limit reached.'**
+  String get serviceReviewQuota;
+
   /// No description provided for @serviceReviewText.
   ///
   /// In en, this message translates to:

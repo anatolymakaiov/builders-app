@@ -783,6 +783,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serviceReviewRating => 'Оценка';
 
   @override
+  String get serviceReviewDuplicate =>
+      'Для этого поставщика уже есть отзыв от этого аккаунта или с таким текстом.';
+
+  @override
+  String get serviceReviewRestricted =>
+      'Отзывы доступны клиентам опубликованного профиля. Нельзя оценивать свой или связанный аккаунт.';
+
+  @override
+  String get serviceReviewInvalid =>
+      'Проверьте доступность услуги, оценку и текст отзыва (15–1200 символов).';
+
+  @override
+  String get serviceReviewConflict => 'Отзыв изменён. Обновите страницу.';
+
+  @override
+  String get serviceReviewQuota => 'Достигнут дневной лимит отзывов.';
+
+  @override
   String get serviceReviewText => 'Текст отзыва';
 
   @override
