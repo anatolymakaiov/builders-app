@@ -51,6 +51,64 @@ Widget app(
 );
 
 void main() {
+  for (final current in [professional, featured]) {
+    testWidgets('Active trial: plan actions for ' + current['id'].toString(), (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = ServiceBillingRepository(
+        call: (name, payload) async {
+          expect(name, 'getServiceProviderBilling');
+          return {
+            'status': 'trial',
+            'entitled': true,
+            'sandboxCheckout': true,
+            'sandboxManagement': true,
+            'directDebit': true,
+            'canCancel': true,
+            'canStart': false,
+            'canChange': true,
+            'currentPlan': current,
+            'changeDate': '2027-02-01',
+            'accessGrant': {'kind': 'trial', 'plan': current},
+            'plans': [basic, professional, featured],
+            'quotes': {
+              for (final p in [basic, professional, featured])
+                if (p['id'] != current['id'])
+                  p['id']: {
+                    'action': p == featured ? 'upgrade' : 'downgrade',
+                    'amount': 0,
+                    'review': 'quote',
+                  },
+            },
+          };
+        },
+      );
+      await tester.pumpWidget(app(repo));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Upgrade'),
+        current == professional ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Downgrade'),
+        findsNWidgets(current == professional ? 1 : 2),
+      );
+      expect(find.text('Cancel subscription'), findsOneWidget);
+      expect(find.text('Start free trial'), findsNothing);
+      expect(find.text('Subscribe'), findsNothing);
+      final action = find
+          .text(current == professional ? 'Upgrade' : 'Downgrade')
+          .first;
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+  }
   test('only explicit checkout authorization enables Sandbox on any build', () {
     expect(ServiceBillingRepository.checkoutAvailable(null), isFalse);
     expect(

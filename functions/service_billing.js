@@ -81,11 +81,13 @@ function createServiceBilling({db: getDb, error, api, stamp, verify, active,
     const ownerCanManage = ["", "cancel"].includes(action) && owner(user, profile);
     if ((!provider(user, profile) && !ownerCanManage) || !baseEnabled(flags)) denied();
     const staging = checkoutOrigin();
-    const web = !!staging && request.rawRequest?.get?.("origin") === staging;
+    const origin = request.rawRequest?.get?.("origin");
+    const web = !!staging && origin === staging;
     const allowed = sandboxAllowed(flags, uid);
-    const nativeTest = productionTest && allowed &&
-      flags.get("sandboxNativeInternalTestingEnabled") === true &&
-      request.data?.nativeSandboxTest === true && !request.rawRequest?.get?.("origin");
+    // A client hint can be absent or forged. Only the server grants Sandbox
+    // access; native callables have no Origin. Never accept a foreign Web origin.
+    const nativeTest = productionTest && allowed && origin == null &&
+      flags.get("sandboxNativeInternalTestingEnabled") === true;
     const checkout = web || nativeTest;
     if (action && (!allowed || (action !== "cancel" && action !== "refresh" && !checkout))) denied();
     return {db, uid, flags, catalogue, bill, grant, web, allowed, checkout};

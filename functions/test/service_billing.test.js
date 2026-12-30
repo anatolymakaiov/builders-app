@@ -190,9 +190,24 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     await fh.update({sandboxTesterUids: ["owner"], sandboxTestProviderUids: ["owner"]});
     const internalRequest = req("owner", {nativeSandboxTest: true}, false);
     assert.equal((await production.status(internalRequest)).sandboxCheckout, false);
+    assert.equal((await production.status(req("owner", {}, false))).sandboxCheckout, false);
     await fh.update({sandboxNativeInternalTestingEnabled: true});
     assert.equal((await production.status(internalRequest)).sandboxCheckout, true);
-    assert.equal((await production.status(req("owner", {}, false))).sandboxCheckout, false);
+    // Store/native clients may omit the legacy hint. It is not proof of access.
+    const mobile = req("owner", {}, false);
+    assert.equal((await production.status({...internalRequest,rawRequest:{get:()=>"https://invalid.example"}})).sandboxCheckout, false);
+    const ready = await production.status(mobile);
+    assert.equal(ready.sandboxCheckout, true);
+    assert.equal(ready.canStart, true);
+    assert.equal(ready.sandboxTrialAvailable, true);
+    assert.deepEqual(ready.plans.map(p=>p.id), ["service_basic","service_professional","service_featured"]);
+    const foreign = {...internalRequest,rawRequest:{get:()=>"https://other.example"}};
+    assert.equal((await production.status(foreign)).sandboxCheckout,false);
+    assert.equal((await production.status({...internalRequest,rawRequest:{get:()=>"null"}})).sandboxCheckout,false);
+    await assert.rejects(production.start(foreign),{code:"permission-denied"});
+    await assert.rejects(production.change(foreign),{code:"permission-denied"});
+    await assert.rejects(production.start(req("grantee",{},false)),{code:"permission-denied"});
+    assert.equal(remote.calls(), 0);
     assert.equal((await production.status(req("grantee", {nativeSandboxTest: true}, false))).sandboxCheckout, false);
     assert.equal((await billing.status(internalRequest)).sandboxCheckout, false);
     await fh.update({sandboxTesterUids: [], sandboxTestProviderUids: [], sandboxNativeInternalTestingEnabled: false});
@@ -238,11 +253,19 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await status()).canChange, true);
     assert.equal((await status()).changeDate, "2027-02-02");
     const originalEnd = (await status()).accessGrant.endsAt;
+    await fh.update({sandboxTesterUids: ["owner","employer"], sandboxTestProviderUids: ["owner"], sandboxNativeInternalTestingEnabled: true});
+    const trialMobile = await production.status(mobile);
+    assert.equal(trialMobile.canStart,false);
+    assert.equal(trialMobile.canCancel,true);
+    assert.equal(trialMobile.canChange,true);
+    assert.deepEqual(trialMobile.quotes,(await production.status(internalRequest)).quotes);
+    assert.equal(Object.keys(trialMobile.quotes).length,2);
+
     for (const id of ["service_professional","service_featured","service_basic"]) {
-      const before = await status();
+      const before = await production.status(mobile);
       assert.equal(before.quotes[id].amount,0);
-      const after = await billing.change(req("owner",{planId:id,version:1,accepted:true,
-        date:before.changeDate,review:before.quotes[id].review}));
+      const after = await production.change(req("owner",{planId:id,version:1,accepted:true,
+        date:before.changeDate,review:before.quotes[id].review},false));
       assert.equal(after.currentPlan.id,id);
       assert.equal(after.accessGrant.endsAt,originalEnd);
       assert.equal(remote.objects.get(organic).status,"cancelled");
@@ -326,7 +349,7 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal((await grant()).statistics, false);
     assert.equal(listing(await grant(), clock).featured, false);
     assert.equal((await db.doc("service_provider_media/owner/items/photo").get()).exists, true);
-    const cancelled = await billing.cancel(req("owner", {}, false));
+    const cancelled = await production.cancel(mobile);
     assert.equal(cancelled.status, "cancelled");
     assert.equal(cancelled.entitled, true);
     assert.ok(listing(await grant(), clock));
@@ -334,7 +357,13 @@ test("local Sandbox contract: mandates, confirmed charges, plan changes and admi
     assert.equal(listing(await grant(), clock), null);
     assert.equal((await status()).status, "expired");
     assert.equal((await status()).canStart, true);
-    await start("service_professional");
+    const expiredMobile = await production.status(mobile);
+    assert.equal(expiredMobile.reactivating, true);
+    assert.equal(expiredMobile.sandboxTrialAvailable, false);
+    assert.equal(expiredMobile.canStart, true);
+    const hosted = await production.start(req("owner", {planId:"service_professional", version:1, accepted:true}, false));
+    assert.equal(hosted.checkoutUrl, "https://pay-sandbox.gocardless.com/billing/test");
+    await fh.update({sandboxTesterUids: [], sandboxTestProviderUids: [], sandboxNativeInternalTestingEnabled: false});
     const next = remote.checkoutRequests.at(-1);
     fulfil(next, "MD111");
     await event("EV009", "billing_requests", {billing_request: next}, "fulfilled");
