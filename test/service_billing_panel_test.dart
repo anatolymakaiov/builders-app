@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,7 +36,6 @@ const featured = {
 
 Widget app(
   ServiceBillingRepository repo, {
-  required bool web,
   String locale = 'en',
   bool desktop = false,
 }) => MaterialApp(
@@ -45,43 +45,25 @@ Widget app(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   home: Scaffold(
     body: SingleChildScrollView(
-      child: ServiceBillingPanel(
-        repository: repo,
-        allowBrowserCheckout: web,
-        desktopLayout: desktop,
-      ),
+      child: ServiceBillingPanel(repository: repo, desktopLayout: desktop),
     ),
   ),
 );
 
 void main() {
-  test('server authorization and release channel are both required', () {
-    const enabled = ServiceBillingRepository.checkoutChannel;
+  test('only explicit checkout authorization enables Sandbox on any build', () {
+    expect(ServiceBillingRepository.checkoutAvailable(null), isFalse);
     expect(
-      ServiceBillingRepository.checkoutAvailable({
-        'sandboxCheckout': true,
-      }, enabled: false),
-      isFalse,
+      ServiceBillingRepository.checkoutAvailable({'sandboxCheckout': true}),
+      isTrue,
     );
-    expect(
-      ServiceBillingRepository.checkoutAvailable({
-        'sandboxCheckout': true,
-      }, enabled: enabled),
-      enabled,
-    );
-    expect(
-      ServiceBillingRepository.checkoutAvailable({
-        'sandboxCheckout': false,
-      }, enabled: enabled),
-      isFalse,
-    );
-    if (ServiceBillingRepository.internalNativeSandbox) {
+    for (final value in [null, false, 'true']) {
       expect(
         ServiceBillingRepository.checkoutAvailable({
+          'sandboxCheckout': value,
           'sandboxManagement': true,
           'sandbox': true,
-          'sandboxCheckout': false,
-        }, enabled: true),
+        }),
         isFalse,
       );
     }
@@ -120,7 +102,7 @@ void main() {
           'plans': [basic, professional, featured],
         },
       );
-      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpWidget(app(repo));
       await tester.pumpAndSettle();
       expect(find.textContaining('Waiting for Direct Debit'), findsOneWidget);
       expect(find.textContaining('Cancelled'), findsNothing);
@@ -144,14 +126,14 @@ void main() {
         };
       },
     );
-    await tester.pumpWidget(app(repo, web: true));
+    await tester.pumpWidget(app(repo));
     await tester.pumpAndSettle();
     expect(find.text('Select plan'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Continue to GoCardless'), findsNothing);
   });
 
-  testWidgets('all store prices are visible without a dead end plan selector', (
+  testWidgets('all plan prices are visible without a dead end plan selector', (
     tester,
   ) async {
     final repo = ServiceBillingRepository(
@@ -165,7 +147,7 @@ void main() {
         };
       },
     );
-    await tester.pumpWidget(app(repo, web: false));
+    await tester.pumpWidget(app(repo));
     await tester.pumpAndSettle();
     expect(find.text('Select plan'), findsNothing);
     for (final price in [19, 39, 79]) {
@@ -198,7 +180,7 @@ void main() {
           };
         },
       );
-      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpWidget(app(repo));
       await tester.pumpAndSettle();
       expect(find.textContaining('Pending'), findsOneWidget);
       expect(find.text('Trial active'), findsNothing);
@@ -248,7 +230,7 @@ void main() {
           if (started) throw StateError('status unavailable');
           return {
             'status': 'inactive',
-            'sandboxCheckout': false,
+            'sandboxCheckout': true,
             'sandboxManagement': true,
             'sandbox': true,
             'sandboxTrialAvailable': true,
@@ -257,7 +239,7 @@ void main() {
           };
         },
       );
-      await tester.pumpWidget(app(repo, web: true));
+      await tester.pumpWidget(app(repo));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start free trial').first);
       await tester.pumpAndSettle();
@@ -280,9 +262,8 @@ void main() {
       expect(find.text('Start free trial'), findsNothing);
       expect(find.text('Trial active'), findsNothing);
     },
-    skip: ServiceBillingRepository.internalNativeSandbox,
   );
-  testWidgets('direct Sandbox starts checkout and refreshes on return', (
+  testWidgets('native Sandbox starts checkout and refreshes on return', (
     tester,
   ) async {
     final calls = <String>[];
@@ -376,10 +357,10 @@ void main() {
     expect(find.text('Pending'), findsNothing);
     expect(contexts, [true, true, true, true]);
     expect(find.text('Trial active'), findsOneWidget);
-  }, skip: !ServiceBillingRepository.internalNativeSandbox);
+  }, skip: kIsWeb);
 
   testWidgets(
-    'store build shows real status and pricing, not a preference or checkout action',
+    'missing permission shows real status and pricing, not a preference or checkout action',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 900);
@@ -397,7 +378,7 @@ void main() {
           };
         },
       );
-      await tester.pumpWidget(app(repo, web: false));
+      await tester.pumpWidget(app(repo));
       await tester.pumpAndSettle();
       expect(find.text('Subscription status'), findsOneWidget);
       expect(find.text('No active subscription'), findsOneWidget);
@@ -425,7 +406,7 @@ void main() {
         'plans': [basic, professional, featured],
       },
     );
-    await tester.pumpWidget(app(repo, web: true, desktop: true));
+    await tester.pumpWidget(app(repo, desktop: true));
     await tester.pumpAndSettle();
     final cards = find.byType(Card);
     final actions = find.widgetWithText(FilledButton, 'Subscribe');
@@ -532,7 +513,7 @@ void main() {
         };
       },
     );
-    await tester.pumpWidget(app(repo, web: true));
+    await tester.pumpWidget(app(repo));
     await tester.pumpAndSettle();
     expect(find.text('\u00a319 / month'), findsOneWidget);
     expect(find.text('\u00a339 / month'), findsOneWidget);
@@ -549,8 +530,7 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(submitted.single, {
-      if (ServiceBillingRepository.internalNativeSandbox)
-        'nativeSandboxTest': true,
+      if (!kIsWeb) 'nativeSandboxTest': true,
       'planId': 'service_basic',
       'version': 1,
       'accepted': true,
@@ -559,7 +539,7 @@ void main() {
     expect(find.text('Open GoCardless'), findsOneWidget);
   });
   testWidgets(
-    'native shows read-only pricing and cancellation, never checkout or change',
+    'server denial preserves pricing and cancellation without checkout or change',
     (tester) async {
       final calls = <String>[];
       final repo = ServiceBillingRepository(
@@ -567,7 +547,7 @@ void main() {
           calls.add(name);
           return {
             'status': name.startsWith('cancel') ? 'cancelled' : 'active',
-            'sandboxCheckout': true,
+            'sandboxCheckout': false,
             'sandboxManagement': true,
             'canStart': true,
             'canChange': true,
@@ -577,7 +557,7 @@ void main() {
           };
         },
       );
-      await tester.pumpWidget(app(repo, web: false));
+      await tester.pumpWidget(app(repo));
       await tester.pumpAndSettle();
       for (final action in [
         'Continue to GoCardless',
@@ -649,7 +629,7 @@ void main() {
           'plans': [basic, professional, featured],
         },
       );
-      await tester.pumpWidget(app(repo, web: false, locale: locale));
+      await tester.pumpWidget(app(repo, locale: locale));
       await tester.pumpAndSettle();
       final s = AppLocalizations.of(
         tester.element(find.byType(ServiceBillingPanel)),

@@ -51,13 +51,11 @@ class ServiceBillingPanel extends StatefulWidget {
   const ServiceBillingPanel({
     super.key,
     this.repository,
-    this.allowBrowserCheckout = ServiceBillingRepository.checkoutChannel,
     this.onStatusChanged,
     this.active = true,
     this.desktopLayout = false,
   });
   final ServiceBillingRepository? repository;
-  final bool allowBrowserCheckout;
   final bool active;
   final bool desktopLayout;
   final ValueChanged<Map<String, dynamic>>? onStatusChanged;
@@ -227,10 +225,8 @@ class _BillingState extends State<ServiceBillingPanel>
               .format(date);
   }
 
-  bool _canCheckout(Map? data) => ServiceBillingRepository.checkoutAvailable(
-    data,
-    enabled: widget.allowBrowserCheckout,
-  );
+  bool _canCheckout(Map? data) =>
+      ServiceBillingRepository.checkoutAvailable(data);
 
   String _action(AppLocalizations s, Map? q) => switch (q?['action']) {
     'upgrade' => s.billingUpgrade,
@@ -273,9 +269,7 @@ class _BillingState extends State<ServiceBillingPanel>
               Text(s.servicesMonthlyRenewal),
               Text(s.serviceBillingCancelNote),
               Text(
-                !widget.allowBrowserCheckout
-                    ? s.servicesStoreCheckoutUnavailable
-                    : _state?['entitled'] == true
+                _state?['entitled'] == true
                     ? serviceBillingStatusLabel(s, _state?['status'])
                     : _state?['canResume'] == true
                     ? s.pending
@@ -539,9 +533,7 @@ class _BillingState extends State<ServiceBillingPanel>
                 ),
             ],
           ),
-          if (!browser &&
-              widget.allowBrowserCheckout &&
-              data['entitled'] != true)
+          if (!browser && data['entitled'] != true)
             Text(s.servicesCheckoutUnavailable),
           if (data['subscriptionStartedAt'] != null)
             Text(

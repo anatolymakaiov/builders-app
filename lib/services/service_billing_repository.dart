@@ -4,20 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'service_taxonomy_repository.dart';
 
 class ServiceBillingRepository {
-  // Store binaries do not opt in. The callable still verifies the account
-  // and the server's own Sandbox access list on every payment operation.
-  static const internalNativeSandbox =
-      !kIsWeb && String.fromEnvironment('STROYKA_DISTRIBUTION') == 'direct';
-  static const checkoutChannel = kIsWeb || internalNativeSandbox;
-
-  static bool checkoutAvailable(Map? status, {required bool enabled}) {
-    if (!enabled || status == null) return false;
-    if (status['sandboxCheckout'] == true) return true;
-    // Older Web status responses may lack Origin. Never override a native denial.
-    return !internalNativeSandbox &&
-        status['sandboxManagement'] == true &&
-        status['sandbox'] == true;
-  }
+  // Native and Web use the same server decision. This is a request context,
+  // never an entitlement or a substitute for the server's tester allowlist.
+  static bool checkoutAvailable(Map? status) =>
+      status?['sandboxCheckout'] == true;
 
   ServiceBillingRepository({TaxonomyCall? call})
     : _call =
@@ -32,7 +22,7 @@ class ServiceBillingRepository {
   final TaxonomyCall _call;
 
   Map<String, dynamic> get _testContext => {
-    if (internalNativeSandbox) 'nativeSandboxTest': true,
+    if (!kIsWeb) 'nativeSandboxTest': true,
   };
 
   Map<String, dynamic>? _lastStatus;
