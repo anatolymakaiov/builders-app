@@ -1341,7 +1341,7 @@ class _ThreadHeader extends StatelessWidget {
                           Text(
                             thread.chat.title,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               fontSize: 18,
                             ),
                           ),
@@ -1692,7 +1692,7 @@ class _WebConversationCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: WebTypography.cardTitle,
                   ),
                   SizedBox(height: portraitWeb ? 4 : WebSpacing.xxs),
                   Text(
@@ -1716,7 +1716,7 @@ class _WebConversationCard extends StatelessWidget {
             if (time.isNotEmpty)
               Text(
                 time,
-                style: const TextStyle(color: WebTheme.muted, fontSize: 12),
+                style: WebTypography.caption,
               ),
             menu,
           ],

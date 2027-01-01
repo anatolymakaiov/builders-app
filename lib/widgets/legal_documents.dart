@@ -338,7 +338,7 @@ class LegalDocumentScreen extends StatelessWidget {
                         style: const TextStyle(
                           color: AppColors.ink,
                           fontSize: 22,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -583,7 +583,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -625,7 +625,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                               mobileStrings(context).signUp,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -638,7 +638,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                               mobileStrings(context).signIn,
                               style: const TextStyle(
                                 color: AppColors.muted,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -652,7 +652,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                     style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -692,7 +692,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                           mobileStrings(context).legalAgeConfirm,
                           style: const TextStyle(
                             color: AppColors.ink,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             height: 1.25,
                           ),
                         ),
@@ -735,7 +735,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                       mobileStrings(context).legalDocumentLanguage,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -805,7 +805,7 @@ class _LegalMetaChip extends StatelessWidget {
         style: const TextStyle(
           color: AppColors.ink,
           fontSize: 12,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

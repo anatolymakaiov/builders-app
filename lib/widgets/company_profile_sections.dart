@@ -36,7 +36,7 @@ class CompanyInfoWidget extends StatelessWidget {
             mobileStrings(context).aboutCompany,
             style: const TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 12),
@@ -203,7 +203,7 @@ class _CompanyInfoBlock extends StatelessWidget {
             title,
             style: const TextStyle(
               color: AppColors.ink,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 16,
             ),
           ),

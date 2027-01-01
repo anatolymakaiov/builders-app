@@ -19,8 +19,8 @@ class AppPhotoGridGallery extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.physics = const NeverScrollableScrollPhysics(),
     this.shrinkWrap = true,
-    this.spacing = 10,
-    this.borderRadius = 10,
+    this.spacing = 8,
+    this.borderRadius = 8,
     this.overlayBuilder,
   });
 

@@ -2,6 +2,7 @@ import '../l10n/mobile_strings.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 
 import '../models/job.dart';
 import '../services/vacancy_invitation_service.dart';
@@ -128,7 +129,7 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index];
-                    return Card(
+                    return PaperCard(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(

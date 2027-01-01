@@ -36,7 +36,7 @@ class StroykaButton extends StatelessWidget {
                       ? AppButtonStyles.frameColor
                       : Colors.white.withValues(alpha: 0.34),
                   gridColor: AppButtonStyles.frameColor,
-                  radius: 6,
+                  radius: 8,
                   subtle: false,
                 ),
               ),
@@ -76,7 +76,7 @@ class StroykaButton extends StatelessWidget {
 class StroykaButtonBorder extends RoundedRectangleBorder {
   const StroykaButtonBorder({
     super.side = const BorderSide(color: AppButtonStyles.frameColor),
-    super.borderRadius = const BorderRadius.all(Radius.circular(2)),
+    super.borderRadius = const BorderRadius.all(Radius.circular(8)),
   });
 
   @override
@@ -96,7 +96,7 @@ class StroykaButtonBorder extends RoundedRectangleBorder {
       fillColor: Colors.transparent,
       lineColor: side.color,
       gridColor: side.color,
-      radius: 6,
+      radius: 8,
       subtle: true,
     );
     canvas.save();
@@ -107,27 +107,27 @@ class StroykaButtonBorder extends RoundedRectangleBorder {
 }
 
 class AppButtonStyles {
-  static const primaryFill = Color(0xFF0D1B2A);
-  static const frameColor = Color(0xFF5890FF);
+  static const primaryFill = AppColors.action;
+  static const frameColor = AppColors.greenDark;
 
   static ButtonStyle primary({bool compact = true}) {
     return ElevatedButton.styleFrom(
-      backgroundColor: primaryFill.withValues(alpha: 0.88),
+      backgroundColor: primaryFill,
       foregroundColor: Colors.white,
       disabledBackgroundColor: primaryFill.withValues(alpha: 0.42),
       disabledForegroundColor: Colors.white70,
       elevation: 0,
-      minimumSize: Size(0, compact ? 42 : 48),
+      minimumSize: Size(0, compact ? 44 : 48),
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 16 : 20,
         vertical: compact ? 9 : 12,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(8),
         side: BorderSide(color: frameColor.withValues(alpha: 0.82)),
       ),
       textStyle: const TextStyle(
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w700,
         fontSize: 15,
         letterSpacing: 0,
       ),
@@ -145,18 +145,18 @@ class AppButtonStyles {
     final buttonColor = color ?? frameColor;
     return OutlinedButton.styleFrom(
       foregroundColor: buttonColor,
-      backgroundColor: Colors.white.withValues(alpha: 0.78),
+      backgroundColor: AppColors.surface,
       side: BorderSide(color: buttonColor.withValues(alpha: 0.76)),
-      minimumSize: Size(0, compact ? 40 : 46),
+      minimumSize: Size(0, compact ? 44 : 46),
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 14 : 18,
         vertical: compact ? 8 : 11,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(8),
       ),
       textStyle: const TextStyle(
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w700,
         fontSize: 14,
         letterSpacing: 0,
       ),
@@ -174,7 +174,7 @@ class AppButtonStyles {
       foregroundColor: AppColors.greenDark,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       textStyle: const TextStyle(
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         letterSpacing: 0,
       ),
     ).copyWith(

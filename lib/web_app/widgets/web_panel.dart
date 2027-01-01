@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_blueprint.dart';
 import '../theme/web_theme.dart';
 
 class WebPanel extends StatelessWidget {
@@ -23,14 +24,16 @@ class WebPanel extends StatelessWidget {
     return Container(
       clipBehavior: clipBehavior,
       margin: margin,
-      padding: padding,
       decoration: BoxDecoration(
         color: WebTheme.surface,
         borderRadius: BorderRadius.circular(WebRadii.panel),
         border: Border.all(color: WebTheme.border),
         boxShadow: elevated ? WebShadows.elevated : null,
       ),
-      child: child,
+      child: CustomPaint(
+        painter: const BlueprintDecorationPainter.paper(radius: WebRadii.panel),
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }

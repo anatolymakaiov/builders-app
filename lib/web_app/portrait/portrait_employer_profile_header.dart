@@ -144,7 +144,7 @@ class PortraitEmployerProfileHeader extends StatelessWidget {
                       style: const TextStyle(
                         color: WebTheme.ink,
                         fontSize: 21,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),

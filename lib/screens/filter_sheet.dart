@@ -89,7 +89,7 @@ class _FilterSheetState extends State<FilterSheet> {
                 Text(
                   widget.title,
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -209,8 +209,8 @@ class _FilterSheetState extends State<FilterSheet> {
 
               Text(
                 "${distance.toInt()} miles",
-                style: const TextStyle(
-                  color: Colors.grey,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
 

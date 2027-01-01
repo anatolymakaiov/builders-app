@@ -676,10 +676,10 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
   Widget _catalogueTile(ServiceTaxonomyEntry entry, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
-      color: AppColors.surfaceAlt,
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: AppColors.blueprintLine),
+        side: const BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
@@ -690,7 +690,7 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
           'training_certification' => Icons.school_outlined,
           _ => Icons.handshake_outlined,
         }, color: AppColors.navy),
-        title: Text(label, style: const TextStyle(color: AppColors.deep)),
+        title: Text(label, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         trailing: const Icon(Icons.chevron_right, color: AppColors.navy),
         onTap: () => _chooseScope(entry),
       ),
@@ -1850,7 +1850,7 @@ class _PublicWebCover extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: small ? 26 : 34,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 8),

@@ -913,7 +913,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                                     : mobileStrings(context).leaveTeam,
                                 style: const TextStyle(
                                   color: Colors.red,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],

@@ -677,7 +677,7 @@ class _OpenAttachmentRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: isMine ? WebTheme.deep : Colors.white,
                     ),
                   ),

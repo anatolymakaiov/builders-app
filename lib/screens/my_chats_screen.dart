@@ -179,7 +179,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
   Widget deleteBackground() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
         color: AppColors.danger,
@@ -195,7 +195,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
             mobileStrings(context).delete,
             style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -520,7 +520,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.92),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
           ),
@@ -569,7 +569,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 16,
                               ),
                             ),
@@ -765,10 +765,10 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
               confirmDismiss: (_) =>
                   hideChatForCurrentUserById(context, chat.id, uid),
               child: StroykaSurface(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                margin: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
                 padding: EdgeInsets.zero,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -814,7 +814,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                       style: TextStyle(
                                         fontWeight: unread > 0
                                             ? FontWeight.bold
-                                            : FontWeight.w500,
+                                            : FontWeight.w600,
                                         fontSize: 16,
                                       ),
                                       overflow: TextOverflow.ellipsis,
@@ -824,7 +824,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                     formatTime(updatedAt),
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey,
+                                      color: AppColors.muted,
                                     ),
                                   ),
                                 ],
@@ -838,7 +838,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                       child: Icon(
                                         Icons.attach_file,
                                         size: 16,
-                                        color: Colors.grey,
+                                        color: AppColors.muted,
                                       ),
                                     ),
                                   Expanded(
@@ -855,7 +855,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                         fontSize: 14,
                                         color: isTyping
                                             ? Colors.green
-                                            : Colors.grey[700],
+                                            : AppColors.muted,
                                         fontStyle: isTyping
                                             ? FontStyle.italic
                                             : FontStyle.normal,
@@ -870,14 +870,14 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                       margin: const EdgeInsets.only(left: 8),
                                       padding: const EdgeInsets.all(6),
                                       decoration: const BoxDecoration(
-                                        color: AppColors.green,
+                                        color: AppColors.action,
                                         shape: BoxShape.circle,
                                       ),
                                       child: Text(
                                         unread > 9 ? "9+" : unread.toString(),
                                         style: const TextStyle(
                                           color: Colors.white,
-                                          fontSize: 10,
+                                          fontSize: 12,
                                         ),
                                       ),
                                     ),
@@ -1194,8 +1194,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                                     unread > 0
                                                                     ? FontWeight
                                                                           .bold
-                                                                    : FontWeight
-                                                                          .w500,
+                                                                    : FontWeight.w600,
                                                                 fontSize: 16,
                                                               ),
                                                               overflow:
@@ -1257,8 +1256,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                                 color: isTyping
                                                                     ? Colors
                                                                           .green
-                                                                    : Colors
-                                                                          .grey[700],
+                                                                    : AppColors.muted,
                                                                 fontStyle:
                                                                     isTyping
                                                                     ? FontStyle
@@ -1286,8 +1284,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                                   ),
                                                               decoration:
                                                                   const BoxDecoration(
-                                                                    color: AppColors
-                                                                        .green,
+                                                                    color: AppColors.action,
                                                                     shape: BoxShape
                                                                         .circle,
                                                                   ),
@@ -1299,7 +1296,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                                 style: const TextStyle(
                                                                   color: Colors
                                                                       .white,
-                                                                  fontSize: 10,
+                                                                  fontSize: 12,
                                                                 ),
                                                               ),
                                                             ),

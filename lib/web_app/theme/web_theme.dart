@@ -1,27 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
+import '../../theme/stroyka_design.dart';
+
 class WebTheme {
-  static const deep = Color(0xFF142B38);
-  static const ink = Color(0xFF20343F);
-  static const muted = Color(0xFF667781);
-  static const subtleText = Color(0xFF87949C);
-  static const accent = Color(0xFF367FAF);
-  static const accentHover = Color(0xFF2D709B);
+  static const deep = AppColors.navy;
+  static const ink = AppColors.ink;
+  static const muted = AppColors.muted;
+  static const subtleText = Color(0xFF546D80);
+  static const accent = AppColors.action;
+  static const accentHover = Color(0xFF0D4E86);
   static const accentSoft = Color(0xFFEAF5FC);
-  static const accentBorder = Color(0xFFA9D3EC);
-  static const actionFill = Color(0xFFDCEFFA);
+  static const accentBorder = Color(0xFF88B4D7);
+  static const actionFill = Color(0xFFF2F8FF);
   static const blueprint = Color(0xFF4B82A1);
-  static const border = Color(0xFFDDE4E8);
+  static const border = AppColors.border;
   static const borderStrong = Color(0xFFC3CDD3);
-  static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF6F8F9);
+  static const surface = AppColors.surface;
+  static const surfaceAlt = AppColors.surfaceAlt;
   static const elevatedSurface = Color(0xFFFBFCFC);
-  static const page = Color(0xFFF0F3F5);
+  static const page = AppColors.canvas;
   static const selected = Color(0xFFEDF7FC);
-  static const success = accent;
-  static const warning = Color(0xFFB36B00);
+  static const success = AppColors.success;
+  static const warning = AppColors.warning;
   static const warningSoft = Color(0xFFFFF4DE);
-  static const danger = Color(0xFFB42318);
+  static const danger = AppColors.danger;
   static const dangerSoft = Color(0xFFFFECEA);
   static const info = Color(0xFF326B8C);
   static const infoSoft = Color(0xFFEAF3F8);
@@ -49,7 +52,7 @@ class WebTheme {
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
     );
-    return base.copyWith(
+    return StroykaDesign.components(base).copyWith(
       textTheme: const TextTheme(
         headlineLarge: WebTypography.pageTitle,
         headlineMedium: WebTypography.pageTitle,
@@ -98,8 +101,8 @@ class WebTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: actionFill,
-          foregroundColor: accentHover,
+          backgroundColor: accent,
+          foregroundColor: Colors.white,
           overlayColor: accent.withValues(alpha: 0.10),
           minimumSize: const Size(44, WebToolbar.controlHeight),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -298,8 +301,8 @@ class WebToolbar {
 }
 
 class WebRadii {
-  static const input = 6.0;
-  static const button = 6.0;
+  static const input = StroykaDesign.button;
+  static const button = StroykaDesign.button;
   static const panel = 8.0;
   static const card = 8.0;
   static const avatar = 999.0;
@@ -321,7 +324,7 @@ class WebTypography {
     color: WebTheme.deep,
     fontSize: 28,
     height: 1.2,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w700,
     letterSpacing: 0,
   );
   static const sectionTitle = TextStyle(
@@ -340,7 +343,7 @@ class WebTypography {
   );
   static const cardTitle = TextStyle(
     color: WebTheme.ink,
-    fontSize: 15,
+    fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,

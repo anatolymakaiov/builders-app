@@ -1490,9 +1490,9 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
         if (complete) _visited.add(_tab);
         final theme = Theme.of(context);
         final actionStyle = OutlinedButton.styleFrom(
-          backgroundColor: AppColors.surfaceAlt,
-          foregroundColor: AppColors.deep,
-          side: const BorderSide(color: AppColors.navy),
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.action,
+          side: const BorderSide(color: AppColors.greenDark),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           minimumSize: const Size(0, 44),
         );

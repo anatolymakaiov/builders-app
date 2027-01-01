@@ -728,7 +728,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             mobileStrings(context).delete,
             style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -801,7 +801,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           height: 9,
                           margin: const EdgeInsets.only(top: 7, right: 9),
                           decoration: const BoxDecoration(
-                            color: AppColors.green,
+                            color: AppColors.action,
                             shape: BoxShape.circle,
                           ),
                         )
@@ -818,7 +818,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             color: AppColors.ink,
                             fontSize: 16,
                             fontWeight:
-                                read ? FontWeight.w700 : FontWeight.w900,
+                                read ? FontWeight.w700 : FontWeight.w700,
                           ),
                         ),
                       ),
@@ -829,7 +829,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -1102,7 +1102,7 @@ class NotificationDetailsScreen extends StatelessWidget {
                     style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (message.isNotEmpty) ...[
@@ -1124,7 +1124,7 @@ class NotificationDetailsScreen extends StatelessWidget {
                               row.$1,
                               style: const TextStyle(
                                 color: AppColors.muted,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),

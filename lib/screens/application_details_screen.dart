@@ -746,7 +746,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                       children: [
                         Text(
                           name,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
                           "${members.length} members",
@@ -851,7 +851,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                         mobileStrings(context).teamMembers,
                         style: const TextStyle(
                           color: AppColors.ink,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -1067,7 +1067,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 if (subtitle != null && subtitle.trim().isNotEmpty) ...[
@@ -1529,7 +1529,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                           const SizedBox(width: 8),
                           Text(
                             mobileStrings(context).viewVacancyVariant,
-                            style: const TextStyle(fontWeight: FontWeight.w900),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -1710,7 +1710,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                               mobileStrings(context).offerDetails,
                               style: const TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1730,7 +1730,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                 mobileStrings(context).offerAcceptedVariant,
                                 style: const TextStyle(
                                   color: AppColors.success,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -1741,7 +1741,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                   mobileStrings(context).offerRejectedVariant,
                                   style: const TextStyle(
                                     color: AppColors.danger,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -1895,7 +1895,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                       mobileStrings(context).teamLeaderContact,
                                       style: const TextStyle(
                                         fontSize: 18,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 12),
@@ -1903,7 +1903,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                                       leader["name"]?.toString() ??
                                           "Team leader",
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     if (phone.isNotEmpty) ...[
@@ -2038,7 +2038,7 @@ class _ApplicationDetailsScreenState extends State<ApplicationDetailsScreen> {
                               inactiveMessage,
                               style: const TextStyle(
                                 color: AppColors.ink,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),

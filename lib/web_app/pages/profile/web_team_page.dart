@@ -276,7 +276,7 @@ class _WebTeamPageState extends State<WebTeamPage> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 32,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0,
                           ),
                         ),

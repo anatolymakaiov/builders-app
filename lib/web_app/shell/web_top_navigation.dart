@@ -91,8 +91,8 @@ class WebTopNavigation extends StatelessWidget {
                     gradient: LinearGradient(
                       colors: [
                         WebTheme.deep.withValues(alpha: 0.22),
-                        WebTheme.deep.withValues(alpha: 0.42),
-                        WebTheme.deep.withValues(alpha: 0.58),
+                        WebTheme.deep.withValues(alpha: 0.60),
+                        WebTheme.deep.withValues(alpha: 0.70),
                       ],
                     ),
                   ),

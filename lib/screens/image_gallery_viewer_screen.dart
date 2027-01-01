@@ -134,7 +134,7 @@ class _ImageGalleryViewerScreenState extends State<ImageGalleryViewerScreen> {
                     "${index + 1} / ${widget.imageUrls.length}",
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

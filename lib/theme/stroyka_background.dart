@@ -33,9 +33,9 @@ class StroykaBackground extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.deep.withValues(alpha: 0.36),
-                AppColors.navy.withValues(alpha: 0.72),
-                AppColors.deep.withValues(alpha: 0.92),
+                AppColors.deep.withValues(alpha: 0.54),
+                AppColors.navy.withValues(alpha: 0.44),
+                AppColors.deep.withValues(alpha: 0.82),
               ],
             ),
           ),

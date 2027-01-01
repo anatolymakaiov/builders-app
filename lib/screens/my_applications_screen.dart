@@ -738,7 +738,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.ink,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 import '../../../services/worker_assignment_service.dart';
 
 class WebWorkerAssignments extends StatelessWidget {
@@ -21,7 +22,7 @@ class WebWorkerAssignments extends StatelessWidget {
               const Text('Current / next work',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               for (final doc in current)
-                Card(
+                PaperCard(
                     child: ListTile(
                   leading: const Icon(Icons.work_outline),
                   title: Text(doc.siteName),

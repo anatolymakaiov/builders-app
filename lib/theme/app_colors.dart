@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
+  static const action = Color(0xFF1262B3);
+  static const rule = Color(0xFF40779C);
+  static const border = Color(0xFFD5E0E8);
+  static const selected = Color(0xFFE4F2FF);
+  static const navigation = Color(0xFF092537);
+  static const navigationActive = Color(0xFF91DAFF);
+  static const navigationRest = Color(0xFFD7E3EC);
   static const deep = Color(0xFF031722);
-  static const navy = Color(0xFF062D41);
+  static const navy = Color(0xFF103453);
   static const navy2 = Color(0xFF083B55);
   static const blueprint = Color(0xFF0D4E70);
   static const blueprintLine = Color(0xFF7DB9D8);
   static const glow = Color(0xFF8BD4FF);
-  static const ink = Color(0xFF123238);
-  static const muted = Color(0xFF5C7180);
-  static const canvas = Color(0xFFFAFCFB);
-  static const surface = Color(0xFFF7FAF8);
+  static const ink = Color(0xFF142B3D);
+  static const muted = Color(0xFF536979);
+  static const canvas = Color(0xFFF3F6F8);
+  static const surface = Color(0xFFFCFDFC);
   static const surfaceAlt = Color(0xFFEFF6F8);
   static const green = Color(0xFF7DB9D8);
-  static const greenDark = Color(0xFF2F6E92);
-  static const success = Color(0xFF55B879);
-  static const warning = Color(0xFFEAAE4A);
-  static const danger = Color(0xFFF04465);
+  static const greenDark = Color(0xFF125F9C);
+  static const success = Color(0xFF106843);
+  static const warning = Color(0xFF865000);
+  static const danger = Color(0xFFB03236);
   static const purple = Color(0xFF8D6DDF);
 
   static Color status(String value) {
@@ -32,7 +39,7 @@ class AppColors {
       case "pending":
       case "pending_review":
       case "in_review":
-        return blueprintLine;
+        return action;
       case "negotiation":
         return purple;
       case "rejected":

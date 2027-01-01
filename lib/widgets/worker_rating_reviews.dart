@@ -60,7 +60,7 @@ class WorkerRatingSummary extends StatelessWidget {
         WorkerRatingStars(rating: average),
         Text(
           '${average.toStringAsFixed(1)} / 5',
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         Text('$count ${count == 1 ? 'review' : 'reviews'}'),
         TextButton.icon(
@@ -221,7 +221,7 @@ class _WorkerReviewTile extends StatelessWidget {
                       review.reviewerName.isEmpty
                           ? mobileStrings(context).employer
                           : review.reviewerName,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                   WorkerRatingStars(rating: review.rating, size: 16),

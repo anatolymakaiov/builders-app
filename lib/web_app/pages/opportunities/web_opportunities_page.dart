@@ -343,7 +343,7 @@ class _OpportunityRow extends StatelessWidget {
                       style: const TextStyle(
                           color: WebTheme.ink,
                           fontSize: 16,
-                          fontWeight: FontWeight.w900)),
+                          fontWeight: FontWeight.w700)),
                   const SizedBox(height: 3),
                   Text(invitation.company,
                       maxLines: 1,

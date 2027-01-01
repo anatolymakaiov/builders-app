@@ -26,7 +26,6 @@ import '../services/web_data_state.dart';
 import '../pages/profile/web_profile_page.dart';
 import '../pages/profile/web_admin_profile_page.dart';
 import '../pages/profile/web_team_page.dart';
-import '../theme/web_theme.dart';
 import 'web_profile_menu.dart';
 import 'web_profile_destination.dart';
 import 'web_top_navigation.dart';
@@ -334,7 +333,7 @@ class _WebShellState extends State<WebShell> {
     return DirectoryWebHost(
       header: navigation,
       child: Scaffold(
-        backgroundColor: WebTheme.page,
+        backgroundColor: Colors.transparent,
         body: Column(
           children: [
             navigation(context),

@@ -1,7 +1,10 @@
 import '../l10n/mobile_strings.dart';
 import '../l10n/mobile_labels.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../services/safe_profile_service.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/job.dart';
@@ -51,34 +54,59 @@ class JobCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: onTap ??
+        onTap:
+            onTap ??
             () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => JobDetailScreen(job: job),
-                ),
+                MaterialPageRoute(builder: (_) => JobDetailScreen(job: job)),
               );
             },
         child: Padding(
-          padding: EdgeInsets.all(dense ? 12 : 14),
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? 12 : 14,
+            vertical: dense || compactWorkerLayout ? 10 : 16,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (unread) ...[
-                    Container(
-                      width: 10,
-                      height: 10,
-                      margin: const EdgeInsets.only(top: 8, right: 10),
-                      decoration: const BoxDecoration(
-                        color: AppColors.green,
-                        shape: BoxShape.circle,
+                  if (unread)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6, right: 8),
+                      child: Icon(
+                        Icons.circle,
+                        color: AppColors.action,
+                        size: 10,
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(
+                      job.displayTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardTitle,
+                    ),
+                  ),
+                  if (job.listRateText.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      job.listRateText,
+                      style: AppTypography.cardTitle.copyWith(
+                        color: AppColors.greenDark,
+                        fontSize: 17,
                       ),
                     ),
                   ],
+                ],
+              ),
+              SizedBox(height: compactWorkerLayout ? 5 : 12),
+              Row(
+                children: [
+                  _CompanyLogo(job: job),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: _CompanyHeader(
                       job: job,
@@ -86,73 +114,48 @@ class JobCard extends StatelessWidget {
                       showPostedDate: showPostedDate,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  if (compactWorkerLayout && trailingAction != null)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        trailingAction!,
-                        Column(
-                          children: [
-                            _CompanyLogo(job: job),
-                            if (workerApplied != null) ...[
-                              const SizedBox(height: 2),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 3, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceAlt,
-                                  border: Border.all(
-                                      color: AppColors.blueprintLine),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  workerApplied!
-                                      ? mobileStrings(context).applied
-                                      : mobileStrings(context).notApplied,
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                    color: AppColors.greenDark,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    )
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _CompanyLogo(job: job),
-                        if (statusText != null && statusText!.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          AppChip.status(
-                            statusText!,
-                            color: statusColor ?? AppColors.status(statusText!),
-                          ),
-                        ],
-                        if (trailingAction != null) ...[
-                          const SizedBox(height: 6),
-                          trailingAction!,
-                        ],
-                      ],
-                    ),
+                  if (trailingAction != null) trailingAction!,
                 ],
               ),
-              SizedBox(height: compactWorkerLayout ? 4 : 10),
+              if (workerApplied != null || (statusText?.isNotEmpty ?? false))
+                Padding(
+                  padding: EdgeInsets.only(top: compactWorkerLayout ? 3 : 6),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      if (workerApplied != null)
+                        AppChip(
+                          icon: workerApplied! ? Icons.check : Icons.schedule,
+                          color: workerApplied!
+                              ? AppColors.success
+                              : AppColors.muted,
+                          label: workerApplied!
+                              ? mobileStrings(context).applied
+                              : mobileStrings(context).notApplied,
+                        ),
+                      if (statusText?.isNotEmpty ?? false)
+                        AppChip.status(
+                          statusText!,
+                          color: statusColor ?? AppColors.status(statusText!),
+                        ),
+                    ],
+                  ),
+                ),
+              Divider(
+                height: compactWorkerLayout ? 12 : 24,
+                color: AppColors.border,
+              ),
               Wrap(
                 spacing: 8,
-                runSpacing: compactWorkerLayout ? 6 : 8,
+                runSpacing: compactWorkerLayout ? 4 : 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (job.workFormatText.trim().isNotEmpty)
                     AppChip(
-                        icon: Icons.work_outline,
-                        label: mobileWorkFormat(context, job.jobType)),
+                      icon: Icons.work_outline,
+                      label: mobileWorkFormat(context, job.jobType),
+                    ),
                   if (job.duration.trim().isNotEmpty)
                     AppChip(icon: Icons.schedule, label: job.duration.trim()),
                   AppChip(
@@ -164,12 +167,7 @@ class JobCard extends StatelessWidget {
                           : formatJobStartDate(job.startDate),
                     ),
                   ),
-                  if (job.listRateText.isNotEmpty)
-                    AppChip(
-                      icon: Icons.payments_outlined,
-                      label: job.listRateText,
-                      color: AppColors.greenDark,
-                    ),
+
                   if (distanceText != null && distanceText!.isNotEmpty)
                     AppChip(icon: Icons.place_outlined, label: distanceText!),
                 ],
@@ -250,18 +248,13 @@ class _TitleBlock extends StatelessWidget {
       job.postcode.trim(),
     ].where((item) => item.isNotEmpty).join(" ");
     final postedDate = showPostedDate ? job.postedAt : null;
-    final postedText =
-        postedDate == null ? "" : "Posted: ${_formatPostedDate(postedDate)}";
+    final postedText = postedDate == null
+        ? ""
+        : "Posted: ${_formatPostedDate(postedDate)}";
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          job.displayTitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.cardTitle,
-        ),
         if (companyName.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
@@ -269,8 +262,8 @@ class _TitleBlock extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              color: AppColors.muted,
-              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+              fontWeight: FontWeight.w600,
               fontSize: 14,
             ),
           ),
@@ -374,7 +367,7 @@ class _Logo extends StatelessWidget {
     return StroykaAvatar(
       imageUrl: photo,
       fallbackIcon: Icons.business,
-      size: 64,
+      size: 44,
     );
   }
 }

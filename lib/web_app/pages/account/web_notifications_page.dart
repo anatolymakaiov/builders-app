@@ -224,7 +224,7 @@ class _NotificationList extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontWeight: item.read ? FontWeight.w600 : FontWeight.w900,
+              fontWeight: item.read ? FontWeight.w600 : FontWeight.w700,
             ),
           ),
           subtitle: Text(

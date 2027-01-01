@@ -888,7 +888,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(
                         color: AppColors.deep,
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1179,33 +1179,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: const Icon(Icons.add),
                                     )
                                   : null,
-                          bottomNavigationBar: SafeArea(
-                            top: false,
-                            minimum: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.deep.withValues(alpha: 0.92),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: AppColors.blueprintLine
-                                      .withValues(alpha: 0.25),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.34),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
-                              ),
+                          bottomNavigationBar: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              color: AppColors.navigation,
+                              border: Border(top: BorderSide(color: Color(0xFF35576B))),
+                            ),
+                            child: SafeArea(
+                              top: false,
                               child: BottomNavigationBar(
                                 currentIndex: currentIndex,
                                 items: items,
                                 type: BottomNavigationBarType.fixed,
                                 backgroundColor: Colors.transparent,
-                                selectedItemColor: AppColors.blueprintLine,
-                                unselectedItemColor:
-                                    Colors.white.withValues(alpha: 0.82),
+                                selectedItemColor: AppColors.navigationActive,
+                                unselectedItemColor: AppColors.navigationRest,
                                 showUnselectedLabels: true,
                                 onTap: selectBottomTab,
                               ),

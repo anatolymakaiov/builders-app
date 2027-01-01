@@ -4,6 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart'
     show FirebaseFunctionsException;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 import 'package:intl/intl.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -426,7 +427,7 @@ class _PublicReviewCard extends StatelessWidget {
     final s = mobileStrings(context);
     final author = _value(row, 'author');
     final response = _value(row, 'response');
-    return Card(
+    return PaperCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -874,7 +875,7 @@ class _FeedState extends State<_ReviewFeed> {
           ),
         for (final row in _rows)
           if (widget.moderating)
-            Card(
+            PaperCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -1053,7 +1054,7 @@ class _StatsState extends State<ServiceProviderStatsPanel> {
                 runSpacing: 8,
                 children: [
                   for (final metric in metrics.entries)
-                    Card(
+                    PaperCard(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(

@@ -1310,7 +1310,7 @@ class _LoginScreenState extends State<LoginScreen> {
     children: [
       Text(
         mobileStrings(context).createYourAccount,
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 16),
       if (kIsWeb)
@@ -1382,7 +1382,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 18),
         Text(
           RegistrationWizardSteps.title(step, role),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 16),
         switch (step) {
@@ -1488,6 +1488,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget buildStartChoices() {
     Widget actionButton({
+      bool primary = false,
       required String label,
       required VoidCallback onPressed,
     }) {
@@ -1497,7 +1498,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            backgroundColor: Colors.transparent,
+            backgroundColor: primary ? AppColors.action : AppColors.navigation.withValues(alpha: 0.58),
             foregroundColor: Colors.white,
             side: BorderSide(
               color: AppColors.blueprintLine.withValues(alpha: 0.92),
@@ -1508,7 +1509,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             textStyle: const TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
             shadowColor: Colors.transparent,
           ),
@@ -1520,7 +1521,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        actionButton(label: mobileStrings(context).enter, onPressed: enter),
+        actionButton(primary: true, label: mobileStrings(context).enter, onPressed: enter),
         const SizedBox(height: 12),
         actionButton(
           label: mobileStrings(context).registration,
@@ -1612,7 +1613,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: const TextStyle(
                 color: AppColors.ink,
                 fontSize: 20,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 8),

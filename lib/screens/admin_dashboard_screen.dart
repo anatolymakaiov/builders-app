@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 
@@ -689,7 +690,7 @@ class _AdminSearchSectionState extends State<_AdminSearchSection> {
                   Text(
                     "Profiles",
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                   const SizedBox(height: 8),
@@ -762,7 +763,7 @@ class _AdminSearchSectionState extends State<_AdminSearchSection> {
                   Text(
                     "Vacancies",
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                   const SizedBox(height: 8),
@@ -861,7 +862,7 @@ class _AdminSearchResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return PaperCard(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: CircleAvatar(
@@ -872,7 +873,7 @@ class _AdminSearchResultCard extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -888,7 +889,7 @@ class _AdminSearchResultCard extends StatelessWidget {
               status,
               style: TextStyle(
                 color: statusColor,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -1135,7 +1136,7 @@ Future<_AdminReplyDraft?> _askAdminReplyWithAttachments(
                     style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1905,7 +1906,7 @@ class _AdminMailListRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: AppColors.ink,
-                  fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
+                  fontWeight: unread ? FontWeight.w700 : FontWeight.w700,
                 ),
               ),
             ),
@@ -1927,7 +1928,7 @@ class _AdminMailListRow extends StatelessWidget {
                           style: TextStyle(
                             color: AppColors.ink,
                             fontWeight:
-                                unread ? FontWeight.w900 : FontWeight.w700,
+                                unread ? FontWeight.w700 : FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1977,7 +1978,7 @@ class _AdminMailListRow extends StatelessWidget {
                 style: TextStyle(
                   color: AppColors.muted,
                   fontSize: 12,
-                  fontWeight: unread ? FontWeight.w900 : FontWeight.w600,
+                  fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ),
@@ -2169,7 +2170,7 @@ class _AdminMailThreadScreen extends StatelessWidget {
                                   style: TextStyle(
                                     color: AppColors.muted,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -2177,7 +2178,7 @@ class _AdminMailThreadScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     color: AppColors.ink,
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -2204,7 +2205,7 @@ class _AdminMailThreadScreen extends StatelessWidget {
                         style: const TextStyle(
                           color: AppColors.ink,
                           fontSize: 22,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -2362,7 +2363,7 @@ class _AdminMailMessageCard extends StatelessWidget {
                       sender,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -2590,7 +2591,7 @@ class _AdminMailReplyComposerState extends State<_AdminMailReplyComposer> {
             style: const TextStyle(
               color: AppColors.ink,
               fontSize: 18,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           if (widget.forward) ...[
@@ -2816,7 +2817,7 @@ class _AdminInboxSenderSectionState extends State<_AdminInboxSenderSection> {
                   style: TextStyle(
                     color: AppColors.ink,
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -3230,7 +3231,7 @@ class _PaymentRequestDetailScreen extends StatelessWidget {
                             style: const TextStyle(
                               color: AppColors.greenDark,
                               fontSize: 22,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               decoration: TextDecoration.underline,
                             ),
                           ),
@@ -3374,7 +3375,7 @@ class _AdminRequestListCard extends StatelessWidget {
                           color: AppColors.ink,
                           fontSize: 16,
                           fontWeight:
-                              unread ? FontWeight.w900 : FontWeight.w800,
+                              unread ? FontWeight.w700 : FontWeight.w700,
                         ),
                       ),
                       if (dateText?.trim().isNotEmpty == true)
@@ -3444,7 +3445,7 @@ class _AdminStatusPill extends StatelessWidget {
           style: TextStyle(
             color: color,
             fontSize: 11,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -3799,7 +3800,7 @@ class _AdminRequestDetailScreen extends StatelessWidget {
                           style: const TextStyle(
                             color: AppColors.ink,
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -3916,7 +3917,7 @@ class _SupportRequestsSectionState extends State<_SupportRequestsSection> {
                       style: TextStyle(
                         color: AppColors.ink,
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -4324,7 +4325,7 @@ class _FinancialReportsSectionState extends State<_FinancialReportsSection> {
                       style: TextStyle(
                         color: AppColors.ink,
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -4406,7 +4407,7 @@ class _FinancialReportsSectionState extends State<_FinancialReportsSection> {
                 style: TextStyle(
                   color: AppColors.ink,
                   fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
@@ -4442,7 +4443,7 @@ class _FinancialReportsSectionState extends State<_FinancialReportsSection> {
                 "Received by payment method",
                 style: TextStyle(
                   color: AppColors.ink,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
@@ -4495,7 +4496,7 @@ class _FinancialReportsSectionState extends State<_FinancialReportsSection> {
                 style: TextStyle(
                   color: AppColors.ink,
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
@@ -5179,7 +5180,7 @@ class _AdminComparisonTile extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.muted,
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
@@ -5188,7 +5189,7 @@ class _AdminComparisonTile extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.ink,
               fontSize: 18,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
@@ -5210,7 +5211,7 @@ class _AdminComparisonTile extends StatelessWidget {
                   style: TextStyle(
                     color: color,
                     fontSize: 12,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -5240,7 +5241,7 @@ class _AdminInsightsSection extends StatelessWidget {
             style: TextStyle(
               color: AppColors.ink,
               fontSize: 16,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 12),
@@ -5316,7 +5317,7 @@ class _AdminLineChartCard extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 16,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -5325,7 +5326,7 @@ class _AdminLineChartCard extends StatelessWidget {
                 style: TextStyle(
                   color: color,
                   fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -5404,7 +5405,7 @@ class _AdminLineChartPainter extends CustomPainter {
           Offset(chart.center.dx - 28, chart.center.dy),
           AppColors.muted,
           12,
-          FontWeight.w800);
+          FontWeight.w700);
       return;
     }
 
@@ -5440,7 +5441,7 @@ class _AdminLineChartPainter extends CustomPainter {
       Offset(0, chart.top - 2),
       AppColors.muted,
       10,
-      FontWeight.w800,
+      FontWeight.w700,
     );
     _drawText(
       canvas,
@@ -5448,7 +5449,7 @@ class _AdminLineChartPainter extends CustomPainter {
       Offset(0, chart.bottom - 10),
       AppColors.muted,
       10,
-      FontWeight.w800,
+      FontWeight.w700,
     );
 
     for (var i = 0; i < points.length; i++) {
@@ -5460,7 +5461,7 @@ class _AdminLineChartPainter extends CustomPainter {
         Offset(x - 14, chart.bottom + 10),
         AppColors.muted,
         10,
-        FontWeight.w800,
+        FontWeight.w700,
       );
     }
   }
@@ -5524,7 +5525,7 @@ class _AdminMetricTile extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.ink,
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -5533,7 +5534,7 @@ class _AdminMetricTile extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.muted,
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -5673,7 +5674,7 @@ class _ReportMetaChip extends StatelessWidget {
           style: const TextStyle(
             color: AppColors.greenDark,
             fontSize: 12,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -5723,7 +5724,7 @@ class _JobModerationSection extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.ink,
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -5839,7 +5840,7 @@ class _VacancyEditReviewQueue extends StatelessWidget {
               style: TextStyle(
                 color: AppColors.ink,
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 8),
@@ -5862,7 +5863,7 @@ class _VacancyEditReviewQueue extends StatelessWidget {
                   children: [
                     Text(
                       titleFor(data),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (fields.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -6092,7 +6093,7 @@ class _AdminJobModerationDetailScreen extends StatelessWidget {
                     style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 24,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -6151,7 +6152,7 @@ class _AdminJobModerationDetailScreen extends StatelessWidget {
                       style: TextStyle(
                         color: AppColors.ink,
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -6224,7 +6225,7 @@ class _AdminModerationOverview extends StatelessWidget {
                           style: TextStyle(
                             color: AppColors.ink,
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -6232,7 +6233,7 @@ class _AdminModerationOverview extends StatelessWidget {
                           companyName.isEmpty ? "Company" : companyName,
                           style: const TextStyle(
                             color: AppColors.ink,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -6306,7 +6307,7 @@ class _AdminTextSection extends StatelessWidget {
               style: const TextStyle(
                 color: AppColors.ink,
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 10),
@@ -6374,7 +6375,7 @@ class _AdminMetaLine extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: AppColors.muted,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

@@ -24,32 +24,32 @@ class StroykaInputField extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: BlueprintDecorationPainter(
-        fillColor: Colors.white.withValues(alpha: 0.9),
+        fillColor: AppColors.surface,
         lineColor: const Color(0xFF9FB4C1),
-        gridColor: const Color(0xFF5890FF),
+        gridColor: const Color(0xFF1262B3),
         radius: 6,
         subtle: true,
       ),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: TextField(
           controller: controller,
           focusNode: focusNode,
           obscureText: isPassword,
           style: const TextStyle(
-            color: Color(0xFF1A2B3C),
+            color: Color(0xFF142B3D),
             fontSize: 16,
           ),
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: TextStyle(
-              color: const Color(0xFF1A2B3C).withValues(alpha: 0.5),
+              color: const Color(0xFF142B3D).withValues(alpha: 0.5),
             ),
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: const Color(0xFF1A2B3C))
+                ? Icon(prefixIcon, color: const Color(0xFF142B3D))
                 : null,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(
@@ -84,9 +84,9 @@ class _StroykaDropdownState extends State<StroykaDropdown> {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: BlueprintDecorationPainter(
-        fillColor: Colors.white.withValues(alpha: 0.9),
+        fillColor: AppColors.surface,
         lineColor: const Color(0xFF9FB4C1),
-        gridColor: const Color(0xFF5890FF),
+        gridColor: const Color(0xFF1262B3),
         radius: 6,
         subtle: true,
       ),
@@ -94,7 +94,7 @@ class _StroykaDropdownState extends State<StroykaDropdown> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
@@ -102,10 +102,10 @@ class _StroykaDropdownState extends State<StroykaDropdown> {
             isExpanded: true,
             icon: const Icon(
               Icons.keyboard_arrow_down,
-              color: Color(0xFF1A2B3C),
+              color: Color(0xFF142B3D),
             ),
             style: const TextStyle(
-              color: Color(0xFF1A2B3C),
+              color: Color(0xFF142B3D),
               fontSize: 16,
               fontWeight: FontWeight.w500,
             ),
@@ -130,7 +130,7 @@ class StroykaInputBorder extends OutlineInputBorder {
       color: Color(0xFFABB2BF),
       width: 0.5,
     ),
-    super.borderRadius = const BorderRadius.all(Radius.circular(4)),
+    super.borderRadius = const BorderRadius.all(Radius.circular(8)),
   });
 
   @override
@@ -157,7 +157,7 @@ class StroykaInputBorder extends OutlineInputBorder {
     final painter = BlueprintDecorationPainter(
       fillColor: Colors.white.withValues(alpha: 0.04),
       lineColor: borderSide.color,
-      gridColor: const Color(0xFF5890FF),
+      gridColor: const Color(0xFF1262B3),
       radius: 6,
       subtle: true,
     );
@@ -191,24 +191,24 @@ class AppInputFields {
 
     return InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.9),
+      fillColor: AppColors.surface,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 16,
         vertical: 14,
       ),
       labelStyle: const TextStyle(
-        color: Color(0xFF1A2B3C),
+        color: Color(0xFF142B3D),
         fontWeight: FontWeight.w700,
       ),
       hintStyle: const TextStyle(
-        color: Color(0x801A2B3C),
+        color: Color(0xFF536979),
         fontWeight: FontWeight.w600,
       ),
-      prefixIconColor: const Color(0xFF1A2B3C),
-      suffixIconColor: const Color(0xFF1A2B3C),
+      prefixIconColor: const Color(0xFF142B3D),
+      suffixIconColor: const Color(0xFF142B3D),
       border: border(const Color(0xFFABB2BF), width: 0.5),
       enabledBorder: border(const Color(0xFFABB2BF), width: 0.5),
-      focusedBorder: border(const Color(0xFF5890FF), width: 1.0),
+      focusedBorder: border(const Color(0xFF1262B3), width: 1.5),
       errorBorder: border(AppColors.danger.withValues(alpha: 0.72)),
       focusedErrorBorder: border(AppColors.danger, width: 1.4),
     );

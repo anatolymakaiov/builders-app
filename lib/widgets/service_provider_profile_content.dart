@@ -77,7 +77,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
         value,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.bold,
-          color: const Color(0xFF153343),
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );
@@ -186,7 +186,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
             WebPanel(
               child: Row(
                 children: [
-                  const Icon(Icons.star, color: Colors.amber),
+                  const Icon(Icons.star, color: Color(0xFFA55B00)),
                   const SizedBox(width: 8),
                   Text(
                     rating.toStringAsFixed(1) +

@@ -407,13 +407,13 @@ class _MobileCalendarViewState extends State<MobileCalendarView> {
                       padding: const EdgeInsets.fromLTRB(4, 3, 4, 2),
                       decoration: BoxDecoration(
                         color: selected
-                            ? const Color(0xFFEAF6FC)
-                            : Colors.transparent,
+                            ? const Color(0xFFE4F2FF)
+                            : const Color(0xAA092537),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                             color: selected
                                 ? light
-                                : light.withValues(alpha: .22)),
+                                : light.withValues(alpha: .4)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

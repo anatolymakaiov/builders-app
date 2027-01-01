@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'app_blueprint.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
@@ -30,27 +29,13 @@ class AppChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final chipColor = color ?? AppColors.greenDark;
 
-    return CustomPaint(
-      painter: BlueprintDecorationPainter(
-        fillColor: filled
-            ? chipColor.withValues(alpha: 0.13)
-            : AppColors.surface.withValues(alpha: 0.86),
-        lineColor: chipColor,
-        gridColor: chipColor,
-        radius: 6,
-        subtle: true,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: chipColor.withValues(alpha: filled ? 0.14 : 0.075),
+        borderRadius: BorderRadius.circular(6),
       ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: [
-            BoxShadow(
-              color: chipColor.withValues(alpha: 0.1),
-              blurRadius: 10,
-            ),
-          ],
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

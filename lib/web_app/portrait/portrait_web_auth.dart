@@ -101,10 +101,11 @@ class PortraitWebLanding extends StatelessWidget {
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 34,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               )),
                           const SizedBox(height: 42),
                           _LandingAction(
+                            primary: true,
                             label: 'Enter',
                             onPressed: () => _open(
                                 context,
@@ -132,7 +133,9 @@ class PortraitWebLanding extends StatelessWidget {
 }
 
 class _LandingAction extends StatelessWidget {
-  const _LandingAction({required this.label, required this.onPressed});
+  const _LandingAction({required this.label, required this.onPressed, this.primary = false});
+
+  final bool primary;
 
   final String label;
   final VoidCallback onPressed;
@@ -143,13 +146,13 @@ class _LandingAction extends StatelessWidget {
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            backgroundColor: Colors.transparent,
+            backgroundColor: primary ? AppColors.action : AppColors.navigation.withValues(alpha: 0.58),
             foregroundColor: Colors.white,
             side: const BorderSide(color: AppColors.blueprintLine, width: 1.4),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             textStyle:
-                const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
           child: Text(label),
         ),
@@ -266,7 +269,7 @@ class _PortraitWebPasswordLoginState extends State<PortraitWebPasswordLogin> {
                           children: [
                             const Text('Enter',
                                 style: TextStyle(
-                                    fontSize: 23, fontWeight: FontWeight.w900)),
+                                    fontSize: 23, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 20),
                             TextField(
                               controller: emailController,

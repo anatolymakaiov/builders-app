@@ -250,7 +250,7 @@ class _AdminWebShellState extends State<AdminWebShell> {
                   children: [
                 Text('STROYKA',
                     style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
                 Text('Admin console', style: WebTypography.metadata),
               ])),
           if (compact)

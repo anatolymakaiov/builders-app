@@ -1300,7 +1300,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             verified ? verifiedText : unverifiedText,
             style: TextStyle(
               color: verified ? AppColors.success : AppColors.warning,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -2420,7 +2420,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   Widget buildRegistrationDetailsEditor() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(mobileStrings(context).reviewRegistration,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
       const SizedBox(height: 16),
       TextField(
         controller:
@@ -2629,7 +2629,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                   style: const TextStyle(
                                     color: AppColors.ink,
                                     fontSize: 22,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -2795,7 +2795,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         children: [
           Text(
             mobileStrings(context).verification,
-            style: const TextStyle(fontWeight: FontWeight.w900),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           Row(
@@ -2810,7 +2810,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   emailVerified
                       ? mobileStrings(context).emailVerified
                       : mobileStrings(context).emailNotVerified,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               TextButton(
@@ -2840,7 +2840,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     phoneVerified
                         ? mobileStrings(context).phoneVerified
                         : mobileStrings(context).phoneNotVerified,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 TextButton(
@@ -2917,7 +2917,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   ),
                 Text(mobileStrings(context).verifyYourEmail,
                     style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800)),
+                        fontSize: 20, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 Text(currentProfileEmail()),
                 TextButton(
@@ -2954,7 +2954,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: [
                 Text(mobileStrings(context).verifyYourPhone,
                     style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800)),
+                        fontSize: 20, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 Text(phoneController.text.trim()),
                 TextButton(
@@ -2982,7 +2982,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: [
                 Text(mobileStrings(context).addProfileDetails,
                     style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800)),
+                        fontSize: 20, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Text(mobileStrings(context).optionalProfileDetails),
                 const SizedBox(height: 16),

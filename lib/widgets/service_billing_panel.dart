@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -574,7 +575,7 @@ class _BillingState extends State<ServiceBillingPanel>
                     widget.desktopLayout && constraints.maxWidth >= 850;
                 final cards = [
                   for (final plan in directoryList(data['plans']))
-                    Card(
+                    PaperCard(
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -605,6 +606,10 @@ class _BillingState extends State<ServiceBillingPanel>
                                 ),
                                 Text(
                                   '${_price(plan)} / ${s.servicesBillingMonth}',
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 if (data['entitled'] == true &&
                                     (grantPlan ?? active)?['id'] == plan['id'])

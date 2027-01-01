@@ -181,7 +181,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                 style: TextStyle(
                   color: color,
                   fontSize: 14,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 4),
@@ -274,7 +274,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
       ),
       style: const TextStyle(
         color: AppColors.ink,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
       ),
       items: items.map((item) {
         return DropdownMenuItem(
@@ -558,7 +558,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                         style: const TextStyle(
                           fontSize: 20,
                           color: AppColors.ink,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       if (companyName.isNotEmpty) ...[
@@ -570,7 +570,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -770,7 +770,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                               color: AppColors.ink,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w700,
                                             )),
                                       )
                                     ],

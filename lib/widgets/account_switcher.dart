@@ -104,7 +104,7 @@ class AccountIdentityButton extends StatelessWidget {
                       style: TextStyle(
                         color: foregroundColor,
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -273,7 +273,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                   mobileStrings(context).switchAccount,
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -345,7 +345,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
                         account.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
                         [

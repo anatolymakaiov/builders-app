@@ -261,7 +261,7 @@ class WebLoadingState extends StatelessWidget {
           const SizedBox(
             width: 28,
             height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: WebTheme.accent),
           ),
           if (label != null) ...[
             const SizedBox(height: WebSpacing.sm),
@@ -297,7 +297,7 @@ class WebEmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 34, color: WebTheme.subtleText),
+              Icon(icon, size: 36, color: WebTheme.accent),
               const SizedBox(height: WebSpacing.sm),
               Text(title, style: WebTypography.panelTitle),
               if (message != null) ...[
@@ -345,7 +345,7 @@ class WebErrorState extends StatelessWidget {
         children: [
           const Icon(Icons.error_outline, color: WebTheme.danger, size: 20),
           const SizedBox(width: WebSpacing.sm),
-          Expanded(child: Text(message, style: WebTypography.body)),
+          Expanded(child: Text(message, style: WebTypography.body.copyWith(color: WebTheme.danger))),
           if (onRetry != null)
             TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],

@@ -1198,7 +1198,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               isApplied
                   ? mobileStrings(context).withdrawApplication
                   : mobileStrings(context).applyForJob,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -1675,7 +1675,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         minimumSize: const Size.fromHeight(42),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         textStyle: const TextStyle(
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           fontSize: 14,
         ),
       );
@@ -1684,7 +1684,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         minimumSize: const Size.fromHeight(42),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         textStyle: const TextStyle(
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           fontSize: 14,
         ),
       );
@@ -1746,7 +1746,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     mobileStrings(context).offerAccepted,
                     style: const TextStyle(
                       color: AppColors.greenDark,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1940,7 +1940,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         style: TextStyle(
           color: color,
           fontSize: 12,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -2246,7 +2246,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 value.toString(),
                 style: TextStyle(
                   color: color,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 6),
@@ -2258,7 +2258,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -2283,7 +2283,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   activeJob.trade,
                   style: const TextStyle(
                     color: AppColors.muted,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               const SizedBox(height: 4),
@@ -2588,7 +2588,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                     "${jobs.where((job) => job.isOpenForHiring).length} active ${jobs.where((job) => job.isOpenForHiring).length == 1 ? "vacancy" : "vacancies"}",
                                     style: const TextStyle(
                                       color: AppColors.ink,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 );

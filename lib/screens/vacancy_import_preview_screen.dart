@@ -101,7 +101,7 @@ class _VacancyImportPreviewScreenState
             mobileStrings(context).manualFields,
             style: const TextStyle(
               color: AppColors.ink,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
@@ -146,7 +146,7 @@ class _VacancyImportPreviewScreenState
                     widget.parsedVacancy.sourceFileName,
                     style: const TextStyle(
                       color: AppColors.ink,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 6),

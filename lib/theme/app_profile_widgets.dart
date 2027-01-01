@@ -66,7 +66,7 @@ class StroykaProfileHeader extends StatelessWidget {
     this.leftBottomAction,
     this.rightBottomAction,
     this.margin = const EdgeInsets.fromLTRB(12, 12, 12, 10),
-    this.avatarSize = 88,
+    this.avatarSize = 66,
     this.onAvatarPressed,
     this.onCoverPressed,
     this.avatarActionLabel,
@@ -79,7 +79,9 @@ class StroykaProfileHeader extends StatelessWidget {
     final hasHeaderImage = headerImage != null && headerImage.isNotEmpty;
     final hasControls = headerControls != null;
     final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
-    final headerHeight = hasControls ? 220.0 : (hasSubtitle ? 210.0 : 188.0);
+    final headerHeight =
+        (hasControls ? 234.0 : 208.0) +
+        (MediaQuery.textScalerOf(context).scale(20) - 20).clamp(0.0, 70.0) * 2;
 
     final avatar = privateAvatar != null
         ? CircleAvatar(radius: avatarSize / 2, backgroundImage: privateAvatar)
@@ -89,13 +91,15 @@ class StroykaProfileHeader extends StatelessWidget {
             size: avatarSize,
           );
     final cover = ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: SizedBox(
         height: headerHeight,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (privateCover != null)
+            if (!hasHeaderImage && privateCover == null)
+              const ColoredBox(color: AppColors.navy)
+            else if (privateCover != null)
               Image(image: privateCover!, fit: BoxFit.cover)
             else if (hasHeaderImage)
               if (kIsWeb)
@@ -120,25 +124,17 @@ class StroykaProfileHeader extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.08),
-                    Colors.black.withValues(alpha: 0.16),
+                    AppColors.deep.withValues(alpha: 0.32),
+                    AppColors.deep.withValues(alpha: 0.06),
+                    AppColors.deep.withValues(alpha: 0.92),
                   ],
                 ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    width: 1,
-                  ),
-                ),
+              child: IconTheme.merge(
+                data: const IconThemeData(color: Colors.white),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -151,48 +147,70 @@ class StroykaProfileHeader extends StatelessWidget {
                       ),
                     if (leadingHeaderAction != null)
                       Positioned(left: 0, top: 0, child: leadingHeaderAction!),
-                    Center(
+                    Align(
+                      alignment: Alignment.bottomLeft,
                       child: Padding(
-                        padding: EdgeInsets.only(top: hasControls ? 8 : 0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                        padding: EdgeInsets.only(
+                          bottom:
+                              leftBottomAction == null &&
+                                  rightBottomAction == null
+                              ? 2
+                              : 52,
+                        ),
+                        child: Row(
                           children: [
-                            if (onAvatarPressed == null)
-                              avatar
-                            else
-                              Tooltip(
-                                message: avatarActionLabel ?? '',
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: onAvatarPressed,
-                                  child: avatar,
-                                ),
+                            DecoratedBox(
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
                               ),
-                            const SizedBox(height: 8),
-                            Text(
-                              title,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.ink,
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: onAvatarPressed == null
+                                    ? avatar
+                                    : Tooltip(
+                                        message: avatarActionLabel ?? '',
+                                        child: InkWell(
+                                          customBorder: const CircleBorder(),
+                                          onTap: onAvatarPressed,
+                                          child: avatar,
+                                        ),
+                                      ),
                               ),
                             ),
-                            if (hasSubtitle) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                subtitle!.trim(),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.muted,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      height: 1.16,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (hasSubtitle) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      subtitle!.trim(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ],
+                            ),
                           ],
                         ),
                       ),
@@ -259,7 +277,7 @@ class StroykaTabBar extends StatelessWidget {
           fillColor: AppColors.surface.withValues(alpha: 0.92),
           lineColor: AppColors.blueprintLine,
           gridColor: AppColors.blueprintLine,
-          radius: 999,
+          radius: 10,
           subtle: true,
         ),
         child: Padding(
@@ -270,19 +288,19 @@ class StroykaTabBar extends StatelessWidget {
             tabAlignment: TabAlignment.start,
             dividerColor: Colors.transparent,
             indicator: const BoxDecoration(
-              color: AppColors.green,
-              borderRadius: BorderRadius.all(Radius.circular(999)),
+              color: AppColors.greenDark,
+              borderRadius: BorderRadius.all(Radius.circular(7)),
             ),
             indicatorSize: TabBarIndicatorSize.tab,
             labelColor: Colors.white,
             unselectedLabelColor: AppColors.ink,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 20),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 13),
             labelStyle: AppTypography.tab,
             unselectedLabelStyle: AppTypography.tabUnselected,
             tabs: [
               for (final label in labels)
                 Tab(
-                  height: 48,
+                  height: 44,
                   child: Center(
                     child: Text(
                       label,

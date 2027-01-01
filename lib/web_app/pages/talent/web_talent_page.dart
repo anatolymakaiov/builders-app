@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 
 import '../../../services/job_taxonomy_service.dart';
 import '../../../models/job.dart';
@@ -849,7 +850,7 @@ class _CandidateCard extends StatelessWidget {
   final VoidCallback onSave;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => PaperCard(
         color: selected ? WebTheme.selected : WebTheme.surface,
         margin: const EdgeInsets.only(bottom: 8),
         shape: RoundedRectangleBorder(
@@ -905,7 +906,7 @@ class _CandidateDetail extends StatelessWidget {
   final VoidCallback onSave;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => PaperCard(
         margin: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.all(18),

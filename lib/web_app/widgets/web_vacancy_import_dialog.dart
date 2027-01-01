@@ -59,7 +59,7 @@ class _WebVacancyImportDialogState extends State<WebVacancyImportDialog> {
           children: [
             Text(
               parsed.sourceFileName,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             const Text(

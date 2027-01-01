@@ -538,8 +538,8 @@ class _EmployerApplicationsScreenState
                                                 style: TextStyle(
                                                   color: AppColors.ink,
                                                   fontWeight: isUnread
-                                                      ? FontWeight.w900
-                                                      : FontWeight.w800,
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w700,
                                                   fontSize: 16,
                                                 ),
                                               ),
@@ -581,7 +581,7 @@ class _EmployerApplicationsScreenState
                                         style: const TextStyle(
                                           color: AppColors.muted,
                                           fontSize: 12,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),

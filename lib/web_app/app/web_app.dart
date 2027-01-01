@@ -4,6 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/mobile_locale.dart';
 import '../theme/web_theme.dart';
 import 'web_auth_gate.dart';
+import '../../theme/stroyka_background.dart';
 
 class StroykaWebApp extends StatelessWidget {
   const StroykaWebApp({super.key});
@@ -29,6 +30,12 @@ class StroykaWebApp extends StatelessWidget {
       title: 'STROYKA Web',
       debugShowCheckedModeBanner: false,
       theme: WebTheme.light,
+      builder: (context, child) => StroykaBackground(
+        child: ColoredBox(
+          color: WebTheme.page.withValues(alpha: 0.89),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       home: home,
     );
   }

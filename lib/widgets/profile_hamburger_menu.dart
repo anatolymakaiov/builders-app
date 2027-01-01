@@ -244,7 +244,7 @@ class ProfileHamburgerMenu extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -434,7 +434,7 @@ class _MenuTile extends StatelessWidget {
         title,
         style: TextStyle(
           color: color,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
       trailing: badgeCount > 0
@@ -897,7 +897,7 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
         children: [
           Text(
             statusTitle(status),
-            style: const TextStyle(fontWeight: FontWeight.w800),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(statusBody(status)),
@@ -971,7 +971,7 @@ class _GoCardlessBillingPanelState extends State<_GoCardlessBillingPanel>
                       Expanded(
                         child: Text(
                           "${plan["name"] ?? id} - ${planPriceLabel(plan)}",
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                       if (configured)
@@ -1067,7 +1067,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w800),
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(subtitle),
       trailing: Icon(
@@ -1162,7 +1162,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       dense: true,
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w800),
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(subtitle),
       value: preferences[keyName] != false,
@@ -1229,7 +1229,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             _ => mobileStrings(context).passwordLogin,
                           },
                         ),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       if (savingAuthMethod) ...[
                         const SizedBox(height: 10),
@@ -1479,7 +1479,7 @@ class JobSubscribesScreen extends StatelessWidget {
                       subscriptionTitle(data),
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     subtitle: Text(subscriptionSubtitle(data)),
@@ -1936,7 +1936,7 @@ class _UserAdminMailRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.ink,
-                    fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w700,
                   ),
                 ),
               ),
@@ -1958,7 +1958,7 @@ class _UserAdminMailRow extends StatelessWidget {
                             style: TextStyle(
                               color: AppColors.ink,
                               fontWeight:
-                                  unread ? FontWeight.w900 : FontWeight.w700,
+                                  unread ? FontWeight.w700 : FontWeight.w700,
                             ),
                           ),
                         ),
@@ -1994,7 +1994,7 @@ class _UserAdminMailRow extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.muted,
                     fontSize: 12,
-                    fontWeight: unread ? FontWeight.w900 : FontWeight.w600,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
               ),
@@ -2217,7 +2217,7 @@ class AdminInboxMessageScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     color: AppColors.ink,
                                     fontSize: 22,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -2240,7 +2240,7 @@ class AdminInboxMessageScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(12),
                         child: Text(
                           mobileStrings(context).adminInfoOnly,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -2309,7 +2309,7 @@ class _UserAdminMailMessageCard extends StatelessWidget {
                       sender,
                       style: const TextStyle(
                         color: AppColors.ink,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -2570,7 +2570,7 @@ class _UserAdminReplyComposerState extends State<_UserAdminReplyComposer> {
             style: const TextStyle(
               color: AppColors.ink,
               fontSize: 18,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -2867,7 +2867,7 @@ class AboutAppScreen extends StatelessWidget {
               child: ListTile(
                 title: Text(
                   doc.title,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -2901,7 +2901,7 @@ class _SectionTitle extends StatelessWidget {
         style: const TextStyle(
           color: AppColors.ink,
           fontSize: 16,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -2930,7 +2930,7 @@ class _InfoRow extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: AppColors.muted,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

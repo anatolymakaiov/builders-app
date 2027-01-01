@@ -19,7 +19,7 @@ class StroykaDropdownMenu extends StatelessWidget {
       painter: BlueprintDecorationPainter(
         fillColor: Colors.white.withValues(alpha: 0.96),
         lineColor: AppColors.blueprintLine,
-        gridColor: AppColors.blueprintLine,
+        gridColor: AppColors.rule,
         radius: 8,
         subtle: true,
       ),
@@ -29,7 +29,7 @@ class StroykaDropdownMenu extends StatelessWidget {
           color: Colors.transparent,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
+              color: Colors.black.withValues(alpha: 0.12),
               blurRadius: 10,
               offset: const Offset(0, 5),
             ),
@@ -49,7 +49,7 @@ class StroykaDropdownMenu extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: const Color(0xFF1A2B3C).withValues(alpha: 0.05),
+                      color: const Color(0xFF142B3D).withValues(alpha: 0.05),
                       width: 1,
                     ),
                   ),
@@ -57,7 +57,7 @@ class StroykaDropdownMenu extends StatelessWidget {
                 child: Text(
                   item,
                   style: const TextStyle(
-                    color: Color(0xFF1A2B3C),
+                    color: Color(0xFF142B3D),
                     fontSize: 16,
                     fontWeight: FontWeight.w400,
                   ),
@@ -160,7 +160,7 @@ class _StroykaActionMenu<T> extends StatelessWidget {
       painter: BlueprintDecorationPainter(
         fillColor: Colors.white.withValues(alpha: 0.96),
         lineColor: AppColors.blueprintLine,
-        gridColor: AppColors.blueprintLine,
+        gridColor: AppColors.rule,
         radius: 8,
         subtle: true,
       ),
@@ -170,7 +170,7 @@ class _StroykaActionMenu<T> extends StatelessWidget {
           color: Colors.transparent,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
+              color: Colors.black.withValues(alpha: 0.12),
               blurRadius: 10,
               offset: const Offset(0, 5),
             ),
@@ -191,7 +191,7 @@ class _StroykaActionMenu<T> extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: const Color(0xFF1A2B3C).withValues(alpha: 0.05),
+                        color: const Color(0xFF142B3D).withValues(alpha: 0.05),
                         width: i == actions.length - 1 ? 0 : 1,
                       ),
                     ),
@@ -205,7 +205,7 @@ class _StroykaActionMenu<T> extends StatelessWidget {
                           size: 18,
                           color: actions[i].danger
                               ? AppColors.danger
-                              : const Color(0xFF1A2B3C),
+                              : const Color(0xFF142B3D),
                         ),
                         const SizedBox(width: 10),
                       ],
@@ -216,7 +216,7 @@ class _StroykaActionMenu<T> extends StatelessWidget {
                           style: TextStyle(
                             color: actions[i].danger
                                 ? AppColors.danger
-                                : const Color(0xFF1A2B3C),
+                                : const Color(0xFF142B3D),
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),

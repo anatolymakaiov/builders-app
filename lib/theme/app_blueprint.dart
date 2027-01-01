@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 class BlueprintDecorationPainter extends CustomPainter {
   final Color fillColor;
   final Color lineColor;
@@ -19,6 +21,15 @@ class BlueprintDecorationPainter extends CustomPainter {
     this.subtle = false,
   });
 
+  const BlueprintDecorationPainter.paper({double radius = 10})
+    : this(
+        fillColor: Colors.transparent,
+        lineColor: Colors.transparent,
+        gridColor: AppColors.rule,
+        radius: radius,
+        subtle: true,
+      );
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -35,6 +46,7 @@ class BlueprintDecorationPainter extends CustomPainter {
     }
     canvas.restore();
 
+    if (lineColor == Colors.transparent) return;
     final borderPaint = Paint()
       ..color = lineColor.withValues(alpha: subtle ? 0.42 : 0.72)
       ..style = PaintingStyle.stroke
@@ -50,10 +62,10 @@ class BlueprintDecorationPainter extends CustomPainter {
 
   void _drawGrid(Canvas canvas, Size size) {
     final minorPaint = Paint()
-      ..color = gridColor.withValues(alpha: subtle ? 0.08 : 0.12)
-      ..strokeWidth = 0.45;
+      ..color = gridColor.withValues(alpha: subtle ? 0.055 : 0.09)
+      ..strokeWidth = 0.75;
     final majorPaint = Paint()
-      ..color = gridColor.withValues(alpha: subtle ? 0.13 : 0.2)
+      ..color = gridColor.withValues(alpha: subtle ? 0.085 : 0.14)
       ..strokeWidth = 0.7;
 
     const step = 12.0;

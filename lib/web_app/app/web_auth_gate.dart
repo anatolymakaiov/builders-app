@@ -261,7 +261,7 @@ class _WebLoginPageState extends State<WebLoginPage> {
                             style: TextStyle(
                               color: WebTheme.deep,
                               fontSize: 30,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0,
                             ),
                           ),

@@ -582,7 +582,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                         Text(
                           mobileStrings(context).profileUnavailable,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -616,7 +616,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                   const Text(
                                     ModerationHoldService.suspensionTitle,
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -775,7 +775,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                                         "${jobs.length} ${jobs.length == 1 ? "vacancy" : "vacancies"}",
                                         style: const TextStyle(
                                           color: AppColors.ink,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       )),
                                     ]),
@@ -1113,7 +1113,7 @@ class _BillingSectionState extends State<_BillingSection>
                 mobileStrings(context).billing,
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
@@ -1250,7 +1250,7 @@ class _BillingSectionState extends State<_BillingSection>
                           BillingService.planDisplayName(plan),
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1360,7 +1360,7 @@ class _BillingPill extends StatelessWidget {
         label,
         style: TextStyle(
           color: active ? AppColors.greenDark : AppColors.ink,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           fontSize: 12,
         ),
       ),
@@ -1401,7 +1401,7 @@ class _BillingRow extends StatelessWidget {
               textAlign: TextAlign.left,
               style: const TextStyle(
                 color: AppColors.ink,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

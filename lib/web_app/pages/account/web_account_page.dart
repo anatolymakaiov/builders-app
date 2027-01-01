@@ -1902,7 +1902,7 @@ class _AdminThreadDetail extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(message.senderName,
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text(message.message),
                       WebChatAttachmentsView(

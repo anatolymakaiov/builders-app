@@ -145,7 +145,7 @@ class _PortraitWebShellState extends State<PortraitWebShell> {
         final badges = snapshot.data?.data ?? const WebShellBadges();
         final shell = Scaffold(
           key: const ValueKey('portrait-web-root'),
-          backgroundColor: WebTheme.page,
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             backgroundColor: WebTheme.deep,
             foregroundColor: Colors.white,

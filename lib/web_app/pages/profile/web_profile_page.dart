@@ -711,7 +711,7 @@ class _ProfileHeader extends StatelessWidget {
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: small ? 26 : 34,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -720,7 +720,7 @@ class _ProfileHeader extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           if (role == 'worker') ...[
@@ -841,7 +841,7 @@ class _WorkerProfileBody extends StatelessWidget {
                 const SizedBox(height: 10),
                 const Text(
                   'References',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
                 _ResponsiveFieldGrid(
@@ -1102,7 +1102,7 @@ class _ContactPanel extends StatelessWidget {
           if (structuredContacts.isNotEmpty) ...[
             const Divider(height: 24),
             const Text('Team contacts',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+                style: TextStyle(fontWeight: FontWeight.w700)),
             for (final contact in structuredContacts)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1158,7 +1158,7 @@ class _TeamsList extends StatelessWidget {
                       children: [
                         Text(
                           team.name,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -1281,7 +1281,7 @@ class _CompanyJobsList extends StatelessWidget {
                     children: [
                       Text(
                         job.displayTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -1882,7 +1882,7 @@ class _FieldTile extends StatelessWidget {
             label,
             style: const TextStyle(
               color: WebTheme.ink,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 5),

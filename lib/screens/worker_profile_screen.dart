@@ -158,7 +158,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(mobileStrings(context).currentNextWork,
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                       for (final assignment in assignments)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -437,7 +437,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -470,7 +470,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                 style: TextStyle(
                   color: AppColors.muted,
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 3),
@@ -497,7 +497,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                 style: TextStyle(
                   color: AppColors.muted,
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1026,7 +1026,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
               height: 44,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
+                  backgroundColor: AppColors.action,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () async {
@@ -1104,7 +1104,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: AppColors.greenDark,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -1123,7 +1123,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.greenDark,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -1155,7 +1155,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
+                        backgroundColor: AppColors.action,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () => openExpandedOfferDialog(
@@ -1629,7 +1629,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                         Text(
                           mobileStrings(context).profileUnavailable,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -1662,7 +1662,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                   const Text(
                                     ModerationHoldService.suspensionTitle,
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 4),

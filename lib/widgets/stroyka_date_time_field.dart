@@ -134,7 +134,7 @@ class StroykaDateTimeField extends StatelessWidget {
                           color: value.date == null
                               ? AppColors.muted
                               : AppColors.ink,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -168,7 +168,7 @@ class StroykaDateTimeField extends StatelessWidget {
                             color: value.time == null
                                 ? AppColors.muted
                                 : AppColors.ink,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),

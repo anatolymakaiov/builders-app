@@ -504,7 +504,7 @@ class _SmartSearchModalState extends State<_SmartSearchModal> {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -680,7 +680,7 @@ class _SmartJobFilterSheetState extends State<SmartJobFilterSheet> {
                     style: const TextStyle(
                       color: AppColors.ink,
                       fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -860,7 +860,7 @@ class _FilterSection extends StatelessWidget {
             title,
             style: const TextStyle(
               color: AppColors.ink,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -918,7 +918,7 @@ class _SuggestionPanel extends StatelessWidget {
               dense: true,
               title: Text(
                 role.canonical,
-                style: const TextStyle(fontWeight: FontWeight.w900),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(role.category),
               onTap: () => onSelected(role),
@@ -947,7 +947,7 @@ class _SearchChip extends StatelessWidget {
       label: Text(label),
       avatar: icon == null ? null : Icon(icon, size: 16),
       onDeleted: onDeleted,
-      labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w700),
       visualDensity: VisualDensity.compact,
     );
   }
@@ -1018,7 +1018,7 @@ class _JobScopeButton extends StatelessWidget {
           label,
           style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

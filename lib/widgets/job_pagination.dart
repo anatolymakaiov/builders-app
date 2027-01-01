@@ -47,7 +47,7 @@ class JobPagination extends StatelessWidget {
                       "...",
                       style: TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   )
@@ -125,7 +125,7 @@ class _PageButton extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -164,7 +164,7 @@ class _NavButton extends StatelessWidget {
           label,
           style: TextStyle(
             color: Colors.white.withValues(alpha: enabled ? 1 : 0.42),
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

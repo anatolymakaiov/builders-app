@@ -87,8 +87,8 @@ class WebWorkerVacancyCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: WebTheme.ink,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -200,7 +200,8 @@ class WebWorkerVacancyCard extends StatelessWidget {
               children: [
                 if (matchLabel != null) _FactChip(label: matchLabel!),
                 _FactChip(label: webJobWorkFormat(job)),
-                if (rate != null) _FactChip(label: rate),
+                if (rate != null)
+                  Text(rate, style: WebTypography.cardTitle.copyWith(color: WebTheme.accent)),
                 if (job.duration.trim().isNotEmpty)
                   _FactChip(label: job.duration),
                 _FactChip(
@@ -254,7 +255,7 @@ class _ApplicationStatusBadge extends StatelessWidget {
             style: TextStyle(
               color: colors.$1,
               fontSize: 11,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),

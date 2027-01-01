@@ -2339,7 +2339,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Text(
                   draft.senderName,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.navy,
                   ),
                 ),
@@ -2395,7 +2395,7 @@ class _ChatScreenState extends State<ChatScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.navy,
               ),
             ),
@@ -2959,7 +2959,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             children: [
                               IconButton.filled(
                                 style: IconButton.styleFrom(
-                                  backgroundColor: AppColors.green,
+                                  backgroundColor: AppColors.action,
                                   foregroundColor: Colors.white,
                                 ),
                                 icon: const Icon(Icons.add),
@@ -3502,7 +3502,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     children: [
                                       IconButton.filled(
                                         style: IconButton.styleFrom(
-                                          backgroundColor: AppColors.green,
+                                          backgroundColor: AppColors.action,
                                           foregroundColor: Colors.white,
                                         ),
                                         icon: const Icon(Icons.add),

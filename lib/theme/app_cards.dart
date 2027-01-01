@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_blueprint.dart';
 import 'app_colors.dart';
+import 'stroyka_design.dart';
 
 class FlatStroykaCards extends InheritedWidget {
   const FlatStroykaCards({super.key, required super.child});
@@ -33,64 +34,61 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (FlatStroykaCards.enabled(context)) {
-      return Container(
-        width: double.infinity,
-        margin: margin,
-        padding: padding,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ),
-        child: child,
-      );
-    }
+    final flat = FlatStroykaCards.enabled(context);
     return Container(
       width: double.infinity,
       margin: margin,
       decoration: BoxDecoration(
         color: dimmed ? AppColors.surfaceAlt : AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.34)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 26,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                image: DecorationImage(
-                  image: AssetImage(texture),
-                  fit: BoxFit.cover,
-                  opacity: 0.48,
+        borderRadius: StroykaDesign.paper,
+        border: Border.all(color: AppColors.border),
+        boxShadow: flat
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x18041A30),
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
                 ),
-              ),
-            ),
-          ),
-          const Positioned.fill(
-            child: CustomPaint(
-              painter: BlueprintDecorationPainter(
-                fillColor: Colors.transparent,
-                lineColor: AppColors.blueprintLine,
-                gridColor: AppColors.blueprintLine,
-                radius: 12,
-                subtle: true,
-              ),
-            ),
-          ),
-          Padding(padding: padding, child: child),
-        ],
+              ],
+      ),
+      child: CustomPaint(
+        painter: const BlueprintDecorationPainter.paper(),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
+}
+
+/// Retains Material's ink, shape and hit testing while drawing beneath content.
+class PaperCard extends StatelessWidget {
+  const PaperCard({
+    super.key,
+    required this.child,
+    this.margin,
+    this.shape,
+    this.color,
+    this.elevation,
+    this.clipBehavior,
+  });
+
+  final Widget child;
+  final ShapeBorder? shape;
+  final Color? color;
+  final double? elevation;
+  final Clip? clipBehavior;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: color,
+    shape: shape,
+    clipBehavior: clipBehavior,
+    elevation: elevation,
+    margin: margin,
+    child: CustomPaint(
+      painter: const BlueprintDecorationPainter.paper(),
+      child: child,
+    ),
+  );
 }

@@ -108,7 +108,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                     mobileStrings(context).restoreAccess,
                     style: const TextStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -150,7 +150,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                       mobileStrings(context).smsUnavailable,
                       style: const TextStyle(
                         color: AppColors.warning,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],

@@ -15,6 +15,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:test_app/theme/app_cards.dart' show PaperCard;
 import 'package:flutter/services.dart';
 
 import 'mobile_chat_media_gallery.dart';
@@ -188,7 +189,7 @@ class UnifiedServiceChatTile extends StatelessWidget {
         () => openServiceConversation(context, uid, doc.id),
       );
     return StroykaSurface(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
       padding: EdgeInsets.zero,
       child: ListTile(
         leading: _ChatAvatar(
@@ -719,7 +720,7 @@ class _InboxState extends State<ServiceConversationInbox> {
                             widget.provider,
                           ),
                           onAction: (value) => _swipe(doc.id, row, value),
-                          child: Card(
+                          child: PaperCard(
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -858,7 +859,7 @@ class _ChatAvatar extends StatelessWidget {
       future: bytes,
       builder: (context, snapshot) => snapshot.hasData
           ? CircleAvatar(
-              radius: 26,
+              radius: 24,
               backgroundImage: MemoryImage(snapshot.data!),
             )
           : StroykaAvatar(
@@ -953,7 +954,7 @@ class _ConversationState extends State<ServiceConversationPage> {
     final s = mobileStrings(context);
     return Align(
       alignment: Alignment.centerRight,
-      child: Card(
+      child: PaperCard(
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -1740,7 +1741,7 @@ class _ConversationState extends State<ServiceConversationPage> {
         child: GestureDetector(
           onLongPress: () => _messageActions(message),
           onSecondaryTap: () => _messageActions(message),
-          child: Card(
+          child: PaperCard(
             color: mine ? colors.primaryContainer : colors.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),

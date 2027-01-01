@@ -15,14 +15,14 @@ class ProfileCircleIcon extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.green,
+        color: AppColors.selected,
         border: Border.all(color: AppColors.navy.withValues(alpha: .45)),
       ),
       child: Icon(
         icon,
         size: 16,
         color: enabled
-            ? AppColors.deep
+            ? AppColors.greenDark
             : Theme.of(context).disabledColor,
       ),
     );
