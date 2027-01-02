@@ -852,6 +852,9 @@ class _AdminInboxViewState extends State<_AdminInboxView> {
                     onToggleRead: _toggleRead,
                     onDelete: _deleteThread,
                   );
+            if (threads.isEmpty) {
+              return state == null || state.loading ? list : detail;
+            }
             if (compact) {
               return WebCompactDetailView(
                 showDetail: compactDetailVisible && selected != null,
@@ -1682,7 +1685,8 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (PortraitEmployerPresentation.enabled(context)) {
+    if (isPortraitWebPresentation(context) ||
+        PortraitEmployerPresentation.enabled(context)) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Column(

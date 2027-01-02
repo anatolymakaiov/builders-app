@@ -511,7 +511,13 @@ class _WebTalentPageState extends State<WebTalentPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Talent', style: Theme.of(context).textTheme.headlineMedium),
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                'Talent',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
             const SizedBox(height: 14),
             SegmentedButton<bool>(
               segments: const [

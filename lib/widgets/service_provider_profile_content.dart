@@ -200,7 +200,7 @@ class _ProfileContentState extends State<ServiceProviderProfileContent> {
             ),
           section(s.info, info),
           section(s.photos, widget.photos),
-          section(s.servicesReviews, widget.reviews),
+          WebPanel(child: widget.reviews),
         ],
       );
       final side = section(s.contacts, widget.contacts);
@@ -359,7 +359,12 @@ class ServiceProviderContacts extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Theme.of(context).textTheme.labelLarge),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
               _contactText(context, value, open),
               if (hidden)
                 Text(

@@ -12,6 +12,7 @@ import '../services/job_taxonomy_service.dart';
 import '../services/job_matching_service.dart';
 import '../services/ask_stroyka_service.dart';
 import 'filter_sheet.dart';
+import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/job_card.dart';
 import '../widgets/job_pagination.dart';
@@ -290,7 +291,7 @@ class _JobListScreenState extends State<JobListScreen> {
             : mobileStrings(context).saveJob,
         icon: Icon(
           isSaved ? Icons.favorite : Icons.favorite_border,
-          color: isSaved ? Colors.red : Colors.grey,
+          color: isSaved ? Colors.red : AppColors.action,
         ),
         onPressed: () => toggleSavedJob(job, isSaved),
       ),
@@ -318,10 +319,14 @@ class _JobListScreenState extends State<JobListScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: Text(mobileStrings(context).jobs),
+        titleSpacing: 4,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(mobileStrings(context).jobs),
+        ),
         leadingWidth: widget.onOpenOpportunities == null
             ? null
-            : (AskStroykaFeature.enabled ? 112 : 56),
+            : (AskStroykaFeature.enabled ? 96 : 48),
         leading: widget.onOpenOpportunities == null
             ? (AskStroykaFeature.enabled
                 ? IconButton(
@@ -428,6 +433,7 @@ class _JobListScreenState extends State<JobListScreen> {
 
                           final searchField = SmartJobSearchField(
                             compactHeight: 48,
+                            hintText: mobileStrings(context).searchRoleCompany,
                             selectedRoles: selectedRoles,
                             query: searchQuery,
                             filters: searchFilters,
@@ -590,11 +596,13 @@ class _JobListScreenState extends State<JobListScreen> {
                                           physics:
                                               const AlwaysScrollableScrollPhysics(),
                                           children: [
-                                            SizedBox(
-                                              height: MediaQuery.sizeOf(context)
-                                                      .height *
-                                                  0.42,
-                                              child: Center(
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 24,
+                                                  ),
+                                              child: StroykaSurface(
                                                 child: Column(
                                                   mainAxisSize:
                                                       MainAxisSize.min,

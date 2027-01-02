@@ -3417,8 +3417,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         ],
 
         buildPortfolioPreview(),
-
-        const SizedBox(height: 100),
       ],
     );
   }
@@ -3429,12 +3427,19 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(firstProfileCreation
-            ? mobileStrings(context).registration
-            : mobileStrings(context).profile),
+        titleSpacing: 4,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            firstProfileCreation
+                ? mobileStrings(context).registration
+                : mobileStrings(context).profile,
+          ),
+        ),
         actions: [
           if (firstProfileCreation)
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: loading ? null : cancelRegistration,
               child: Text(mobileStrings(context).cancel),
             ),
@@ -3450,7 +3455,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(12, 12, 12, 110 + keyboardInset),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -3788,6 +3793,8 @@ class _PhoneSmsVerificationDialogState
   Widget build(BuildContext context) {
     final busy = sendingCode || verifyingCode;
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(16),
       title: Text(mobileStrings(context).verifyYourPhone),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -3896,6 +3903,8 @@ class _AvatarCropDialogState extends State<_AvatarCropDialog> {
     final cropSize = math.min(screenWidth - 80, 300).toDouble();
 
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(16),
       title: Text(mobileStrings(context).positionAvatar),
       content: Column(
         mainAxisSize: MainAxisSize.min,

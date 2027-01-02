@@ -73,7 +73,7 @@ class _VacancyImportPreviewScreenState
         minLines: minLines,
         maxLines: 8,
         decoration: InputDecoration(
-          labelText: label,
+          label: Text(label, maxLines: 2),
           alignLabelWithHint: true,
         ),
       ),
@@ -132,10 +132,18 @@ class _VacancyImportPreviewScreenState
     final suggestedRole = widget.parsedVacancy.suggestedRole;
 
     return Scaffold(
-      appBar: AppBar(title: Text(mobileStrings(context).previewImportedJob)),
+      appBar: AppBar(
+        titleSpacing: 4,
+        title: Text(
+          mobileStrings(context).previewImportedJob,
+          maxLines: 2,
+          style: const TextStyle(fontSize: 18, height: 1.15),
+        ),
+      ),
       body: StroykaScreenBody(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
           children: [
             StroykaSurface(
               padding: const EdgeInsets.all(14),
@@ -156,9 +164,12 @@ class _VacancyImportPreviewScreenState
                   if (suggestedRole != null &&
                       suggestedRole.trim().isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    AppChip.status(
+                    Text(
                       "Suggested role: $suggestedRole",
-                      color: AppColors.greenDark,
+                      style: AppTypography.body.copyWith(
+                        color: AppColors.greenDark,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -208,7 +219,10 @@ class _VacancyImportPreviewScreenState
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () => Navigator.pop(context, currentValue()),
-              child: Text(mobileStrings(context).applyParsed),
+              child: Text(
+                mobileStrings(context).applyParsed,
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),

@@ -104,6 +104,13 @@ class _WebNotificationsPageState extends State<WebNotificationsPage> {
                               onOpen: () => _routeSelected(selected!),
                             ),
                     );
+                    if (notifications.isEmpty && selected == null) {
+                      return state == null ||
+                              state.loading ||
+                              state.error != null
+                          ? list
+                          : detail;
+                    }
                     if (compact) {
                       return WebCompactDetailView(
                         showDetail: compactDetailVisible && selected != null,
@@ -206,9 +213,7 @@ class _NotificationList extends StatelessWidget {
     if (loading && notifications.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (notifications.isEmpty) {
-      return const Center(child: Text('No notifications yet'));
-    }
+    if (notifications.isEmpty) return const SizedBox.shrink();
     return ListView.separated(
       itemCount: notifications.length,
       separatorBuilder: (_, __) => const Divider(height: 1),

@@ -87,13 +87,25 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     final content = Scaffold(
       backgroundColor: widget.webFramed ? Colors.transparent : null,
       appBar: AppBar(
-        leadingWidth: 96,
+        backgroundColor: widget.webFramed ? null : AppColors.navy,
+        foregroundColor: widget.webFramed ? null : Colors.white,
+        leadingWidth: 104,
+        titleSpacing: 4,
         leading: TextButton.icon(
           onPressed: goBack,
+          style: TextButton.styleFrom(
+            foregroundColor: widget.webFramed ? AppColors.navy : Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            shape: const RoundedRectangleBorder(),
+          ),
           icon: const Icon(Icons.arrow_back),
           label: Text(mobileStrings(context).back),
         ),
-        title: Text(mobileStrings(context).passwordRecovery),
+        title: Text(
+          mobileStrings(context).passwordRecovery,
+          maxLines: 2,
+          style: const TextStyle(fontSize: 18, height: 1.15),
+        ),
       ),
       body: StroykaScreenBody(
         child: ListView(

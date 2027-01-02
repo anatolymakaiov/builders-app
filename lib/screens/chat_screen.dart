@@ -2633,6 +2633,7 @@ class _ChatScreenState extends State<ChatScreen> {
           asset: AppAssets.backgroundWorkersCity,
           child: Scaffold(
             appBar: AppBar(
+              titleSpacing: 4,
               title: InkWell(
                 onTap: () => ChatProfileNavigationService.openFromChat(
                   context,
@@ -2643,13 +2644,20 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 18),
+                    ),
                     Text(
                       isTyping
                           ? mobileStrings(context).typing
                           : isOnline
                           ? mobileStrings(context).online
                           : formatLastSeen(lastSeen),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12),
                     ),
                   ],
@@ -2682,7 +2690,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   Expanded(
                     child: messages.isEmpty
-                        ? Center(child: Text(mobileStrings(context).noMessages))
+                        ? StroykaNotice(mobileStrings(context).noMessages)
                         : ListView.builder(
                             controller: scrollController,
                             reverse: true,
@@ -2773,7 +2781,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         decoration: BoxDecoration(
                                           color: isMe
                                               ? AppColors.surfaceAlt
-                                              : Colors.grey.shade200,
+                                              : AppColors.surface,
                                           borderRadius: BorderRadius.circular(
                                             8,
                                           ),
@@ -2792,7 +2800,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                                     .messageDeleted,
                                                 style: const TextStyle(
                                                   fontStyle: FontStyle.italic,
-                                                  color: Colors.grey,
+                                                  color: AppColors.muted,
                                                 ),
                                               ),
                                             if (!deletedForEveryone &&
@@ -2877,7 +2885,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                                         .edited,
                                                     style: const TextStyle(
                                                       fontSize: 10,
-                                                      color: Colors.grey,
+                                                      color: AppColors.muted,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 4),
@@ -2926,7 +2934,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.14),
+                        color: Color.alphaBlend(
+                          AppColors.warning.withValues(alpha: 0.10),
+                          AppColors.surface,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: AppColors.warning.withValues(alpha: 0.4),
@@ -3119,6 +3130,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   asset: AppAssets.backgroundWorkersCity,
                   child: Scaffold(
                     appBar: AppBar(
+                      titleSpacing: 4,
                       title: InkWell(
                         onTap: () => ChatProfileNavigationService.openFromChat(
                           context,
@@ -3129,13 +3141,20 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(name),
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 18),
+                            ),
                             Text(
                               isTyping
                                   ? mobileStrings(context).typing
                                   : isOnline
                                   ? mobileStrings(context).online
                                   : formatLastSeen(lastSeen),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12),
                             ),
                           ],
@@ -3289,7 +3308,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                               decoration: BoxDecoration(
                                                 color: isMe
                                                     ? AppColors.surfaceAlt
-                                                    : Colors.grey.shade200,
+                                                    : AppColors.surface,
                                                 borderRadius:
                                                     BorderRadius.circular(8),
                                               ),
@@ -3308,7 +3327,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                                       style: const TextStyle(
                                                         fontStyle:
                                                             FontStyle.italic,
-                                                        color: Colors.grey,
+                                                        color: AppColors.muted,
                                                       ),
                                                     ),
                                                   if (!deletedForEveryone &&
@@ -3460,8 +3479,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(
-                                  alpha: 0.14,
+                                color: Color.alphaBlend(
+                                  AppColors.warning.withValues(alpha: 0.10),
+                                  AppColors.surface,
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(

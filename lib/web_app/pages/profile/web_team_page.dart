@@ -218,11 +218,12 @@ class _WebTeamPageState extends State<WebTeamPage> {
   }
 
   Widget _teamHeader(WebTeamData team) {
+    final compact = MediaQuery.sizeOf(context).width < WebBreakpoints.narrow;
     return WebPanel(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        height: 310,
+        height: compact ? 206 : 310,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -252,18 +253,18 @@ class _WebTeamPageState extends State<WebTeamPage> {
               ),
             ),
             Positioned(
-              left: WebSpacing.xxl,
-              right: WebSpacing.xxl,
-              bottom: WebSpacing.xl,
+              left: compact ? 14 : WebSpacing.xxl,
+              right: compact ? 14 : WebSpacing.xxl,
+              bottom: compact ? 14 : WebSpacing.xl,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   WebCircleImage(
                     url: team.avatarUrl,
-                    size: 148,
+                    size: compact ? 68 : 148,
                     fallbackIcon: Icons.groups_2_outlined,
                   ),
-                  const SizedBox(width: WebSpacing.xl),
+                  SizedBox(width: compact ? 12 : WebSpacing.xl),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -273,9 +274,9 @@ class _WebTeamPageState extends State<WebTeamPage> {
                           team.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 32,
+                            fontSize: compact ? 20 : 32,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0,
                           ),

@@ -453,7 +453,11 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(mobileStrings(context).applications),
+        titleSpacing: 4,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(mobileStrings(context).applications),
+        ),
         leading: widget.onOpenOpportunities == null
             ? null
             : IconButton(
@@ -490,8 +494,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                   }
 
                   if (!snapshot.hasData) {
-                    return Center(
-                        child: Text(mobileStrings(context).loadError));
+                    return StroykaNotice(mobileStrings(context).loadError);
                   }
 
                   final filteredApps = snapshot.data!.where((doc) {
@@ -536,10 +539,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                           onRefresh: refreshApplications,
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            children: [
-                              const SizedBox(height: 220),
-                              Center(child: Text(emptyText)),
-                            ],
+                            children: [StroykaNotice(emptyText)],
                           ),
                         )
                       : RefreshIndicator(

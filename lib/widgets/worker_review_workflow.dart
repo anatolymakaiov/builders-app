@@ -269,6 +269,7 @@ class _EmployerReviewRequestDialogState
       builder: (context, snapshot) {
         final item = snapshot.data;
         return AlertDialog(
+          insetPadding: const EdgeInsets.all(16),
           title: Text(mobileStrings(context).employerReview),
           content: SizedBox(
             width: 520,
@@ -308,7 +309,7 @@ class _EmployerReviewRequestDialogState
           Text(item.jobTitle),
           const SizedBox(height: 16),
           if (employerResponding) ...[
-            Row(
+            Wrap(
               children: List.generate(
                 5,
                 (index) => IconButton(

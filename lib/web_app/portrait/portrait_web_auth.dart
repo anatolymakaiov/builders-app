@@ -258,7 +258,9 @@ class _PortraitWebPasswordLoginState extends State<PortraitWebPasswordLogin> {
                           icon: const Icon(Icons.arrow_back),
                           label: const Text('Back'),
                           style: TextButton.styleFrom(
-                              foregroundColor: Colors.white),
+                              foregroundColor: Colors.white,
+                              backgroundColor: AppColors.navigation.withValues(alpha: 0.82),
+                              minimumSize: const Size(44, 44)),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -307,11 +309,18 @@ class _PortraitWebPasswordLoginState extends State<PortraitWebPasswordLogin> {
                                     )
                                   : const Text('Sign in'),
                             ),
+                            const SizedBox(height: 8),
                             TextButton(
+                              style: TextButton.styleFrom(
+                                side: BorderSide.none,
+                                minimumSize: const Size(44, 44),
+                              ),
                               onPressed: loading ? null : _openRecovery,
                               child: const Text('Forgot password?'),
                             ),
+                            const SizedBox(height: 6),
                             OutlinedButton(
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
                               onPressed: loading ? null : _openRegistration,
                               child: const Text('Registration'),
                             ),

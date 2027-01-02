@@ -187,6 +187,21 @@ class _WebProfilePageState extends State<WebProfilePage> {
                   role: viewedRole,
                   ownProfile: ownProfile,
                   onBack: widget.onClose,
+                  services:
+                      ownProfile &&
+                          !held &&
+                          !widget.adminPreview &&
+                          (isWorker || isEmployer)
+                      ? ServiceDirectoryEntry(
+                          key: ValueKey('services:$viewedUserId'),
+                          uid: viewedUserId,
+                          inProfileToolbar: true,
+                          iconOnly:
+                              isPortraitWebPresentation(context) ||
+                              MediaQuery.sizeOf(context).width <
+                                  WebBreakpoints.narrow,
+                        )
+                      : null,
                   onEdit: ownProfile && !held
                       ? () => _openEditProfile(current)
                       : null,
@@ -220,13 +235,6 @@ class _WebProfilePageState extends State<WebProfilePage> {
                       : null,
                   mediaBusy: mediaBusy,
                 ),
-                if (ownProfile &&
-                    !held &&
-                    !widget.adminPreview &&
-                    (isWorker || isEmployer))
-                  ServiceDirectoryEntry(
-                      key: ValueKey('services:$viewedUserId'),
-                      uid: viewedUserId),
                 if (ownProfile && isWorker && !held)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -530,6 +538,7 @@ class _ProfileHeader extends StatelessWidget {
     this.onEdit,
     this.onChangeAvatar,
     this.onChangeHeader,
+    this.services,
     this.onSwitchAccount,
     this.onAvailabilityChanged,
   });
@@ -542,6 +551,7 @@ class _ProfileHeader extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onChangeAvatar;
   final VoidCallback? onChangeHeader;
+  final Widget? services;
   final VoidCallback? onSwitchAccount;
   final VoidCallback? onAvailabilityChanged;
 
@@ -556,6 +566,7 @@ class _ProfileHeader extends StatelessWidget {
         onEdit: onEdit,
         onChangeAvatar: onChangeAvatar,
         onChangeHeader: onChangeHeader,
+        services: services,
         onSwitchAccount: onSwitchAccount,
         onAvailabilityChanged: onAvailabilityChanged,
       );
@@ -569,6 +580,7 @@ class _ProfileHeader extends StatelessWidget {
         onEdit: onEdit,
         onChangeAvatar: onChangeAvatar,
         onChangeHeader: onChangeHeader,
+        services: services,
         onSwitchAccount: onSwitchAccount,
       );
     }
@@ -616,11 +628,15 @@ class _ProfileHeader extends StatelessWidget {
                       ),
               ),
               Positioned(
+                left: onBack == null ? 14 : 78,
                 right: small ? 14 : 22,
                 top: 22,
                 child: Wrap(
-                  spacing: 10,
+                  alignment: WrapAlignment.end,
+                  spacing: small ? 4 : 10,
+                  runSpacing: 6,
                   children: [
+                    if (services != null) services!,
                     if (onChangeHeader != null)
                       if (small)
                         IconButton.filledTonal(
@@ -652,11 +668,18 @@ class _ProfileHeader extends StatelessWidget {
                           label: const Text('Edit profile'),
                         ),
                     if (onSwitchAccount != null)
-                      FilledButton.tonalIcon(
-                        onPressed: onSwitchAccount,
-                        icon: const Icon(Icons.swap_horiz),
-                        label: const Text('Switch Account'),
-                      ),
+                      if (small)
+                        IconButton.filledTonal(
+                          onPressed: onSwitchAccount,
+                          tooltip: 'Switch Account',
+                          icon: const Icon(Icons.swap_horiz),
+                        )
+                      else
+                        FilledButton.tonalIcon(
+                          onPressed: onSwitchAccount,
+                          icon: const Icon(Icons.swap_horiz),
+                          label: const Text('Switch Account'),
+                        ),
                   ],
                 ),
               ),

@@ -141,8 +141,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Message'), findsOneWidget);
-      expect(find.byTooltip('Report provider'), findsOneWidget);
+      for (final label in ['Message', 'Report provider']) {
+        final action = find.byTooltip(label);
+        expect(action, findsOneWidget);
+        expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(44));
+      }
       expect(
         tester
             .widget<CircleAvatar>(find.byType(CircleAvatar).first)
@@ -245,6 +248,47 @@ void main() {
       expect(find.byType(ServiceDirectoryPage), findsNothing);
     },
   );
+
+  testWidgets('compact profile toolbar opens Services for the current UID', (
+    tester,
+  ) async {
+    size(tester, 320);
+    final ids = StreamController<String?>.broadcast();
+    addTearDown(ids.close);
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          appBar: AppBar(
+            actions: [
+              ServiceDirectoryEntry(
+                uid: 'worker',
+                iconOnly: true,
+                mobileCatalogue: true,
+                repository: _Repo(),
+                catalogue: testCatalogue,
+                authIds: ids.stream,
+              ),
+              for (final icon in [Icons.support, Icons.edit, Icons.logout])
+                IconButton(onPressed: () {}, icon: Icon(icon)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final services = find.byTooltip('Services');
+    expect(
+      tester.getRect(find.byType(AppBar)).contains(tester.getCenter(services)),
+      isTrue,
+    );
+    await tester.tap(services);
+    await tester.pumpAndSettle();
+    expect(find.byType(ServiceDirectoryPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    ids.add('employer');
+    await tester.pumpAndSettle();
+    expect(find.byType(ServiceDirectoryPage), findsNothing);
+  });
 
   testWidgets('closed feature has no entry action', (tester) async {
     await tester.pumpWidget(

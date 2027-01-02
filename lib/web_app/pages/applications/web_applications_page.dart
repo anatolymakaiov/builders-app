@@ -1040,16 +1040,18 @@ class _ApplicationHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatarUrl = role == 'worker' ? item.companyLogoUrl : item.avatarUrl;
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final status = _StatusChip(status: item.status, role: role);
     if (role == 'worker') {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           WebCircleImage(
             url: avatarUrl,
-            size: 72,
+            size: compact ? 48 : 72,
             fallbackIcon: Icons.business_outlined,
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: compact ? 10 : 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1083,6 +1085,8 @@ class _ApplicationHeader extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    if (compact) status,
+                    if (compact && actions != null) actions!,
                     _ApplicationFactChip(label: item.workFormat),
                     if (item.rateLabel != null)
                       _ApplicationFactChip(label: item.rateLabel!),
@@ -1108,17 +1112,16 @@ class _ApplicationHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _StatusChip(status: item.status, role: role),
-              if (actions != null) ...[
-                const SizedBox(height: 10),
-                actions!,
+          if (!compact) ...[
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                status,
+                if (actions != null) ...[const SizedBox(height: 10), actions!],
               ],
-            ],
-          ),
+            ),
+          ],
         ],
       );
     }
@@ -1127,14 +1130,14 @@ class _ApplicationHeader extends StatelessWidget {
       children: [
         WebCircleImage(
           url: avatarUrl,
-          size: 72,
+          size: compact ? 48 : 72,
           fallbackIcon: role == 'worker'
               ? Icons.business_outlined
               : item.isTeam
                   ? Icons.groups_2_outlined
                   : Icons.person_outline,
         ),
-        const SizedBox(width: 16),
+        SizedBox(width: compact ? 10 : 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1154,6 +1157,7 @@ class _ApplicationHeader extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  if (compact) status,
                   if (item.activityAt != null)
                     _MetaChip(
                       icon: Icons.schedule_outlined,
@@ -1175,7 +1179,7 @@ class _ApplicationHeader extends StatelessWidget {
             ],
           ),
         ),
-        _StatusChip(status: item.status, role: role),
+        if (!compact) status,
       ],
     );
   }
@@ -2156,7 +2160,7 @@ class _MetaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: WebTheme.muted),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 12)),
+          Flexible(child: Text(label, style: const TextStyle(fontSize: 12))),
         ],
       ),
     );

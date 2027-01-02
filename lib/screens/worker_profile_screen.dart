@@ -1493,12 +1493,13 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     final useTeamReturn = openedFromTeam;
     final showOwnProfileControls = isMyProfile && !useTeamReturn;
 
-    return Scaffold(
+    Widget frame(Widget body, {Widget? services}) => Scaffold(
       resizeToAvoidBottomInset: false,
       drawer: showOwnProfileControls
           ? const ProfileHamburgerMenu(role: "worker")
           : null,
       appBar: AppBar(
+        leadingWidth: showOwnProfileControls ? 48 : null,
         centerTitle: !showOwnProfileControls,
         titleSpacing: showOwnProfileControls ? 0 : null,
         leading: useTeamReturn
@@ -1527,6 +1528,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
               )
             : Text(mobileStrings(context).workerProfile),
         actions: [
+          if (services != null) services,
           if (showOwnProfileControls) ...[
             IconButton(
               tooltip: mobileStrings(context).support,
@@ -1536,7 +1538,8 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
 
             /// ✏️ EDIT
             IconButton(
-              icon: const Icon(Icons.edit),
+              tooltip: mobileStrings(context).editProfile,
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 final saved = await Navigator.push<bool>(
                   context,
@@ -1554,6 +1557,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
 
             /// 🚪 LOGOUT
             IconButton(
+              tooltip: mobileStrings(context).logout,
               icon: const Icon(Icons.logout),
               onPressed: () async {
                 await NotificationService.signOutWithServiceDeviceRelease();
@@ -1573,11 +1577,17 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
           ],
         ],
       ),
-      body: StreamBuilder<Map<String, dynamic>>(
+      body: body,
+    );
+
+    return StreamBuilder<Map<String, dynamic>>(
         stream: _watchProfile(currentUser?.uid, isMyProfile),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return frame(StroykaNotice(mobileStrings(context).loadError));
+          }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return frame(const Center(child: CircularProgressIndicator()));
           }
 
           final result = snapshot.data!;
@@ -1615,7 +1625,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
           }
 
           if (profileHeld && !isMyProfile && !isAdminViewer) {
-            return StroykaScreenBody(
+            return frame(StroykaScreenBody(
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -1636,10 +1646,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                   ),
                 ),
               ),
-            );
+            ));
           }
 
-          return DefaultTabController(
+          final tabs = DefaultTabController(
             length: isMyProfile ? 5 : 4,
             child: StroykaScreenBody(
               child: Column(
@@ -1692,27 +1702,18 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                     avatarUrl: photo is String ? photo : null,
                     headerImageUrl: headerImage,
                     fallbackIcon: Icons.person,
-                    leftBottomAction: isMyProfile && !profileHeld
-                        ? ServiceDirectoryEntry(
-                            key: ValueKey('services:$userId'),
-                            uid: userId,
-                            iconOnly: true,
-                            mobileCatalogue: true,
-                            initialLocality:
-                                (data['postcode'] ?? data['townCity'] ?? location)
-                                    .toString())
-                        : !isMyProfile && currentRole == "employer"
-                            ? ProfileCommunicationService.circleAction(
-                                icon: Icons.phone,
-                                tooltip: mobileStrings(context).callWorker,
-                                onPressed: () =>
-                                    ProfileCommunicationService.callPhone(
-                                  context,
-                                  profileData: data,
-                                  phone: phone?.toString(),
-                                ),
-                              )
-                            : null,
+                    leftBottomAction: !isMyProfile && currentRole == "employer"
+                        ? ProfileCommunicationService.circleAction(
+                            icon: Icons.phone,
+                            tooltip: mobileStrings(context).callWorker,
+                            onPressed: () =>
+                                ProfileCommunicationService.callPhone(
+                              context,
+                              profileData: data,
+                              phone: phone?.toString(),
+                            ),
+                          )
+                        : null,
                     rightBottomAction: !isMyProfile && currentUser != null
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,
@@ -1891,8 +1892,21 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
               ),
             ),
           );
+          return frame(
+            tabs,
+            services: isMyProfile && !profileHeld
+                ? ServiceDirectoryEntry(
+                    key: ValueKey('services:$userId'),
+                    uid: userId,
+                    iconOnly: true,
+                    mobileCatalogue: true,
+                    initialLocality:
+                        (data['postcode'] ?? data['townCity'] ?? location)
+                            .toString(),
+                  )
+                : null,
+          );
         },
-      ),
     );
   }
 }

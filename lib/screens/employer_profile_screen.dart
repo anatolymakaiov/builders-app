@@ -412,10 +412,11 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
       _profileStream = SafeProfileService().profile(widget.userId).snapshots();
     }
 
-    return Scaffold(
+    Widget frame(Widget body, {Widget? services}) => Scaffold(
       resizeToAvoidBottomInset: false,
       drawer: isMyCompany ? const ProfileHamburgerMenu(role: "employer") : null,
       appBar: AppBar(
+        leadingWidth: isMyCompany ? 48 : null,
         centerTitle: !isMyCompany,
         titleSpacing: isMyCompany ? 0 : null,
         leading: isMyCompany
@@ -440,6 +441,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
               )
             : Text(mobileStrings(context).companyProfile),
         actions: [
+          if (services != null) services,
           if (isMyCompany) ...[
             IconButton(
               tooltip: mobileStrings(context).support,
@@ -447,7 +449,8 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
               onPressed: () => SupportRequestService.showSupportDialog(context),
             ),
             IconButton(
-              icon: const Icon(Icons.edit),
+              tooltip: mobileStrings(context).editProfile,
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 final saved = await Navigator.push<bool>(
                   context,
@@ -463,6 +466,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
               },
             ),
             IconButton(
+              tooltip: mobileStrings(context).logout,
               icon: const Icon(Icons.logout),
               onPressed: () async {
                 await NotificationService.signOutWithServiceDeviceRelease();
@@ -484,15 +488,21 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
           ],
         ],
       ),
-      body: StreamBuilder<DocumentSnapshot>(
+      body: body,
+    );
+
+    return StreamBuilder<DocumentSnapshot>(
         stream: _profileStream,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return frame(StroykaNotice(mobileStrings(context).loadError));
+          }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return frame(const Center(child: CircularProgressIndicator()));
           }
 
           if (!snapshot.data!.exists) {
-            return Center(child: Text(mobileStrings(context).companyNotFound));
+            return frame(Center(child: Text(mobileStrings(context).companyNotFound)));
           }
 
           final data = snapshot.data!.data() as Map<String, dynamic>;
@@ -568,7 +578,7 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
           }
 
           if (profileHeld && !isMyCompany && !isAdminViewer) {
-            return StroykaScreenBody(
+            return frame(StroykaScreenBody(
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -589,10 +599,10 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                   ),
                 ),
               ),
-            );
+            ));
           }
 
-          return DefaultTabController(
+          final tabs = DefaultTabController(
             length: tabCount,
             initialIndex: initialTab,
             child: StroykaScreenBody(
@@ -645,15 +655,6 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
                     avatarUrl: logo.isEmpty ? null : logo,
                     headerImageUrl: headerImage.isEmpty ? null : headerImage,
                     fallbackIcon: Icons.business,
-                    leftBottomAction: isMyCompany && !profileHeld
-                        ? ServiceDirectoryEntry(
-                            key: ValueKey('services:${widget.userId}'),
-                            uid: widget.userId,
-                            iconOnly: true,
-                            mobileCatalogue: true,
-                            initialLocality: _firstProfileText(data,
-                                const ['postcode', 'townCity', 'city', 'location']))
-                        : null,
                     rightBottomAction: !isMyCompany
                         ? ProfileCommunicationService.circleAction(
                             icon: Icons.chat_bubble_outline,
@@ -856,8 +857,20 @@ class _EmployerProfileScreenState extends State<EmployerProfileScreen> {
               ),
             ),
           );
+          return frame(
+            tabs,
+            services: isMyCompany && !profileHeld
+                ? ServiceDirectoryEntry(
+                    key: ValueKey('services:${widget.userId}'),
+                    uid: widget.userId,
+                    iconOnly: true,
+                    mobileCatalogue: true,
+                    initialLocality: _firstProfileText(data,
+                        const ['postcode', 'townCity', 'city', 'location']),
+                  )
+                : null,
+          );
         },
-      ),
     );
   }
 }

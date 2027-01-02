@@ -28,6 +28,7 @@ import '../services/multi_account_service.dart';
 import '../services/service_conversation_repository.dart';
 import '../services/service_directory_repository.dart';
 import '../theme/app_profile_widgets.dart';
+import '../theme/app_colors.dart';
 import '../theme/stroyka_background.dart';
 import '../web_app/services/web_chat_media_service.dart';
 import '../web_app/services/web_media_pipeline.dart';
@@ -43,10 +44,11 @@ int _unread(_Row row) => row['unread'] as int? ?? 0;
 String _when(BuildContext context, Object? value, {bool date = true}) {
   if (value is! Timestamp) return '';
   final locale = Localizations.localeOf(context).languageCode;
-  final format = date
-      ? DateFormat.MMMd(locale).add_jm()
-      : DateFormat.jm(locale);
-  return format.format(value.toDate().toLocal());
+  final local = value.toDate().toLocal();
+  if (date) return DateFormat.MMMd(locale).add_jm().format(local);
+  return DateUtils.isSameDay(local, DateTime.now())
+      ? DateFormat.jm(locale).format(local)
+      : DateFormat.MMMd(locale).format(local);
 }
 
 Future<void> openServiceConversation(
@@ -189,9 +191,20 @@ class UnifiedServiceChatTile extends StatelessWidget {
         () => openServiceConversation(context, uid, doc.id),
       );
     return StroykaSurface(
-      margin: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       padding: EdgeInsets.zero,
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        horizontalTitleGap: 12,
+        titleTextStyle: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          color: AppColors.ink,
+        ),
+        subtitleTextStyle: const TextStyle(
+          fontSize: 14,
+          color: AppColors.muted,
+        ),
         leading: _ChatAvatar(
           row: row,
           bytes: row['isProvider'] == true
@@ -212,12 +225,20 @@ class UnifiedServiceChatTile extends StatelessWidget {
         ),
         trailing: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              _when(context, row['updatedAt']),
-              style: Theme.of(context).textTheme.labelSmall,
+            Tooltip(
+              message: _when(context, row['updatedAt']),
+              child: Text(
+                _when(context, row['updatedAt'], date: false),
+                style: const TextStyle(color: AppColors.action, fontSize: 12),
+              ),
             ),
-            if (_unread(row) > 0) Badge(label: Text('${_unread(row)}')),
+            if (_unread(row) > 0)
+              Badge(
+                backgroundColor: AppColors.action,
+                label: Text('${_unread(row)}'),
+              ),
           ],
         ),
         onTap: () => openServiceConversation(context, uid, doc.id),
@@ -606,6 +627,15 @@ class _InboxState extends State<ServiceConversationInbox> {
                                           category;
                                 }).length;
                                 return SegmentedButton<String>(
+                                  style: SegmentedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                   segments: [
                                     ButtonSegment(
                                       value: 'request',
@@ -721,11 +751,19 @@ class _InboxState extends State<ServiceConversationInbox> {
                           ),
                           onAction: (value) => _swipe(doc.id, row, value),
                           child: PaperCard(
+                            margin: const EdgeInsets.only(bottom: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: ListTile(
+                              contentPadding: const EdgeInsets.only(
+                                left: 12,
+                                right: 4,
+                                top: 4,
+                                bottom: 4,
+                              ),
+                              horizontalTitleGap: 12,
                               selected: split && _selected == doc.id,
                               onLongPress: () => _swipe(doc.id, row),
                               onTap: () => split
@@ -749,6 +787,10 @@ class _InboxState extends State<ServiceConversationInbox> {
                                 _label(row, 'peerName'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
                               ),
                               subtitle: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -759,6 +801,10 @@ class _InboxState extends State<ServiceConversationInbox> {
                                         : _service(row),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   Text(
                                     _label(row, 'lastMessage').isEmpty &&
@@ -767,36 +813,41 @@ class _InboxState extends State<ServiceConversationInbox> {
                                         : _label(row, 'lastMessage'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: unread > 0
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                    ),
                                   ),
-                                ],
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                  const SizedBox(height: 3),
+                                  Row(
                                     children: [
-                                      Text(
-                                        _when(context, row['updatedAt']),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall,
+                                      Flexible(
+                                        child: Text(
+                                          _when(context, row['updatedAt']),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
                                       ),
-                                      if (unread > 0)
+                                      if (unread > 0) ...[
+                                        const SizedBox(width: 8),
                                         Badge(
+                                          backgroundColor: AppColors.action,
                                           label: Text(
                                             unread > 99 ? '99+' : '$unread',
                                           ),
                                         ),
+                                      ],
                                     ],
                                   ),
-                                  IconButton(
-                                    tooltip: s.actions,
-                                    icon: const Icon(Icons.more_vert),
-                                    onPressed: () => _swipe(doc.id, row),
-                                  ),
                                 ],
+                              ),
+                              trailing: IconButton(
+                                tooltip: s.actions,
+                                icon: const Icon(Icons.more_vert),
+                                onPressed: () => _swipe(doc.id, row),
                               ),
                             ),
                           ),
@@ -810,11 +861,31 @@ class _InboxState extends State<ServiceConversationInbox> {
             if (!split) return list;
             return Row(
               children: [
-                SizedBox(width: 365, child: list),
+                SizedBox(width: box.maxWidth >= 1100 ? 420 : 365, child: list),
                 const VerticalDivider(width: 1),
                 Expanded(
                   child: _selected == null
-                      ? const SizedBox.shrink()
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.forum_outlined,
+                                size: 36,
+                                color: AppColors.action,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                loading
+                                    ? s.serviceChatClients
+                                    : visible.isEmpty
+                                    ? s.noChats
+                                    : s.openChat,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ],
+                          ),
+                        )
                       : ServiceConversationPage(
                           key: ValueKey(_selected),
                           uid: widget.uid,
@@ -863,7 +934,7 @@ class _ChatAvatar extends StatelessWidget {
               backgroundImage: MemoryImage(snapshot.data!),
             )
           : StroykaAvatar(
-              size: 52,
+              size: 48,
               imageUrl: _label(row, 'peerAvatar'),
               fallbackIcon: row['isProvider'] == true
                   ? Icons.person_outline
@@ -2078,7 +2149,7 @@ class _ConversationState extends State<ServiceConversationPage> {
                   IconButton.filled(
                     tooltip: s.attachFiles,
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xff22855b),
+                      backgroundColor: AppColors.navy,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: _busy || _recording || _recordBusy
@@ -2124,9 +2195,8 @@ class _ConversationState extends State<ServiceConversationPage> {
                     ),
                   IconButton.filled(
                     style: IconButton.styleFrom(
-                      backgroundColor: Colors.white70,
-                      foregroundColor: const Color(0xff11334d),
-                      side: const BorderSide(color: Colors.blueGrey),
+                      backgroundColor: AppColors.action,
+                      foregroundColor: Colors.white,
                     ),
                     tooltip: s.send,
                     onPressed: _busy || _recordBusy

@@ -75,10 +75,16 @@ class _FilterSheetState extends State<FilterSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        height: widget.showDistance ? 590 : 390,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             /// HEADER
@@ -86,21 +92,14 @@ class _FilterSheetState extends State<FilterSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  widget.title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Expanded(
+                  child: Text(widget.title, style: AppTypography.sectionTitle),
                 ),
+                const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: resetFilters,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: Colors.black87,
-                  ),
                   child: Text(mobileStrings(context).reset),
-                )
+                ),
               ],
             ),
 
@@ -116,13 +115,21 @@ class _FilterSheetState extends State<FilterSheet> {
             const SizedBox(height: 8),
 
             DropdownButtonFormField<String>(
+              isExpanded: true,
+              menuMaxHeight: 320,
+              borderRadius: BorderRadius.circular(8),
               initialValue: trades.contains(trade) ? trade : "All",
               items: trades
-                  .map((item) => DropdownMenuItem(
-                        value: item,
-                        child: Text(
-                            item == 'All' ? mobileStrings(context).all : item),
-                      ))
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item,
+                      child: Text(
+                        item == 'All' ? mobileStrings(context).all : item,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (value) {
                 if (value == null) return;
@@ -148,6 +155,9 @@ class _FilterSheetState extends State<FilterSheet> {
             const SizedBox(height: 8),
 
             DropdownButtonFormField<String>(
+              isExpanded: true,
+              menuMaxHeight: 320,
+              borderRadius: BorderRadius.circular(8),
               initialValue: jobType,
               items: [
                 DropdownMenuItem(
@@ -191,6 +201,7 @@ class _FilterSheetState extends State<FilterSheet> {
                   border: const StroykaInputBorder(),
                   hintText: "SW1A 1AA",
                   helperText: mobileStrings(context).distancePostcodeHelp,
+                  helperMaxLines: 3,
                 ),
               ),
 
@@ -227,7 +238,7 @@ class _FilterSheetState extends State<FilterSheet> {
               ),
             ],
 
-            const Spacer(),
+            const SizedBox(height: 16),
 
             /// APPLY BUTTON
 

@@ -290,10 +290,14 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
               future: accounts,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                    heightFactor: 2,
+                    child: CircularProgressIndicator(),
+                  );
                 }
                 if (snapshot.hasError) {
                   return Center(
+                    heightFactor: 1.5,
                     child: TextButton.icon(
                       onPressed: () =>
                           setState(() => accounts = _loadAccounts()),
@@ -454,6 +458,7 @@ class _AccountSwitcherState extends State<_AccountSwitcher> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(mobileStrings(context).loginExisting),
           content: SizedBox(
             width: 390,

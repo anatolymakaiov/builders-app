@@ -23,10 +23,10 @@ class StroykaInputField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: BlueprintDecorationPainter(
+      painter: const BlueprintDecorationPainter(
         fillColor: AppColors.surface,
-        lineColor: const Color(0xFF9FB4C1),
-        gridColor: const Color(0xFF1262B3),
+        lineColor: Color(0xFF9FB4C1),
+        gridColor: Color(0xFF1262B3),
         radius: 6,
         subtle: true,
       ),
@@ -45,9 +45,7 @@ class StroykaInputField extends StatelessWidget {
           ),
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: TextStyle(
-              color: const Color(0xFF142B3D).withValues(alpha: 0.5),
-            ),
+            hintStyle: const TextStyle(color: AppColors.muted),
             prefixIcon: prefixIcon != null
                 ? Icon(prefixIcon, color: const Color(0xFF142B3D))
                 : null,
@@ -83,10 +81,10 @@ class _StroykaDropdownState extends State<StroykaDropdown> {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: BlueprintDecorationPainter(
+      painter: const BlueprintDecorationPainter(
         fillColor: AppColors.surface,
-        lineColor: const Color(0xFF9FB4C1),
-        gridColor: const Color(0xFF1262B3),
+        lineColor: Color(0xFF9FB4C1),
+        gridColor: Color(0xFF1262B3),
         radius: 6,
         subtle: true,
       ),
@@ -100,6 +98,9 @@ class _StroykaDropdownState extends State<StroykaDropdown> {
           child: DropdownButton<String>(
             value: widget.value,
             isExpanded: true,
+            menuMaxHeight: 320,
+            borderRadius: BorderRadius.circular(8),
+            itemHeight: null,
             icon: const Icon(
               Icons.keyboard_arrow_down,
               color: Color(0xFF142B3D),

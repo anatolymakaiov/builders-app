@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/safe_profile_service.dart';
 
 import 'worker_profile_screen.dart';
+import '../theme/app_colors.dart';
 import '../theme/stroyka_background.dart';
 import '../widgets/app_cached_image.dart';
 
@@ -36,7 +37,7 @@ class HiredWorkersScreen extends StatelessWidget {
             final docs = snapshot.data!.docs;
 
             if (docs.isEmpty) {
-              return Center(child: Text(mobileStrings(context).noHiredWorkers));
+              return StroykaNotice(mobileStrings(context).noHiredWorkers);
             }
 
             return ListView.builder(
@@ -70,13 +71,9 @@ class HiredWorkersScreen extends StatelessWidget {
                           ),
                         );
                       },
-                      child: Container(
+                      child: StroykaSurface(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                         child: Row(
                           children: [
                             AppCachedCircleAvatar(
@@ -98,13 +95,17 @@ class HiredWorkersScreen extends StatelessWidget {
                                   if (trade.isNotEmpty)
                                     Text(
                                       trade,
-                                      style:
-                                          const TextStyle(color: Colors.grey),
+                                      style: const TextStyle(
+                                        color: AppColors.muted,
+                                      ),
                                     ),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.check_circle, color: Colors.green),
+                            const Icon(
+                              Icons.check_circle,
+                              color: AppColors.success,
+                            ),
                           ],
                         ),
                       ),

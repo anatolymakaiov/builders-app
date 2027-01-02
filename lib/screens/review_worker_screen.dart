@@ -41,16 +41,19 @@ class _ReviewWorkerScreenState extends State<ReviewWorkerScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(5, (index) {
-        return IconButton(
-          icon: Icon(
-            Icons.star,
-            color: index < rating ? Colors.orange : Colors.grey,
+        return Flexible(
+          child: IconButton(
+            tooltip: '${index + 1}/5',
+            icon: Icon(
+              index < rating ? Icons.star : Icons.star_border,
+              color: index < rating ? AppColors.action : AppColors.muted,
+            ),
+            onPressed: () {
+              setState(() {
+                rating = index + 1;
+              });
+            },
           ),
-          onPressed: () {
-            setState(() {
-              rating = index + 1;
-            });
-          },
         );
       }),
     );
@@ -59,40 +62,42 @@ class _ReviewWorkerScreenState extends State<ReviewWorkerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(mobileStrings(context).reviewWorker),
-      ),
+      appBar: AppBar(title: Text(mobileStrings(context).reviewWorker)),
       body: StroykaScreenBody(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Text(
-                mobileStrings(context).rateWorker,
-                style: const TextStyle(fontSize: 20),
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            StroykaSurface(
+              child: Column(
+                children: [
+                  Text(
+                    mobileStrings(context).rateWorker,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.sectionTitle,
+                  ),
+                  const SizedBox(height: 20),
+                  buildStars(),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: reviewController,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      labelText: mobileStrings(context).leaveReview,
+                      border: const StroykaInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: submitReview,
+                      child: Text(mobileStrings(context).submitReview),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              buildStars(),
-              const SizedBox(height: 20),
-              TextField(
-                controller: reviewController,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: mobileStrings(context).leaveReview,
-                  border: const StroykaInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: submitReview,
-                  child: Text(mobileStrings(context).submitReview),
-                ),
-              )
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

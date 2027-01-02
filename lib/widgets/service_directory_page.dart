@@ -28,7 +28,6 @@ import '../services/service_review_repository.dart';
 import '../services/service_taxonomy_repository.dart';
 import '../theme/app_theme.dart';
 import '../theme/stroyka_background.dart';
-import 'profile_circle_icon.dart';
 import 'service_provider_profile_content.dart';
 import 'service_conversation_views.dart';
 import 'service_review_views.dart';
@@ -39,6 +38,7 @@ class ServiceDirectoryEntry extends StatefulWidget {
     super.key,
     required this.uid,
     this.iconOnly = false,
+    this.inProfileToolbar = false,
     this.mobileCatalogue = false,
     this.initialLocality,
     this.repository,
@@ -47,6 +47,7 @@ class ServiceDirectoryEntry extends StatefulWidget {
   });
   final String uid;
   final bool iconOnly;
+  final bool inProfileToolbar;
   final bool mobileCatalogue;
   final String? initialLocality;
   final ServiceDirectoryRepository? repository;
@@ -102,13 +103,16 @@ class _EntryState extends State<ServiceDirectoryEntry> {
           ),
         ),
       );
-      const icon = Icon(Icons.home_repair_service_outlined);
-      if (widget.mobileCatalogue && widget.iconOnly) {
-        return IconButton(
-          tooltip: name,
+      const icon = Icon(Icons.handshake_outlined);
+      if (widget.inProfileToolbar && !widget.iconOnly) {
+        return FilledButton.tonalIcon(
           onPressed: open,
-          icon: const ProfileCircleIcon(Icons.handshake_outlined),
+          icon: icon,
+          label: Text(name),
         );
+      }
+      if (widget.mobileCatalogue && widget.iconOnly) {
+        return IconButton(tooltip: name, onPressed: open, icon: icon);
       }
       return widget.iconOnly
           ? IconButton.filledTonal(tooltip: name, onPressed: open, icon: icon)
@@ -683,14 +687,22 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       ),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        dense: true,
+        minVerticalPadding: 12,
+        horizontalTitleGap: 12,
         leading: Icon(switch (entry.rootId) {
           'accounting_tax' => Icons.calculate_outlined,
           'legal_support' => Icons.gavel_outlined,
           'training_certification' => Icons.school_outlined,
           _ => Icons.handshake_outlined,
         }, color: AppColors.navy),
-        title: Text(label, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
+        title: Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.navy),
         onTap: () => _chooseScope(entry),
       ),
@@ -717,6 +729,8 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       },
       child: Scaffold(
         appBar: AppBar(
+          backgroundColor: AppColors.navy,
+          foregroundColor: Colors.white,
           title: Text(s.servicesDirectory),
           leading: selected == null
               ? null
@@ -738,80 +752,101 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
             subtle: true,
           ),
           child: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    ChoiceChip(
-                      label: Text(s.servicesDirectoryLocal),
-                      selected: !_online,
-                      onSelected: (_) => _changeMode(false),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        ChoiceChip(
+                          backgroundColor: AppColors.surface,
+                          selectedColor: AppColors.action,
+                          checkmarkColor: Colors.white,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: !_online ? Colors.white : AppColors.ink,
+                          ),
+                          label: Text(s.servicesDirectoryLocal),
+                          selected: !_online,
+                          onSelected: (_) => _changeMode(false),
+                        ),
+                        ChoiceChip(
+                          backgroundColor: AppColors.surface,
+                          selectedColor: AppColors.action,
+                          checkmarkColor: Colors.white,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _online ? Colors.white : AppColors.ink,
+                          ),
+                          label: Text(s.servicesDirectoryOnline),
+                          selected: _online,
+                          onSelected: (_) => _changeMode(true),
+                        ),
+                      ],
                     ),
-                    ChoiceChip(
-                      label: Text(s.servicesDirectoryOnline),
-                      selected: _online,
-                      onSelected: (_) => _changeMode(true),
-                    ),
+                    section(selected?.name ?? s.servicesCategoryHeading),
+                    if (showChildren) ...[
+                      if (_loadingCatalogue) const LinearProgressIndicator(),
+                      if (_catalogueFailed)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonal(
+                            onPressed: _browse,
+                            child: Text(s.retry),
+                          ),
+                        ),
+                      for (final entry in _catalogueRows)
+                        _catalogueTile(entry, entry.name),
+                      if (_catalogueCursor != null && !_loadingCatalogue)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonal(
+                            onPressed: () => _browse(next: true),
+                            child: Text(s.servicesMore),
+                          ),
+                        ),
+                    ],
+                    if (selected != null) ...[
+                      section(s.servicesMatchingProviders),
+                      if (working) const LinearProgressIndicator(),
+                      if (!working && !_online && _origin == null)
+                        ListTile(
+                          tileColor: AppColors.surfaceAlt,
+                          leading: const Icon(Icons.place_outlined),
+                          title: Text(s.servicesDirectoryChoosePlace),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _openAdvanced,
+                        ),
+                      if (_searched && _error == null)
+                        Align(alignment: Alignment.centerLeft, child: _sortControl()),
+                      if (_error != null)
+                        Text(_error!, style: const TextStyle(color: Colors.white)),
+                      if (_searched && !working && _error == null && _rows.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            s.servicesMobileNoProviders,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      for (final row in _rows) _providerCard(row),
+                      if (_cursor != null && !working)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonal(
+                            onPressed: () => _search(append: true),
+                            child: Text(s.servicesMore),
+                          ),
+                        ),
+                    ],
                   ],
                 ),
-                section(selected?.name ?? s.servicesCategoryHeading),
-                if (showChildren) ...[
-                  if (_loadingCatalogue) const LinearProgressIndicator(),
-                  if (_catalogueFailed)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton.tonal(
-                        onPressed: _browse,
-                        child: Text(s.retry),
-                      ),
-                    ),
-                  for (final entry in _catalogueRows)
-                    _catalogueTile(entry, entry.name),
-                  if (_catalogueCursor != null && !_loadingCatalogue)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton.tonal(
-                        onPressed: () => _browse(next: true),
-                        child: Text(s.servicesMore),
-                      ),
-                    ),
-                ],
-                if (selected != null) ...[
-                  section(s.servicesMatchingProviders),
-                  if (working) const LinearProgressIndicator(),
-                  if (!working && !_online && _origin == null)
-                    ListTile(
-                      tileColor: AppColors.surfaceAlt,
-                      leading: const Icon(Icons.place_outlined),
-                      title: Text(s.servicesDirectoryChoosePlace),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _openAdvanced,
-                    ),
-                  if (_searched && _error == null) _sortControl(),
-                  if (_error != null)
-                    Text(_error!, style: const TextStyle(color: Colors.white)),
-                  if (_searched && !working && _error == null && _rows.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        s.servicesMobileNoProviders,
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  for (final row in _rows) _providerCard(row),
-                  if (_cursor != null && !working)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton.tonal(
-                        onPressed: () => _search(append: true),
-                        child: Text(s.servicesMore),
-                      ),
-                    ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
@@ -836,8 +871,14 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       appBar: kIsWeb
           ? null
           : AppBar(
-              title: Text(
-                _advanced ? s.servicesAdvancedSearch : s.servicesDirectory,
+              backgroundColor: AppColors.navy,
+              foregroundColor: Colors.white,
+              titleSpacing: 4,
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _advanced ? s.servicesAdvancedSearch : s.servicesDirectory,
+                ),
               ),
               actions: _advanced
                   ? [
@@ -852,8 +893,9 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: kIsWeb ? 1280 : 960),
+            constraints: const BoxConstraints(maxWidth: kIsWeb ? 1280 : 960),
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.all(16),
               children: [
                 if (kIsWeb)
@@ -1034,6 +1076,13 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                   runSpacing: 4,
                   children: [
                     ChoiceChip(
+                      backgroundColor: AppColors.surface,
+                      selectedColor: AppColors.action,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _online ? Colors.white : AppColors.ink,
+                      ),
                       label: Text(s.servicesDirectoryOnline),
                       selected: _online,
                       onSelected: _advanced
@@ -1044,6 +1093,13 @@ class _DirectoryState extends State<ServiceDirectoryPage> {
                             }),
                     ),
                     ChoiceChip(
+                      backgroundColor: AppColors.surface,
+                      selectedColor: AppColors.action,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: !_online ? Colors.white : AppColors.ink,
+                      ),
                       label: Text(s.servicesDirectoryLocal),
                       selected: !_online,
                       onSelected: _advanced
@@ -1508,7 +1564,14 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                     label: Text(s.message),
                                   ),
                                 ),
-                                SizedBox(
+                                if (MediaQuery.sizeOf(context).width <
+                                    WebBreakpoints.narrow)
+                                  IconButton.filledTonal(
+                                    onPressed: _report,
+                                    tooltip: s.servicesDirectoryReport,
+                                    icon: const Icon(Icons.flag_outlined),
+                                  )
+                                else SizedBox(
                                   height: WebToolbar.controlHeight,
                                   child: OutlinedButton.icon(
                                     onPressed: _report,
@@ -1529,14 +1592,12 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                               leftBottomAction: kIsWeb
                                   ? null
                                   : IconButton.filledTonal(
-                                      iconSize: 16,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                            width: 32,
-                                            height: 32,
-                                          ),
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.standard,
+                                      iconSize: 21,
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: AppColors.surface,
+                                        foregroundColor: AppColors.navy,
+                                        minimumSize: const Size.square(44),
+                                      ),
                                       tooltip: s.message,
                                       onPressed: () => _message(
                                         row,
@@ -1545,22 +1606,24 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                                       ),
                                       icon: const Icon(
                                         Icons.chat_bubble_outline,
+                                        color: AppColors.navy,
                                       ),
                                     ),
                               rightBottomAction: kIsWeb
                                   ? null
                                   : IconButton.filledTonal(
-                                      iconSize: 16,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                            width: 32,
-                                            height: 32,
-                                          ),
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.standard,
+                                      iconSize: 21,
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: AppColors.surface,
+                                        foregroundColor: AppColors.navy,
+                                        minimumSize: const Size.square(44),
+                                      ),
                                       tooltip: s.servicesDirectoryReport,
                                       onPressed: _report,
-                                      icon: const Icon(Icons.flag_outlined),
+                                      icon: const Icon(
+                                        Icons.flag_outlined,
+                                        color: AppColors.navy,
+                                      ),
                                     ),
                               privateAvatar: logo.hasData
                                   ? MemoryImage(logo.data!)
@@ -1588,73 +1651,82 @@ class _ProfileState extends State<ServiceDirectoryProfilePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (gallery.isEmpty) Text(s.noWorkPhotos),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final id in gallery.take(_galleryLimit))
-                              SizedBox.square(
-                                dimension: kIsWeb ? 132 : 96,
-                                child: FutureBuilder<Uint8List>(
-                                  future: _image(id),
-                                  builder: (_, snapshot) {
-                                    if (snapshot.hasError) {
-                                      return IconButton(
-                                        tooltip: s.retry,
-                                        icon: const Icon(Icons.refresh),
-                                        onPressed: () =>
-                                            setState(() => _images.remove(id)),
-                                      );
-                                    }
-                                    final bytes = snapshot.data;
-                                    if (bytes == null) {
-                                      return const Center(
-                                        child: CircularProgressIndicator(),
-                                      );
-                                    }
-                                    return InkWell(
-                                      onTap: () {
-                                        final photos = gallery.toList();
-                                        Navigator.push<void>(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => ChatPhotoViewer(
-                                              photos: [
-                                                for (final photo in photos)
-                                                  (retry) {
-                                                    if (retry)
-                                                      _images.remove(photo);
-                                                    return _image(photo)!;
-                                                  },
-                                              ],
-                                              start: photos.indexOf(id),
-                                              save: (i) async {
-                                                final data = await _image(
-                                                  photos[i],
-                                                )!;
-                                                if (mounted) {
-                                                  await saveChatFile(
-                                                    data,
-                                                    'photo-' +
-                                                        (i + 1).toString() +
-                                                        '.jpg',
-                                                    'image/jpeg',
-                                                  );
-                                                }
-                                              },
+                        LayoutBuilder(
+                          builder: (context, bounds) {
+                            final edge = ((bounds.maxWidth - 16) / 3).clamp(
+                              0.0,
+                              132.0,
+                            );
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final id in gallery.take(_galleryLimit))
+                                  SizedBox.square(
+                                    dimension: edge,
+                                    child: FutureBuilder<Uint8List>(
+                                      future: _image(id),
+                                      builder: (_, snapshot) {
+                                        if (snapshot.hasError) {
+                                          return IconButton(
+                                            tooltip: s.retry,
+                                            icon: const Icon(Icons.refresh),
+                                            onPressed: () => setState(
+                                              () => _images.remove(id),
                                             ),
+                                          );
+                                        }
+                                        final bytes = snapshot.data;
+                                        if (bytes == null) {
+                                          return const Center(
+                                            child: CircularProgressIndicator(),
+                                          );
+                                        }
+                                        return InkWell(
+                                          onTap: () {
+                                            final photos = gallery.toList();
+                                            Navigator.push<void>(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => ChatPhotoViewer(
+                                                  photos: [
+                                                    for (final photo in photos)
+                                                      (retry) {
+                                                        if (retry)
+                                                          _images.remove(photo);
+                                                        return _image(photo)!;
+                                                      },
+                                                  ],
+                                                  start: photos.indexOf(id),
+                                                  save: (i) async {
+                                                    final data = await _image(
+                                                      photos[i],
+                                                    )!;
+                                                    if (mounted) {
+                                                      await saveChatFile(
+                                                        data,
+                                                        'photo-' +
+                                                            (i + 1).toString() +
+                                                            '.jpg',
+                                                        'image/jpeg',
+                                                      );
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          child: Image.memory(
+                                            bytes,
+                                            fit: BoxFit.cover,
                                           ),
                                         );
                                       },
-                                      child: Image.memory(
-                                        bytes,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                          ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                         if (gallery.length > _galleryLimit)
                           TextButton(
@@ -1771,12 +1843,12 @@ class _PublicWebCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = MediaQuery.sizeOf(context).width < WebBreakpoints.narrow;
-    final size = small ? 112.0 : 150.0;
+    final size = small ? 72.0 : 150.0;
     return WebPanel(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        height: small ? 280 : 320,
+        height: small ? 224 : 320,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1797,9 +1869,9 @@ class _PublicWebCover extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: 22,
-              left: 22,
-              right: 22,
+              top: small ? 12 : 22,
+              left: small ? 12 : 22,
+              right: small ? 12 : 22,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1849,7 +1921,7 @@ class _PublicWebCover extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: small ? 26 : 34,
+                            fontSize: small ? 20 : 34,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

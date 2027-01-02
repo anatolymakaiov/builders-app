@@ -23,7 +23,7 @@ class StroykaButton extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      height: height ?? 48,
+      height: height,
       child: Opacity(
         opacity: enabled ? 1 : 0.48,
         child: Stack(
@@ -48,17 +48,20 @@ class StroykaButton extends StatelessWidget {
                 splashColor: AppButtonStyles.frameColor.withValues(alpha: 0.3),
                 highlightColor: Colors.transparent,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
+                    horizontal: 16,
                     vertical: 12,
                   ),
                   child: Center(
+                    heightFactor: 1,
                     child: DefaultTextStyle(
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
+                        letterSpacing: 0,
                       ),
                       child: child,
                     ),

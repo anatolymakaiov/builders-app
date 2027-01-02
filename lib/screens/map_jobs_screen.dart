@@ -33,26 +33,27 @@ class _MapJobsScreenState extends State<MapJobsScreen> {
         );
       },
       child: SizedBox(
-        width: 320,
-        child: JobCard(
-          job: job,
-          dense: true,
-          margin: const EdgeInsets.all(10),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => JobDetailScreen(job: job),
+        width: MediaQuery.sizeOf(context).width.clamp(0.0, 344.0),
+        child: SingleChildScrollView(
+          primary: false,
+          child: JobCard(
+            job: job,
+            dense: true,
+            margin: const EdgeInsets.all(10),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => JobDetailScreen(job: job)),
+              );
+            },
+            bottomAction: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {
+                  mapController.move(LatLng(job.lat, job.lng), 14);
+                },
+                child: Text(mobileStrings(context).showOnMap),
               ),
-            );
-          },
-          bottomAction: SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () {
-                mapController.move(LatLng(job.lat, job.lng), 14);
-              },
-              child: Text(mobileStrings(context).showOnMap),
             ),
           ),
         ),
@@ -149,12 +150,16 @@ class _MapJobsScreenState extends State<MapJobsScreen> {
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Container(
-                    height: 220,
+                    height: (MediaQuery.sizeOf(context).height * 0.36).clamp(
+                      180.0,
+                      308.0,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.deep.withValues(alpha: 0.96),
                       image: DecorationImage(
-                        image:
-                            const AssetImage(AppAssets.backgroundWorkersCity),
+                        image: const AssetImage(
+                          AppAssets.backgroundWorkersCity,
+                        ),
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
                         colorFilter: ColorFilter.mode(

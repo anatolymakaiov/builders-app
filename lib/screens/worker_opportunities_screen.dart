@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:test_app/theme/app_cards.dart' show PaperCard;
 
 import '../models/job.dart';
+import '../theme/stroyka_background.dart';
 import '../services/vacancy_invitation_service.dart';
 import 'job_details_screen.dart';
 
@@ -106,23 +107,20 @@ class _WorkerOpportunitiesScreenState extends State<WorkerOpportunitiesScreen> {
           initialData: FirebaseAuth.instance.currentUser,
           builder: (context, authSnapshot) {
             if (authSnapshot.data?.uid != widget.workerId) {
-              return Center(
-                  child:
-                      Text(mobileStrings(context).accountChangedOpportunities));
+              return StroykaNotice(mobileStrings(context).accountChangedOpportunities);
             }
             return StreamBuilder<List<VacancyInvitation>>(
               stream: invitations,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                      child: Text(mobileStrings(context).opportunityLoadError));
+                  return StroykaNotice(mobileStrings(context).opportunityLoadError);
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final items = snapshot.data!;
                 if (items.isEmpty) {
-                  return Center(child: Text(mobileStrings(context).noInvites));
+                  return StroykaNotice(mobileStrings(context).noInvites);
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),

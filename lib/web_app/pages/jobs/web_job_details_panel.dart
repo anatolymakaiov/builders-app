@@ -261,10 +261,12 @@ class _HeroState extends State<_Hero> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 420;
-        final avatarFrameSize = compact ? 120.0 : 160.0;
+        final avatarFrameSize = compact ? 76.0 : 116.0;
         final avatarSize = avatarFrameSize - 10;
         return Container(
-          height: 210,
+          height: compact
+              ? (photo.isEmpty ? 108 : 156)
+              : (photo.isEmpty ? 156 : 210),
           color: WebTheme.deep,
           child: Stack(
             fit: StackFit.expand,
@@ -289,8 +291,8 @@ class _HeroState extends State<_Hero> {
                 ),
               ),
               Positioned(
-                left: compact ? 20 : 28,
-                bottom: 20,
+                left: compact ? 14 : 24,
+                bottom: compact ? 14 : 20,
                 child: Container(
                   width: avatarFrameSize,
                   height: avatarFrameSize,
@@ -366,7 +368,9 @@ class _IdentityRow extends StatelessWidget {
             children: [
               Text(
                 job.displayTitle,
-                style: Theme.of(context).textTheme.headlineMedium,
+                style: isPortraitWebPresentation(context)
+                    ? Theme.of(context).textTheme.titleLarge
+                    : Theme.of(context).textTheme.headlineMedium,
               ),
               if (job.companyName.trim().isNotEmpty) ...[
                 SizedBox(

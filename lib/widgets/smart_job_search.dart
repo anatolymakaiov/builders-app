@@ -183,7 +183,7 @@ class SmartJobSearchField extends StatelessWidget {
                               hintText,
                               style: const TextStyle(
                                 color: AppColors.muted,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
@@ -205,11 +205,16 @@ class SmartJobSearchField extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (showFilterButton)
+                  if (showFilterButton) ...[
+                    const SizedBox(
+                      height: 24,
+                      child: VerticalDivider(width: 12),
+                    ),
                     _FilterIconButton(
                       count: filters.activeCount,
                       onPressed: () => _openFilters(context),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -974,7 +979,7 @@ class JobScopeToggle extends StatelessWidget {
             onTap: () => onChanged(false),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 6),
         Expanded(
           child: _JobScopeButton(
             label: mobileStrings(context).myJobs,
@@ -1004,7 +1009,7 @@ class _JobScopeButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        height: 38,
+        height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.transparent,
@@ -1016,7 +1021,12 @@ class _JobScopeButton extends StatelessWidget {
         ),
         child: Text(
           label,
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
+            fontSize: 14,
+            height: 1.15,
             color: Colors.white,
             fontWeight: FontWeight.w700,
           ),

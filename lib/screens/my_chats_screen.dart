@@ -67,6 +67,20 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     return "${dt.day}/${dt.month}";
   }
 
+  Widget _previewIcon(String type) {
+    final icon = switch (type) {
+      'image' => Icons.image_outlined,
+      'audio' => Icons.mic_none,
+      'video' => Icons.videocam_outlined,
+      'link' => Icons.link,
+      _ => Icons.attach_file,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Icon(icon, size: 16, color: AppColors.action),
+    );
+  }
+
   String lastMessagePreview(String type, String text) {
     switch (type) {
       case "image":
@@ -123,14 +137,14 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
     return Stack(
       children: [
         CircleAvatar(
-          radius: 26,
+          radius: 24,
           backgroundColor: AppColors.surfaceAlt,
           child: ClipOval(
             child: avatarUrl != null
                 ? AppCachedImage(
                     imageUrl: avatarUrl,
-                    width: 52,
-                    height: 52,
+                    width: 48,
+                    height: 48,
                     fit: BoxFit.cover,
                     placeholder: fallback,
                     errorWidget: fallback,
@@ -531,10 +545,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
             child: CircularProgressIndicator(),
           )
         else if (hasQuery && searchResults.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Text(mobileStrings(context).noUsers),
-          )
+          StroykaNotice(mobileStrings(context).noUsers)
         else if (hasQuery)
           Expanded(
             child: ListView.builder(
@@ -683,7 +694,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
         final chats = snapshot.data ?? const <WebChatListItem>[];
         if (chats.isEmpty && services.isEmpty) {
-          return Center(child: Text(mobileStrings(context).noChats));
+          return StroykaNotice(mobileStrings(context).noChats);
         }
 
         final rows = [
@@ -811,6 +822,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                   Expanded(
                                     child: Text(
                                       chatName,
+                                      maxLines: 1,
                                       style: TextStyle(
                                         fontWeight: unread > 0
                                             ? FontWeight.bold
@@ -820,11 +832,12 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Text(
                                     formatTime(updatedAt),
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.muted,
+                                      color: AppColors.action,
                                     ),
                                   ),
                                 ],
@@ -833,14 +846,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                               Row(
                                 children: [
                                   if (!isTyping && lastMessageType != "text")
-                                    const Padding(
-                                      padding: EdgeInsets.only(right: 4),
-                                      child: Icon(
-                                        Icons.attach_file,
-                                        size: 16,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
+                                    _previewIcon(lastMessageType),
                                   Expanded(
                                     child: Text(
                                       isTyping
@@ -917,7 +923,15 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(mobileStrings(context).myChats),
+        titleSpacing: 4,
+        leadingWidth: widget.notificationAction == null ? 64 : null,
+        leading: widget.notificationAction == null && !Navigator.canPop(context)
+            ? const SizedBox.shrink()
+            : null,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(mobileStrings(context).myChats),
+        ),
         actions: [
           if (widget.notificationAction != null) widget.notificationAction!,
           if (widget.onOpenOpportunities != null)
@@ -971,9 +985,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                 .toList();
 
                         if (chats.isEmpty && services.isEmpty) {
-                          return Center(
-                            child: Text(mobileStrings(context).noChats),
-                          );
+                          return StroykaNotice(mobileStrings(context).noChats);
                         }
 
                         /// 🔥 SORT
@@ -1130,7 +1142,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                       child: StroykaSurface(
                                         margin: const EdgeInsets.symmetric(
                                           horizontal: 12,
-                                          vertical: 8,
+                                          vertical: 5,
                                         ),
                                         padding: EdgeInsets.zero,
                                         child: InkWell(
@@ -1189,6 +1201,7 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                           Expanded(
                                                             child: Text(
                                                               chatName,
+                                                              maxLines: 1,
                                                               style: TextStyle(
                                                                 fontWeight:
                                                                     unread > 0
@@ -1202,6 +1215,9 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                                       .ellipsis,
                                                             ),
                                                           ),
+                                                          const SizedBox(
+                                                            width: 8,
+                                                          ),
                                                           Text(
                                                             formatTime(
                                                               updatedAt,
@@ -1209,8 +1225,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                             style:
                                                                 const TextStyle(
                                                                   fontSize: 12,
-                                                                  color: Colors
-                                                                      .grey,
+                                                                  color: AppColors
+                                                                      .action,
                                                                 ),
                                                           ),
                                                         ],
@@ -1224,18 +1240,8 @@ class _MyChatsScreenState extends State<MyChatsScreen> {
                                                           if (!isTyping &&
                                                               lastMessageType !=
                                                                   "text")
-                                                            const Padding(
-                                                              padding:
-                                                                  EdgeInsets.only(
-                                                                    right: 4,
-                                                                  ),
-                                                              child: Icon(
-                                                                Icons
-                                                                    .attach_file,
-                                                                size: 16,
-                                                                color:
-                                                                    Colors.grey,
-                                                              ),
+                                                            _previewIcon(
+                                                              lastMessageType,
                                                             ),
                                                           Expanded(
                                                             child: Text(

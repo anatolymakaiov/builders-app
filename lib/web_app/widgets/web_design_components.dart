@@ -32,12 +32,12 @@ class WebPageHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (leading != null) leading!,
-            if (actions.isNotEmpty)
+            if (leading != null || actions.isNotEmpty)
               Wrap(
                 spacing: WebSpacing.sm,
                 runSpacing: WebSpacing.xs,
-                children: actions,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [if (leading != null) leading!, ...actions],
               ),
             if (bottom != null) bottom!,
           ],
@@ -46,11 +46,19 @@ class WebPageHeader extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackActions = constraints.maxWidth < 760 && actions.isNotEmpty;
+        final stackActions =
+            constraints.maxWidth < 760 &&
+            actions.isNotEmpty &&
+            actions.any((action) => action is! IconButton);
         final heading = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: WebTypography.pageTitle),
+            Text(
+              title,
+              style: constraints.maxWidth < 480
+                  ? WebTypography.panelTitle
+                  : WebTypography.pageTitle,
+            ),
             if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
               const SizedBox(height: WebSpacing.xxs),
               Text(subtitle!, style: WebTypography.metadata),
@@ -261,11 +269,18 @@ class WebLoadingState extends StatelessWidget {
           const SizedBox(
             width: 28,
             height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: WebTheme.accent),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: WebTheme.accent,
+            ),
           ),
           if (label != null) ...[
             const SizedBox(height: WebSpacing.sm),
-            Text(label!, style: WebTypography.metadata),
+            Text(
+              label!,
+              textAlign: TextAlign.center,
+              style: WebTypography.metadata,
+            ),
           ],
         ],
       ),
@@ -292,14 +307,19 @@ class WebEmptyState extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
-        child: Padding(
+        child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.all(WebSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 36, color: WebTheme.accent),
               const SizedBox(height: WebSpacing.sm),
-              Text(title, style: WebTypography.panelTitle),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: WebTypography.panelTitle,
+              ),
               if (message != null) ...[
                 const SizedBox(height: WebSpacing.xs),
                 Text(

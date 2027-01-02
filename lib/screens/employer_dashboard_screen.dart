@@ -98,7 +98,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
     return StroykaAvatar(
       imageUrl: avatarUrl?.toString(),
       fallbackIcon: Icons.business,
-      size: 64,
+      size: 44,
     );
   }
 
@@ -534,8 +534,8 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
         );
       },
       child: AppCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.all(14),
         dimmed: isOwnJob && isClosed,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,14 +553,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                         buildStatusBadge(job),
                         const SizedBox(height: 6),
                       ],
-                      Text(
-                        job.displayTitle,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      Text(job.displayTitle, style: AppTypography.cardTitle),
                       if (companyName.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -580,8 +573,8 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                           if (job.shouldShowTrade) job.trade,
                           "${job.city} ${job.postcode}".trim(),
                         ].where((item) => item.isNotEmpty).join(" • "),
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
+                        style: const TextStyle(
+                          color: AppColors.muted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -643,8 +636,12 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // The home screen overlays the notifications button on the left.
+        leadingWidth: 64,
+        leading: Navigator.canPop(context) ? null : const SizedBox.shrink(),
+        titleSpacing: 4,
         title: SizedBox(
-          width: 220,
+          width: 252,
           child: JobScopeToggle(
             showOnlyMyJobs: showOnlyMyJobs,
             onChanged: (value) => setState(() {
@@ -655,6 +652,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: mobileStrings(context).logout,
             icon: const Icon(Icons.logout),
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
@@ -763,17 +761,7 @@ class _EmployerDashboardScreenState extends State<EmployerDashboardScreen> {
                                 ? ListView(
                                     physics:
                                         const AlwaysScrollableScrollPhysics(),
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.all(24),
-                                        child: Text(emptyMessage,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              color: AppColors.ink,
-                                              fontWeight: FontWeight.w700,
-                                            )),
-                                      )
-                                    ],
+                                    children: [StroykaNotice(emptyMessage)],
                                   )
                                 : ListView.builder(
                                     physics:

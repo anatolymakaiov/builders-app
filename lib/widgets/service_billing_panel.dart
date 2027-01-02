@@ -576,6 +576,7 @@ class _BillingState extends State<ServiceBillingPanel>
                 final cards = [
                   for (final plan in directoryList(data['plans']))
                     PaperCard(
+                      margin: EdgeInsets.zero,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -685,19 +686,32 @@ class _BillingState extends State<ServiceBillingPanel>
                       ),
                     ),
                 ];
-                return horizontal
-                    ? IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final card in cards) Expanded(child: card),
-                          ],
-                        ),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: cards,
-                      );
+                if (!horizontal || cards.isEmpty) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: cards,
+                  );
+                }
+                // Size the row from the laid-out text, including wrapped benefits.
+                return Table(
+                  defaultVerticalAlignment:
+                      TableCellVerticalAlignment.intrinsicHeight,
+                  columnWidths: {
+                    for (var i = 1; i < cards.length; i++)
+                      2 * i - 1: const FixedColumnWidth(12),
+                  },
+                  children: [
+                    TableRow(
+                      children: [
+                        for (var i = 0; i < cards.length; i++) ...[
+                          if (i > 0) const SizedBox.shrink(),
+                          cards[i],
+                        ],
+                      ],
+                    ),
+                  ],
+                );
               },
             ),
           if (directoryList(data['history']) case final rows

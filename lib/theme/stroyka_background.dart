@@ -73,6 +73,26 @@ class StroykaSurface extends StatelessWidget {
   }
 }
 
+/// Keeps short state messages legible over the photographic background.
+class StroykaNotice extends StatelessWidget {
+  const StroykaNotice(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: StroykaSurface(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          child: Text(message, textAlign: TextAlign.center),
+        ),
+      ),
+    );
+  }
+}
+
 class StroykaScreenBody extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;

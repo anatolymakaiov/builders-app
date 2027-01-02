@@ -14,6 +14,7 @@ class PortraitEmployerProfileHeader extends StatelessWidget {
     this.onEdit,
     this.onChangeAvatar,
     this.onChangeHeader,
+    this.services,
     this.onSwitchAccount,
   });
 
@@ -24,6 +25,7 @@ class PortraitEmployerProfileHeader extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onChangeAvatar;
   final VoidCallback? onChangeHeader;
+  final Widget? services;
   final VoidCallback? onSwitchAccount;
 
   @override
@@ -71,7 +73,9 @@ class PortraitEmployerProfileHeader extends StatelessWidget {
                 top: 8,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
                   children: [
+                    if (services != null) services!,
                     if (onChangeHeader != null)
                       IconButton.filledTonal(
                         tooltip: 'Change header',

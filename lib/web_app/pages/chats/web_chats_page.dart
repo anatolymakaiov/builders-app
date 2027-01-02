@@ -198,7 +198,7 @@ class _WebChatsPageState extends State<WebChatsPage> {
                               minWidth: 40,
                               minHeight: 40,
                             ),
-                            hintText: 'Search conversations........',
+                            hintText: 'Search conversations',
                             prefixIcon: Icon(Icons.search, size: 20),
                           ),
                         ),
@@ -1021,6 +1021,7 @@ class _NewMessageDialogState extends State<_NewMessageDialog> {
   Widget build(BuildContext context) {
     final hasQuery = controller.text.trim().length >= 2;
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       title: const Text('New message'),
       content: SizedBox(
         width: 620,
@@ -1269,15 +1270,9 @@ class _ThreadStreamView extends StatelessWidget {
                   icon: const Icon(Icons.close),
                 ),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: recording ? 'Stop recording' : 'Record voice message',
-                onPressed: onRecord,
-                icon: Icon(recording ? Icons.stop_circle : Icons.mic_none),
-              ),
-            ),
             _Composer(
+              recording: recording,
+              onRecord: onRecord,
               controller: messageController,
               sending: sending,
               onSend: onSend,
@@ -1576,6 +1571,8 @@ class _ReplyPreview extends StatelessWidget {
 
 class _Composer extends StatelessWidget {
   const _Composer({
+    required this.onRecord,
+    required this.recording,
     required this.controller,
     required this.sending,
     required this.onSend,
@@ -1583,6 +1580,8 @@ class _Composer extends StatelessWidget {
     required this.onTyping,
   });
 
+  final VoidCallback? onRecord;
+  final bool recording;
   final TextEditingController controller;
   final bool sending;
   final Future<void> Function() onSend;
@@ -1591,12 +1590,19 @@ class _Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(compact ? 6 : 12),
       child: Row(
         children: [
           WebChatAttachMenu(enabled: !sending, onSelected: onAttach),
-          const SizedBox(width: 10),
+          IconButton(
+            tooltip: recording ? 'Stop recording' : 'Record voice message',
+            onPressed: onRecord,
+            icon: Icon(recording ? Icons.stop_circle : Icons.mic_none),
+            color: recording ? WebTheme.danger : WebTheme.accent,
+          ),
+          SizedBox(width: compact ? 4 : 10),
           Expanded(
             child: TextField(
               controller: controller,
@@ -1611,18 +1617,30 @@ class _Composer extends StatelessWidget {
               onSubmitted: (_) => onSend(),
             ),
           ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
-            onPressed: sending ? null : onSend,
-            icon: sending
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.send),
-            label: const Text('Send'),
-          ),
+          SizedBox(width: compact ? 6 : 10),
+          if (compact)
+            IconButton.filled(
+              tooltip: 'Send',
+              onPressed: sending ? null : onSend,
+              icon: sending
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send),
+            )
+          else
+            FilledButton.icon(
+              onPressed: sending ? null : onSend,
+              icon: sending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send),
+              label: const Text('Send'),
+            ),
         ],
       ),
     );
@@ -1688,18 +1706,40 @@ class _WebConversationCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: WebTypography.cardTitle,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: WebTypography.cardTitle,
+                        ),
+                      ),
+                      if (time.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 78),
+                          child: Text(
+                            time,
+                            textAlign: TextAlign.end,
+                            style: WebTypography.caption.copyWith(
+                              color: unread ? WebTheme.accent : WebTheme.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   SizedBox(height: portraitWeb ? 4 : WebSpacing.xxs),
                   Text(
                     preview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: WebTheme.muted),
+                    style: TextStyle(
+                      color: unread ? WebTheme.ink : WebTheme.muted,
+                      fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+                    ),
                   ),
                 ],
               ),
@@ -1712,11 +1752,6 @@ class _WebConversationCard extends StatelessWidget {
                   color: WebTheme.accent,
                   shape: BoxShape.circle,
                 ),
-              ),
-            if (time.isNotEmpty)
-              Text(
-                time,
-                style: WebTypography.caption,
               ),
             menu,
           ],

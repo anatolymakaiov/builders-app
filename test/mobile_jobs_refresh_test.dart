@@ -3,11 +3,52 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_app/models/job.dart';
+import 'package:test_app/screens/filter_sheet.dart';
 import 'package:test_app/screens/job_list_screen.dart';
 import 'package:test_app/widgets/smart_job_search.dart';
 
 void main() {
-  for (final width in [360.0, 390.0]) {
+  testWidgets('Job filters stay reachable above the keyboard on a small phone',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    FilterResult? applied;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(builder: (context) => TextButton(
+          onPressed: () async {
+            applied = await showModalBottomSheet<FilterResult>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => FilterSheet(
+                current: FilterResult(trade: 'All', jobType: 'All', distance: 25),
+                showDistance: true,
+                title: 'Job subscription filters',
+              ),
+            );
+          },
+          child: const Text('Open'),
+        )),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'SW1A 1AA');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -480));
+    await tester.pumpAndSettle();
+    final button = find.text('Apply filters');
+    expect(tester.getRect(button).bottom, lessThan(568 - 290));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(applied?.postcode, 'SW1A 1AA');
+    expect(applied?.distance, 25);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 360.0, 390.0]) {
     testWidgets('Jobs shell actions fit without overlap at ${width.toInt()}px',
         (tester) async {
       tester.view.devicePixelRatio = 1;

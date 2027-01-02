@@ -125,9 +125,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 final photos = snapshot.data!;
 
                 if (photos.isEmpty) {
-                  return Center(
-                    child: Text(mobileStrings(context).noPortfolio),
-                  );
+                  return StroykaNotice(mobileStrings(context).noPortfolio);
                 }
 
                 return AppPhotoGridGallery(

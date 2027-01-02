@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import '../../../models/job.dart';
 import '../../../services/operational_calendar.dart';
 import '../../../services/worker_assignment_service.dart';
+import '../../portrait/portrait_employer_presentation.dart';
 import '../../services/site_recruitment_report.dart';
 import '../../services/web_sites_service.dart';
 import '../../services/workforce_talent_request.dart';
 import '../../theme/web_theme.dart';
 import '../../widgets/web_page_container.dart';
+import '../../widgets/web_panel.dart';
 
 class WebSitesPage extends StatefulWidget {
   const WebSitesPage(
@@ -96,11 +98,11 @@ class _WebSitesPageState extends State<WebSitesPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Expanded(
-                    child: Text('Sites',
-                        style: TextStyle(
-                            fontSize: 26, fontWeight: FontWeight.w700)),
-                  ),
+                  if (!isPortraitWebPresentation(context))
+                    const Expanded(
+                      child: Text('Sites',
+                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                    ),
                   if (!widget.adminPreview)
                     SizedBox(
                       height: WebToolbar.controlHeight,
@@ -178,18 +180,27 @@ class _WebSitesPageState extends State<WebSitesPage> {
                               : 'No active sites yet.'));
                     }
                     if (compact) {
-                      return current == null
-                          ? list
-                          : _detail(current,
-                              onBack: () => setState(() => selected = null));
+                      return WebPanel(
+                        padding: EdgeInsets.zero,
+                        child: current == null
+                            ? list
+                            : _detail(current,
+                                onBack: () => setState(() => selected = null)),
+                      );
                     }
                     return Row(children: [
-                      SizedBox(width: 320, child: list),
-                      const VerticalDivider(width: 1),
+                      SizedBox(
+                        width: 320,
+                        child: WebPanel(padding: EdgeInsets.zero, child: list),
+                      ),
+                      const SizedBox(width: WebSpacing.lg),
                       Expanded(
-                        child: current == null
-                            ? const Center(child: Text('Select a site'))
-                            : _detail(current),
+                        child: WebPanel(
+                          padding: EdgeInsets.zero,
+                          child: current == null
+                              ? const Center(child: Text('Select a site'))
+                              : _detail(current),
+                        ),
                       ),
                     ]);
                   }),
@@ -221,39 +232,44 @@ class _WebSitesPageState extends State<WebSitesPage> {
             alignment: Alignment.centerLeft,
             child: IconButton(
                 onPressed: onBack, icon: const Icon(Icons.arrow_back))),
-      Row(children: [
-        Expanded(
-            child: Text(site.name,
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w700))),
-        if (!widget.adminPreview)
-          IconButton(
-              tooltip: 'Edit site',
-              onPressed: () => _edit(site),
-              icon: const Icon(Icons.edit_outlined)),
-        if (!widget.adminPreview)
-          PopupMenuButton<String>(
-            tooltip: 'Site status',
-            onSelected: (status) => _changeStatus(site, status),
-            itemBuilder: (_) => [
-              for (final status in const ['active', 'completed', 'archived'])
-                PopupMenuItem(value: status, child: Text(_statusLabel(status))),
-            ],
-          ),
-        if (widget.onOpenCalendar != null)
-          IconButton(
-              tooltip: 'View in Calendar',
-              onPressed: () {
-                upcomingBySite.clear();
-                widget.onOpenCalendar!(site.id);
-              },
-              icon: const Icon(Icons.calendar_month_outlined)),
-        if (widget.onAddVacancy != null)
-          IconButton(
-              tooltip: 'Add Vacancy for this Site',
-              onPressed: () => widget.onAddVacancy!(site.id),
-              icon: const Icon(Icons.add_business_outlined)),
-      ]),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(site.name,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          Wrap(children: [
+            if (!widget.adminPreview)
+              IconButton(
+                  tooltip: 'Edit site',
+                  onPressed: () => _edit(site),
+                  icon: const Icon(Icons.edit_outlined)),
+            if (!widget.adminPreview)
+              PopupMenuButton<String>(
+                tooltip: 'Site status',
+                onSelected: (status) => _changeStatus(site, status),
+                itemBuilder: (_) => [
+                  for (final status in const ['active', 'completed', 'archived'])
+                    PopupMenuItem(value: status, child: Text(_statusLabel(status))),
+                ],
+              ),
+            if (widget.onOpenCalendar != null)
+              IconButton(
+                  tooltip: 'View in Calendar',
+                  onPressed: () {
+                    upcomingBySite.clear();
+                    widget.onOpenCalendar!(site.id);
+                  },
+                  icon: const Icon(Icons.calendar_month_outlined)),
+            if (widget.onAddVacancy != null)
+              IconButton(
+                  tooltip: 'Add Vacancy for this Site',
+                  onPressed: () => widget.onAddVacancy!(site.id),
+                  icon: const Icon(Icons.add_business_outlined)),
+        ]),
+      ],
+      ),
       Text([
         site.data['addressLine1'],
         site.city,

@@ -451,6 +451,48 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'active Professional fits its last benefit in aligned Web cards',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = ServiceBillingRepository(
+        call: (_, __) async => {
+          'status': 'active',
+          'entitled': true,
+          'canStart': false,
+          'currentPlan': professional,
+          'plans': [basic, professional, featured],
+        },
+      );
+      for (final width in [850.0, 1302.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpWidget(app(repo, desktop: true));
+        await tester.pumpAndSettle();
+        final cards = find.byType(Card);
+        final current = find.widgetWithText(Card, 'Current plan');
+        expect(current, findsOneWidget);
+        final last = find.descendant(
+          of: current,
+          matching: find.text('Profile statistics'),
+        );
+        expect(
+          tester.getBottomLeft(last).dy,
+          lessThan(tester.getRect(current).bottom),
+        );
+        expect(
+          tester.getRect(current).height,
+          tester.getRect(cards.first).height,
+        );
+        expect(
+          tester.getRect(current).height,
+          tester.getRect(cards.last).height,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('desktop plans and actions align horizontally', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);

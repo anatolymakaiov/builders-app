@@ -102,7 +102,8 @@ class WebTopNavigation extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final showLabels = customDestinations != null
-                    ? constraints.maxWidth >= 1400
+                    ? WebBreakpoints.isLargeDesktop(constraints.maxWidth) &&
+                          MediaQuery.textScalerOf(context).scale(14) <= 16
                     : WebBreakpoints.isLargeDesktop(constraints.maxWidth) &&
                           (role != 'employer' || constraints.maxWidth >= 1600);
                 final gutter = WebBreakpoints.gutter(constraints.maxWidth);

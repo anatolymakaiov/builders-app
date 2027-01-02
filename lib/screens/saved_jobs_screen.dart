@@ -72,17 +72,15 @@ class SavedJobsScreen extends StatelessWidget {
 
             if (snapshot.hasError) {
               debugPrint("SAVED JOBS STREAM ERROR=${snapshot.error}");
-              return Center(
-                child: Text(mobileStrings(context).couldNotLoadSavedJobs),
+              return StroykaNotice(
+                mobileStrings(context).couldNotLoadSavedJobs,
               );
             }
 
             final savedDocs = snapshot.data!.docs;
 
             if (savedDocs.isEmpty) {
-              return Center(
-                child: Text(mobileStrings(context).noSavedJobsVariant),
-              );
+              return StroykaNotice(mobileStrings(context).noSavedJobsVariant);
             }
 
             return FutureBuilder<List<Job>>(
@@ -95,17 +93,15 @@ class SavedJobsScreen extends StatelessWidget {
 
                 if (jobsSnapshot.hasError) {
                   debugPrint("SAVED JOBS LOAD ERROR=${jobsSnapshot.error}");
-                  return Center(
-                    child: Text(mobileStrings(context).couldNotLoadSavedJobs),
+                  return StroykaNotice(
+                    mobileStrings(context).couldNotLoadSavedJobs,
                   );
                 }
 
                 final jobs = jobsSnapshot.data ?? const <Job>[];
 
                 if (jobs.isEmpty) {
-                  return Center(
-                    child: Text(mobileStrings(context).noSavedJobsYou),
-                  );
+                  return StroykaNotice(mobileStrings(context).noSavedJobsYou);
                 }
 
                 return ListView.builder(

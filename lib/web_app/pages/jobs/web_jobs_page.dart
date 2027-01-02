@@ -293,10 +293,173 @@ class _WebJobsPageState extends State<WebJobsPage> {
             break;
           }
         }
+        final portrait = isPortraitWebPresentation(context);
+        final detailOpen = compactDetailVisible && selectedJob != null;
         final employerPortraitDetail =
-            PortraitEmployerPresentation.enabled(context) &&
-                compactDetailVisible &&
-                selectedJob != null;
+            PortraitEmployerPresentation.enabled(context) && detailOpen;
+        final singleRow =
+            portrait && (detailOpen || MediaQuery.sizeOf(context).height < 540);
+        final tools = Wrap(
+          spacing: portrait ? 6 : WebSpacing.sm,
+          runSpacing: portrait ? 6 : WebSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (isEmployer)
+              _EmployerModeTabs(
+                mode: mode,
+                onChanged: (value) {
+                  setState(() {
+                    mode = value;
+                    targetJobId = null;
+                    selectedJobId = null;
+                    compactDetailVisible = false;
+                  });
+                },
+              ),
+            SizedBox(
+              width: singleRow
+                  ? 212
+                  : portrait
+                  ? (MediaQuery.sizeOf(context).width - 24).clamp(0.0, 520.0)
+                  : 320,
+              child: WebSmartJobSearchField(
+                controller: searchController,
+                onChanged: (value) => setState(() {
+                  search = value;
+                  page = 1;
+                }),
+              ),
+            ),
+            if (isEmployer && mode == WebJobsMode.owner)
+              SizedBox(
+                width: 210,
+                height: WebToolbar.controlHeight,
+                child: StreamBuilder<List<WebSite>>(
+                  stream: employerSites,
+                  builder: (context, snapshot) {
+                    final all = snapshot.data ?? const <WebSite>[];
+                    return DropdownButtonFormField<String?>(
+                      isExpanded: true,
+                      menuMaxHeight: 320,
+                      initialValue: siteFilterId,
+                      decoration: const InputDecoration(
+                        labelText: 'Site',
+                        isDense: true,
+                        contentPadding: WebToolbar.fieldPadding,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All sites'),
+                        ),
+                        for (final item in all)
+                          DropdownMenuItem<String?>(
+                            value: item.id,
+                            child: Text(
+                              item.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        const DropdownMenuItem<String?>(
+                          value: '',
+                          child: Text('No site / legacy'),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() {
+                        siteFilterId = value;
+                        page = 1;
+                      }),
+                    );
+                  },
+                ),
+              ),
+            SizedBox(
+              height: WebToolbar.controlHeight,
+              child: OutlinedButton.icon(
+                onPressed: _openFilters,
+                icon: const Icon(Icons.tune),
+                label: const Text('Filters'),
+              ),
+            ),
+            MenuAnchor(
+              menuChildren: [
+                for (final option in WebJobSort.values)
+                  MenuItemButton(
+                    leadingIcon: option == sort
+                        ? const Icon(Icons.check)
+                        : const SizedBox(width: 24),
+                    onPressed: () => _changeSort(option),
+                    child: Text(_sortLabel(option)),
+                  ),
+              ],
+              builder: (context, controller, child) => SizedBox(
+                height: WebToolbar.controlHeight,
+                child: OutlinedButton.icon(
+                  onPressed: controller.isOpen
+                      ? controller.close
+                      : controller.open,
+                  icon: const Icon(Icons.swap_vert),
+                  label: Text('Sort: ${_sortLabel(sort)}'),
+                ),
+              ),
+            ),
+            if (isWorker && widget.onOpenSubscriptions != null)
+              SizedBox(
+                height: WebToolbar.controlHeight,
+                child: OutlinedButton.icon(
+                  onPressed: widget.onOpenSubscriptions,
+                  icon: const Icon(Icons.work_history_outlined),
+                  label: const Text('Subscriptions'),
+                ),
+              ),
+            if (isWorker)
+              SizedBox(
+                height: WebToolbar.controlHeight,
+                child: IconButton(
+                  tooltip: savedOnly ? 'Show all jobs' : 'Show saved jobs',
+                  icon: Icon(
+                    savedOnly ? Icons.favorite : Icons.favorite_border,
+                  ),
+                  onPressed: () async {
+                    await _loadSavedJobs();
+                    if (mounted) {
+                      setState(() {
+                        savedOnly = !savedOnly;
+                        page = 1;
+                      });
+                    }
+                  },
+                ),
+              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: WebToolbar.controlHeight,
+                  child: IconButton(
+                    tooltip: 'Previous page',
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: currentPage > 1
+                        ? () => setState(() => page = currentPage - 1)
+                        : null,
+                  ),
+                ),
+                Text('$currentPage / ${pages == 0 ? 1 : pages}'),
+                SizedBox(
+                  height: WebToolbar.controlHeight,
+                  child: IconButton(
+                    tooltip: 'Next page',
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: currentPage < pages
+                        ? () => setState(() => page = currentPage + 1)
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
 
         return WebPageContainer(
           topPadding: WebSpacing.xs,
@@ -343,152 +506,13 @@ class _WebJobsPageState extends State<WebJobsPage> {
                   child: Text('Could not refresh jobs: ${state!.error}'),
                 ),
               if (!employerPortraitDetail)
-                Wrap(
-                  spacing: WebSpacing.sm,
-                  runSpacing: WebSpacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (isEmployer)
-                      _EmployerModeTabs(
-                        mode: mode,
-                        onChanged: (value) {
-                          setState(() {
-                            mode = value;
-                            targetJobId = null;
-                            selectedJobId = null;
-                            compactDetailVisible = false;
-                          });
-                        },
-                      ),
-                    SizedBox(
-                      width: isPortraitWebPresentation(context)
-                          ? (MediaQuery.sizeOf(context).width - 24)
-                              .clamp(0.0, 520.0)
-                          : 320,
-                      child: WebSmartJobSearchField(
-                        controller: searchController,
-                        onChanged: (value) => setState(() {
-                          search = value;
-                          page = 1;
-                        }),
-                      ),
-                    ),
-                    if (isEmployer && mode == WebJobsMode.owner)
-                      SizedBox(
-                          width: 210,
-                          height: WebToolbar.controlHeight,
-                          child: StreamBuilder<List<WebSite>>(
-                            stream: employerSites,
-                            builder: (context, snapshot) {
-                              final all = snapshot.data ?? const <WebSite>[];
-                              return DropdownButtonFormField<String?>(
-                                initialValue: siteFilterId,
-                                decoration: const InputDecoration(
-                                    labelText: 'Site',
-                                    isDense: true,
-                                    contentPadding: WebToolbar.fieldPadding,
-                                    border: OutlineInputBorder()),
-                                items: [
-                                  const DropdownMenuItem<String?>(
-                                      value: null, child: Text('All sites')),
-                                  for (final item in all)
-                                    DropdownMenuItem<String?>(
-                                        value: item.id,
-                                        child: Text(item.name,
-                                            overflow: TextOverflow.ellipsis)),
-                                  const DropdownMenuItem<String?>(
-                                      value: '',
-                                      child: Text('No site / legacy')),
-                                ],
-                                onChanged: (value) => setState(() {
-                                  siteFilterId = value;
-                                  page = 1;
-                                }),
-                              );
-                            },
-                          )),
-                    SizedBox(
-                      height: WebToolbar.controlHeight,
-                      child: OutlinedButton.icon(
-                        onPressed: _openFilters,
-                        icon: const Icon(Icons.tune),
-                        label: const Text('Filters'),
-                      ),
-                    ),
-                    MenuAnchor(
-                      menuChildren: [
-                        for (final option in WebJobSort.values)
-                          MenuItemButton(
-                            leadingIcon: option == sort
-                                ? const Icon(Icons.check)
-                                : const SizedBox(width: 24),
-                            onPressed: () => _changeSort(option),
-                            child: Text(_sortLabel(option)),
-                          ),
-                      ],
-                      builder: (context, controller, child) => SizedBox(
-                        height: WebToolbar.controlHeight,
-                        child: OutlinedButton.icon(
-                          onPressed: controller.isOpen
-                              ? controller.close
-                              : controller.open,
-                          icon: const Icon(Icons.swap_vert),
-                          label: Text('Sort: ${_sortLabel(sort)}'),
-                        ),
-                      ),
-                    ),
-                    if (isWorker && widget.onOpenSubscriptions != null)
-                      SizedBox(
-                        height: WebToolbar.controlHeight,
-                        child: OutlinedButton.icon(
-                          onPressed: widget.onOpenSubscriptions,
-                          icon: const Icon(Icons.work_history_outlined),
-                          label: const Text('Subscriptions'),
-                        ),
-                      ),
-                    if (isWorker)
-                      SizedBox(
-                        height: WebToolbar.controlHeight,
-                        child: IconButton(
-                          tooltip:
-                              savedOnly ? 'Show all jobs' : 'Show saved jobs',
-                          icon: Icon(
-                            savedOnly ? Icons.favorite : Icons.favorite_border,
-                          ),
-                          onPressed: () async {
-                            await _loadSavedJobs();
-                            if (mounted) {
-                              setState(() {
-                                savedOnly = !savedOnly;
-                                page = 1;
-                              });
-                            }
-                          },
-                        ),
-                      ),
-                    SizedBox(
-                      height: WebToolbar.controlHeight,
-                      child: IconButton(
-                        tooltip: 'Previous page',
-                        icon: const Icon(Icons.chevron_left),
-                        onPressed: currentPage > 1
-                            ? () => setState(() => page = currentPage - 1)
-                            : null,
-                      ),
-                    ),
-                    Text('$currentPage / ${pages == 0 ? 1 : pages}'),
-                    SizedBox(
-                      height: WebToolbar.controlHeight,
-                      child: IconButton(
-                        tooltip: 'Next page',
-                        icon: const Icon(Icons.chevron_right),
-                        onPressed: currentPage < pages
-                            ? () => setState(() => page = currentPage + 1)
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
+                if (singleRow)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: tools,
+                  )
+                else
+                  tools,
               if (!employerPortraitDetail)
                 const SizedBox(height: WebSpacing.xs),
               if (matches?.hasSimilarButNoBest == true &&

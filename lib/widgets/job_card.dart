@@ -92,11 +92,15 @@ class JobCard extends StatelessWidget {
                   ),
                   if (job.listRateText.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    Text(
-                      job.listRateText,
-                      style: AppTypography.cardTitle.copyWith(
-                        color: AppColors.greenDark,
-                        fontSize: 17,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 132),
+                      child: Text(
+                        job.listRateText,
+                        textAlign: TextAlign.end,
+                        style: AppTypography.cardTitle.copyWith(
+                          color: AppColors.greenDark,
+                          fontSize: 17,
+                        ),
                       ),
                     ),
                   ],
@@ -151,14 +155,14 @@ class JobCard extends StatelessWidget {
                 runSpacing: compactWorkerLayout ? 4 : 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  if (job.duration.trim().isNotEmpty)
+                    _JobFact(icon: Icons.schedule, label: job.duration.trim()),
                   if (job.workFormatText.trim().isNotEmpty)
-                    AppChip(
+                    _JobFact(
                       icon: Icons.work_outline,
                       label: mobileWorkFormat(context, job.jobType),
                     ),
-                  if (job.duration.trim().isNotEmpty)
-                    AppChip(icon: Icons.schedule, label: job.duration.trim()),
-                  AppChip(
+                  _JobFact(
                     icon: Icons.event_outlined,
                     label: mobileStrings(context).labelValue(
                       mobileStrings(context).start,
@@ -169,7 +173,7 @@ class JobCard extends StatelessWidget {
                   ),
 
                   if (distanceText != null && distanceText!.isNotEmpty)
-                    AppChip(icon: Icons.place_outlined, label: distanceText!),
+                    _JobFact(icon: Icons.place_outlined, label: distanceText!),
                 ],
               ),
               if (bottomAction != null) ...[
@@ -180,6 +184,34 @@ class JobCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _JobFact extends StatelessWidget {
+  const _JobFact({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: AppColors.action),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -256,7 +288,6 @@ class _TitleBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (companyName.isNotEmpty) ...[
-          const SizedBox(height: 4),
           Text(
             companyName,
             maxLines: 1,
@@ -270,16 +301,7 @@ class _TitleBlock extends StatelessWidget {
         ],
         if (location.isNotEmpty) ...[
           const SizedBox(height: 3),
-          Text(
-            location,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.muted,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
+          _JobFact(icon: Icons.place_outlined, label: location),
         ],
         if (postedText.isNotEmpty) ...[
           const SizedBox(height: 3),

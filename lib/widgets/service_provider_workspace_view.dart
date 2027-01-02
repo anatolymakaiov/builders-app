@@ -1505,6 +1505,12 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
             data: desktop
                 ? WebTheme.light
                 : theme.copyWith(
+                    appBarTheme: widget.webPresentation
+                        ? theme.appBarTheme.copyWith(
+                            backgroundColor: WebTheme.deep,
+                            foregroundColor: Colors.white,
+                          )
+                        : theme.appBarTheme,
                     outlinedButtonTheme: OutlinedButtonThemeData(
                       style: actionStyle,
                     ),
@@ -1574,8 +1580,8 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                               if (complete)
                                 SizedBox(
                                   width: constraints.maxWidth >= 1180
-                                      ? 150
-                                      : 90,
+                                      ? 190
+                                      : 110,
                                   child: AccountIdentityButton(
                                     avatar: _image('logo'),
                                     name: workspace!.text('displayName'),
@@ -1590,6 +1596,7 @@ class _WorkspaceState extends State<ServiceProviderWorkspaceView>
                     )
                   : AppBar(
                       automaticallyImplyLeading: false,
+                      titleSpacing: 8,
                       title: complete
                           ? AccountIdentityButton(
                               avatar: _image('logo'),

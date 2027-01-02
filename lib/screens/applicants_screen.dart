@@ -150,7 +150,7 @@ class ApplicantsScreen extends StatelessWidget {
               });
 
             if (applications.isEmpty) {
-              return Center(child: Text(mobileStrings(context).noApplicants));
+              return StroykaNotice(mobileStrings(context).noApplicants);
             }
 
             return ListView.separated(
@@ -178,12 +178,7 @@ class ApplicantsScreen extends StatelessWidget {
                   return InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => openTeam(context, teamId),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                    child: StroykaSurface(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -233,7 +228,7 @@ class ApplicantsScreen extends StatelessWidget {
                                         dateText,
                                         style: const TextStyle(
                                           fontSize: 12,
-                                          color: Colors.grey,
+                                          color: AppColors.muted,
                                         ),
                                       ),
                                   ],
@@ -324,19 +319,7 @@ class ApplicantsScreen extends StatelessWidget {
                           ),
                         );
                       },
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            )
-                          ],
-                        ),
+                      child: StroykaSurface(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -389,7 +372,8 @@ class ApplicantsScreen extends StatelessWidget {
                                         Text(
                                           trade,
                                           style: const TextStyle(
-                                              color: Colors.grey),
+                                            color: AppColors.muted,
+                                          ),
                                         ),
                                     ],
                                   ),

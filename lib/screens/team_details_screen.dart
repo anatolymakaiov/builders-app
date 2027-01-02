@@ -1035,6 +1035,8 @@ class _AddTeamMemberDialogState extends State<_AddTeamMemberDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(16),
       title: Text(mobileStrings(context).addTeamMember),
       content: TextField(
         controller: controller,
@@ -1109,6 +1111,8 @@ class _TeamAvatarCropDialogState extends State<TeamAvatarCropDialog> {
     final cropSize = math.min(screenWidth - 80, 300).toDouble();
 
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(16),
       title: Text(mobileStrings(context).positionTeamAvatar),
       content: Column(
         mainAxisSize: MainAxisSize.min,

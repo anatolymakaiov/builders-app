@@ -216,7 +216,12 @@ class _WebOpportunitiesPageState extends State<WebOpportunitiesPage> {
                 const SizedBox(height: 12),
                 if (items.isEmpty)
                   const Expanded(
-                    child: Center(child: Text('No vacancy invitations yet.')),
+                    child: WebPanel(
+                      child: WebEmptyState(
+                        icon: Icons.local_offer_outlined,
+                        title: 'No vacancy invitations yet.',
+                      ),
+                    ),
                   )
                 else
                   Expanded(

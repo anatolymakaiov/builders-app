@@ -698,8 +698,8 @@ class _MapScreenState extends State<MapScreen> {
               if (showSearchButton)
                 Positioned(
                   top: 10,
-                  left: 0,
-                  right: 0,
+                  left: 8,
+                  right: isEmployer ? 8 : 60,
                   child: Center(
                     child: ElevatedButton(
                       onPressed: () {
@@ -708,7 +708,10 @@ class _MapScreenState extends State<MapScreen> {
                           showSearchButton = false;
                         });
                       },
-                      child: Text(mobileStrings(context).searchArea),
+                      child: Text(
+                        mobileStrings(context).searchArea,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),
@@ -748,7 +751,15 @@ class _MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(mobileStrings(context).jobsMap),
+        titleSpacing: 4,
+        leadingWidth: widget.notificationAction == null ? 64 : null,
+        leading: widget.notificationAction == null && !Navigator.canPop(context)
+            ? const SizedBox.shrink()
+            : null,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(mobileStrings(context).jobsMap),
+        ),
         actions: [
           if (widget.notificationAction != null) widget.notificationAction!,
           if (widget.onOpenOpportunities != null)

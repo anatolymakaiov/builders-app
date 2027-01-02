@@ -264,6 +264,8 @@ class _FormState extends State<_ReviewForm> {
     final blocked = existing?['status'] == 'removed';
     return AlertDialog(
       scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       title: Text(
         existing == null ? s.serviceReviewWrite : s.serviceReviewEdit,
       ),
@@ -283,6 +285,8 @@ class _FormState extends State<_ReviewForm> {
             Text(s.serviceReviewPrivacy),
             DropdownButtonFormField<String>(
               isExpanded: true,
+              menuMaxHeight: 320,
+              borderRadius: BorderRadius.circular(8),
               initialValue: _service,
               decoration: InputDecoration(labelText: s.serviceReviewService),
               items: [
@@ -300,17 +304,20 @@ class _FormState extends State<_ReviewForm> {
                   : (value) => setState(() => _service = value),
             ),
             Text(s.serviceReviewRating),
-            Wrap(
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 1; i <= 5; i++)
-                  IconButton(
-                    tooltip: '$i/5',
-                    isSelected: (_rating ?? 0) >= i,
-                    onPressed: blocked
-                        ? null
-                        : () => setState(() => _rating = i),
-                    icon: const Icon(Icons.star_border),
-                    selectedIcon: const Icon(Icons.star),
+                  Flexible(
+                    child: IconButton(
+                      tooltip: '$i/5',
+                      isSelected: (_rating ?? 0) >= i,
+                      onPressed: blocked
+                          ? null
+                          : () => setState(() => _rating = i),
+                      icon: const Icon(Icons.star_border),
+                      selectedIcon: const Icon(Icons.star),
+                    ),
                   ),
               ],
             ),

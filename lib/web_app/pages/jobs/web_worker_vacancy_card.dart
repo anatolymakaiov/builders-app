@@ -67,132 +67,119 @@ class WebWorkerVacancyCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Expanded(
+                  child: Text(
+                    titleOverride ?? job.displayTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: WebTypography.cardTitle,
+                  ),
+                ),
+                if (rate != null) ...[
+                  const SizedBox(width: WebSpacing.xs),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 128),
+                    child: Text(
+                      rate,
+                      textAlign: TextAlign.end,
+                      style: WebTypography.cardTitle.copyWith(
+                        color: WebTheme.accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: WebSpacing.xs),
+            Row(
+              children: [
                 WebCircleImage(
                   url: job.companyLogo,
                   size: 44,
                   fallbackIcon: Icons.business_outlined,
                 ),
-                const SizedBox(width: WebSpacing.sm),
+                const SizedBox(width: WebSpacing.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              titleOverride ?? job.displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: WebTheme.ink,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                      if (job.companyName.trim().isNotEmpty)
+                        Text(
+                          job.companyName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: WebTheme.ink,
+                            fontWeight: FontWeight.w600,
                           ),
-                          if (onToggleSaved != null)
-                            Transform.translate(
-                              offset: const Offset(6, -8),
-                              child: IconButton(
-                                tooltip:
-                                    saved ? 'Remove from saved' : 'Save job',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: onToggleSaved,
-                                icon: Icon(
-                                  saved
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  color:
-                                      saved ? WebTheme.accent : WebTheme.muted,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (job.companyName.trim().isNotEmpty ||
-                          showVacancyLifecycleStatus ||
-                          (showApplicationStatus && applicationStatusResolved))
+                        ),
+                      if (job.fullAddress.trim().isNotEmpty)
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
+                            const Icon(
+                              Icons.place_outlined,
+                              size: 15,
+                              color: WebTheme.accent,
+                            ),
+                            const SizedBox(width: 4),
                             Expanded(
                               child: Text(
-                                job.companyName,
+                                job.fullAddress,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: WebTheme.muted),
                               ),
                             ),
-                            if (showVacancyLifecycleStatus) ...[
-                              const SizedBox(width: WebSpacing.xs),
-                              webVacancyLifecycleBadge(job),
-                            ],
-                            if (showApplicationStatus &&
-                                applicationStatusResolved) ...[
-                              const SizedBox(width: WebSpacing.xs),
-                              _ApplicationStatusBadge(
-                                status: applicationStatus,
-                              ),
-                            ],
                           ],
                         ),
                     ],
                   ),
                 ),
+                if (onToggleSaved != null)
+                  IconButton(
+                    tooltip: saved ? 'Remove from saved' : 'Save job',
+                    onPressed: onToggleSaved,
+                    icon: Icon(
+                      saved ? Icons.favorite : Icons.favorite_border,
+                      color: WebTheme.accent,
+                      size: 20,
+                    ),
+                  ),
               ],
             ),
-            if (job.fullAddress.trim().isNotEmpty) ...[
-              SizedBox(height: compact ? 3 : 5),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.place_outlined,
-                    size: 16,
-                    color: WebTheme.muted,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      job.fullAddress,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: WebTheme.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (posted != null || onViewVacancy != null) ...[
-              SizedBox(height: compact ? 2 : 3),
-              Row(
-                children: [
-                  if (posted != null)
+            if (posted != null ||
+                onViewVacancy != null ||
+                showVacancyLifecycleStatus ||
+                (showApplicationStatus && applicationStatusResolved))
+              Padding(
+                padding: const EdgeInsets.only(top: WebSpacing.xxs),
+                child: Row(
+                  children: [
                     Expanded(
-                      child: Text(
-                        posted,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: WebTheme.subtleText,
-                          fontSize: 12,
-                        ),
+                      child: Wrap(
+                        spacing: WebSpacing.xs,
+                        runSpacing: WebSpacing.xxs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (showVacancyLifecycleStatus)
+                            webVacancyLifecycleBadge(job),
+                          if (showApplicationStatus &&
+                              applicationStatusResolved)
+                            _ApplicationStatusBadge(status: applicationStatus),
+                          if (posted != null)
+                            Text(posted, style: WebTypography.caption),
+                        ],
                       ),
-                    )
-                  else
-                    const Spacer(),
-                  if (onViewVacancy != null)
-                    IconButton(
-                      tooltip: 'View vacancy',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onViewVacancy,
-                      icon: const Icon(Icons.visibility_outlined, size: 19),
                     ),
-                ],
+                    if (onViewVacancy != null)
+                      IconButton(
+                        tooltip: 'View vacancy',
+                        onPressed: onViewVacancy,
+                        icon: const Icon(Icons.visibility_outlined, size: 19),
+                      ),
+                  ],
+                ),
               ),
-            ],
             SizedBox(height: compact ? 3 : 5),
             Wrap(
               spacing: 8,
@@ -200,8 +187,6 @@ class WebWorkerVacancyCard extends StatelessWidget {
               children: [
                 if (matchLabel != null) _FactChip(label: matchLabel!),
                 _FactChip(label: webJobWorkFormat(job)),
-                if (rate != null)
-                  Text(rate, style: WebTypography.cardTitle.copyWith(color: WebTheme.accent)),
                 if (job.duration.trim().isNotEmpty)
                   _FactChip(label: job.duration),
                 _FactChip(

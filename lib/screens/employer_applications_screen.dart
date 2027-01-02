@@ -328,7 +328,13 @@ class _EmployerApplicationsScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(mobileStrings(context).applications),
+        titleSpacing: 4,
+        leadingWidth: 64,
+        leading: Navigator.canPop(context) ? null : const SizedBox.shrink(),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(mobileStrings(context).applications),
+        ),
         actions: [
           IconButton(
             tooltip: mobileStrings(context).filterApplications,
@@ -430,10 +436,7 @@ class _EmployerApplicationsScreenState
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
-                          const SizedBox(height: 220),
-                          Center(
-                              child:
-                                  Text(mobileStrings(context).noApplications)),
+                          StroykaNotice(mobileStrings(context).noApplications),
                         ],
                       ),
                     );
@@ -494,96 +497,94 @@ class _EmployerApplicationsScreenState
                           },
                           child: AppCard(
                             margin: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 10),
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             padding: const EdgeInsets.all(16),
                             dimmed: isUnread,
-                            child: Stack(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                Row(
                                   children: [
-                                    Row(
-                                      children: [
-                                        if (isUnread)
-                                          Container(
-                                            width: 10,
-                                            height: 10,
-                                            margin:
-                                                const EdgeInsets.only(right: 8),
-                                            decoration: const BoxDecoration(
-                                              color: AppColors.green,
-                                              shape: BoxShape.circle,
+                                    if (isUnread)
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        margin: const EdgeInsets.only(right: 8),
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.green,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    buildApplicantAvatar(data),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: AppChip.status(
+                                              statusLabel(status),
+                                              color: getStatusColor(status),
                                             ),
                                           ),
-                                        buildApplicantAvatar(data),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: AppChip.status(
-                                                  statusLabel(status),
-                                                  color: getStatusColor(status),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 7),
-                                              Text(
-                                                type == "team"
-                                                    ? mobileStrings(context)
-                                                        .teamApplication
-                                                    : workerName,
-                                                style: TextStyle(
-                                                  color: AppColors.ink,
-                                                  fontWeight: isUnread
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w700,
-                                                  fontSize: 16,
-                                                ),
-                                              ),
-                                              if (type == "team")
-                                                Text(
-                                                  "${members.length} members",
-                                                  style: const TextStyle(
-                                                      color: Colors.grey),
-                                                ),
-                                            ],
+                                          const SizedBox(height: 7),
+                                          Text(
+                                            type == "team"
+                                                ? mobileStrings(context)
+                                                      .teamApplication
+                                                : workerName,
+                                            style: TextStyle(
+                                              color: AppColors.ink,
+                                              fontWeight: isUnread
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w700,
+                                              fontSize: 16,
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(jobTitle),
-                                    if (dateText.isNotEmpty)
-                                      Text(
-                                        dateText,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                          if (type == "team")
+                                            Text(
+                                              "${members.length} members",
+                                              style: const TextStyle(
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                        ],
                                       ),
+                                    ),
                                   ],
                                 ),
-                                if (siteName.isNotEmpty)
-                                  Positioned(
-                                    right: 0,
-                                    bottom: 0,
-                                    child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 132),
-                                      child: Text(
-                                        "Site: $siteName",
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          color: AppColors.muted,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
+                                const SizedBox(height: 8),
+                                Text(jobTitle),
+                                if (dateText.isNotEmpty || siteName.isNotEmpty)
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      children: [
+                                        if (dateText.isNotEmpty)
+                                          Text(
+                                            dateText,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.muted,
+                                            ),
+                                          ),
+                                        if (siteName.isNotEmpty)
+                                          Text(
+                                            "Site: $siteName",
+                                            style: const TextStyle(
+                                              color: AppColors.muted,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                               ],

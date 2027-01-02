@@ -867,7 +867,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       height: 1,
                     ),
                     const SizedBox(height: 10),
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         TextButton.icon(
                           onPressed: () => expandNotification(
@@ -878,7 +882,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           icon: const Icon(Icons.expand_less, size: 18),
                           label: Text(mobileStrings(context).collapse),
                         ),
-                        const Spacer(),
                         if (canAddCalendar)
                           IconButton(
                             tooltip:
@@ -984,8 +987,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    const SizedBox(height: 220),
-                    Center(child: Text(mobileStrings(context).noNotifications)),
+                    StroykaNotice(mobileStrings(context).noNotifications),
                   ],
                 ),
               );
@@ -1115,11 +1117,18 @@ class NotificationDetailsScreen extends StatelessWidget {
                     if (value.isEmpty) return const SizedBox();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
+                      child: Flex(
+                        direction: MediaQuery.sizeOf(context).width < 400
+                            ? Axis.vertical
+                            : Axis.horizontal,
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
                         children: [
                           SizedBox(
-                            width: 130,
+                            width: MediaQuery.sizeOf(context).width < 400
+                                ? null
+                                : 130,
                             child: Text(
                               row.$1,
                               style: const TextStyle(
@@ -1128,7 +1137,7 @@ class NotificationDetailsScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Expanded(
+                          Flexible(
                             child: Text(
                               value,
                               style: const TextStyle(

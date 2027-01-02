@@ -1579,25 +1579,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   icon: const Icon(Icons.arrow_back),
                   label: Text(mobileStrings(context).back),
                 ),
-                if (!isLogin && widget.authPageBuilder != null)
+                if (!isLogin) ...[
+                  const SizedBox(width: 8),
                   Flexible(
                     child: TextButton(
                       onPressed: loading ? null : returnToAuthenticationMethods,
-                      child: Text(mobileStrings(context).cancelRegistration),
+                      child: Text(
+                        mobileStrings(context).cancelRegistration,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
+                ],
               ],
             ),
-            if (widget.authPageBuilder == null) const SizedBox(height: 8),
-            if (!isLogin && widget.authPageBuilder == null) ...[
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: loading ? null : returnToAuthenticationMethods,
-                  child: Text(mobileStrings(context).cancelRegistration),
-                ),
-              ),
-            ],
+            const SizedBox(height: 12),
           ],
           if (showSessionGate) ...[
             Icon(
@@ -1723,11 +1719,19 @@ class _LoginScreenState extends State<LoginScreen> {
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
+                final compact =
+                    constraints.maxWidth < 380 || constraints.maxHeight < 520;
+                final inset = compact ? 12.0 : 24.0;
                 return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 34, 24, 24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.all(inset),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 58,
+                      minHeight: (constraints.maxHeight - 2 * inset).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1735,10 +1739,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         FractionalTranslation(
                           translation: Offset(
                             0,
-                            widget.authPageBuilder == null ? 0.08 : 0,
+                            isStartChoice &&
+                                    !compact &&
+                                    widget.authPageBuilder == null
+                                ? 0.08
+                                : 0,
                           ),
                           child: FractionallySizedBox(
-                            widthFactor: widget.authPageBuilder == null
+                            widthFactor:
+                                isStartChoice && widget.authPageBuilder == null
                                 ? 0.88
                                 : 1,
                             child: ConstrainedBox(
@@ -1751,11 +1760,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: isStartChoice
                                   ? authContent()
                                   : StroykaSurface(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        20,
-                                        24,
-                                        20,
-                                        20,
+                                      padding: EdgeInsets.all(
+                                        compact ? 16 : 20,
                                       ),
                                       texture: "assets/branding/texture_light_cloud.jpg",
                                       child: authContent(),
@@ -1968,19 +1974,20 @@ class _PasswordLoginScreenState extends State<PasswordLoginScreen> {
                 return SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    24 + MediaQuery.viewInsetsOf(context).bottom,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 56, 16, 16),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 48,
+                      minHeight: (constraints.maxHeight - 72).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                     ),
                     child: Center(
                       child: FractionallySizedBox(
-                        widthFactor: widget.webFramed ? 1 : 0.88,
+                        widthFactor:
+                            widget.webFramed || constraints.maxWidth < 480
+                            ? 1
+                            : 0.88,
                         child: StroykaSurface(
                           padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                           texture: "assets/branding/texture_light_cloud.jpg",
